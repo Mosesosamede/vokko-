@@ -1,0 +1,263 @@
+export type QuestionType =
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'single'
+  | 'multi'
+  | 'boolean';
+
+export interface ServiceQuestion {
+  id: string;
+  label: string;
+  type: QuestionType;
+  required?: boolean;
+  placeholder?: string;
+  options?: string[];
+  min?: number;
+  max?: number;
+  dependsOn?: {
+    questionId: string;
+    value: string | boolean;
+  };
+}
+
+export interface ServiceCategory {
+  id: string;
+  name: string;
+  shortDescription: string;
+  icon: string;
+  image: string;
+}
+
+export interface ServiceItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  shortDescription: string;
+  startingPrice?: number;
+  budgetGuidance?: { min: number; max: number };
+  durationEstimate: string;
+  image: string;
+  popular?: boolean;
+  questions: ServiceQuestion[];
+}
+
+export interface ProviderReview {
+  id: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  dateLabel: string;
+  serviceName: string;
+  photoUrl?: string;
+}
+
+export interface ProviderBrand {
+  id: string;
+  name: string;
+  initials: string;
+  brandTint: string;
+  phone: string;
+  verified: boolean;
+  rating: number;
+  reviewCount: number;
+  mainCategoryId: string;
+  mainCategoryName: string;
+  serviceIds: string[];
+  operatingAreas: string[];
+  distanceByArea: Record<string, number>;
+  about: string;
+  availability: string;
+  coverImage: string;
+  portfolioImages: string[];
+  reviews: ProviderReview[];
+}
+
+export interface SavedAddress {
+  id: string;
+  label: 'Home' | 'Work' | 'Other';
+  street: string;
+  area: string;
+  city: string;
+  instructions: string;
+  isDefault: boolean;
+}
+
+export interface NegotiationMessage {
+  id: string;
+  sender: 'customer' | 'provider';
+  senderName: string;
+  amount: number;
+  message: string;
+  timestamp: string;
+  status: 'submitted' | 'offered' | 'countered' | 'accepted' | 'declined';
+}
+
+export interface ServiceOffer {
+  id: string;
+  requestId: string;
+  providerId: string;
+  proposedPrice: number;
+  availabilityLabel: string;
+  message: string;
+  createdAt: string;
+  status: 'pending' | 'countered' | 'accepted' | 'declined';
+  history: NegotiationMessage[];
+}
+
+export type BookingMode = 'book' | 'instant';
+
+export interface ServiceRequest {
+  id: string;
+  reference: string;
+  categoryId: string;
+  serviceId: string;
+  serviceName: string;
+  bookingMode?: BookingMode;
+  preselectedProviderId?: string;
+  answers: Record<string, string | number | boolean | string[]>;
+  additionalDetails: string;
+  specialInstructions: string;
+  photos: string[];
+  address: SavedAddress;
+  scheduledDate: string;
+  scheduledSlot: string;
+  flexibleSchedule: boolean;
+  budgetAmount: number;
+  createdAt: string;
+  status: 'open' | 'accepted' | 'cancelled';
+}
+
+export type BookingStatus =
+  | 'upcoming'
+  | 'active'
+  | 'awaiting_confirmation'
+  | 'completed'
+  | 'cancelled';
+
+export interface JobProgressStep {
+  key:
+    | 'confirmed'
+    | 'preparing'
+    | 'on_the_way'
+    | 'arrived'
+    | 'in_progress'
+    | 'completed';
+  label: string;
+  timestamp?: string;
+  completed: boolean;
+}
+
+export interface BookingChatMessage {
+  id: string;
+  bookingId: string;
+  sender: 'customer' | 'provider';
+  senderName: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface Booking {
+  id: string;
+  reference: string;
+  requestId: string;
+  offerId: string;
+  serviceId: string;
+  serviceName: string;
+  categoryId: string;
+  bookingMode?: BookingMode;
+  providerId: string;
+  address: SavedAddress;
+  scheduledDate: string;
+  scheduledSlot: string;
+  agreedPrice: number;
+  pickupDeliveryIncluded: boolean;
+  pickupFee: number;
+  deliveryFee: number;
+  platformFee: number;
+  noShowFee: number;
+  noShowFeeApplied: number;
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  status: BookingStatus;
+  liveLocationEnabled: boolean;
+  liveLocationNote?: string;
+  progressSteps: JobProgressStep[];
+  completionPhotos?: string[];
+  customerConfirmed?: boolean;
+  reviewed?: boolean;
+  createdAt: string;
+}
+
+export interface PaymentMethod {
+  id: string;
+  type: 'card' | 'bank';
+  brand: string;
+  label: string;
+  last4: string;
+  expiryOrBank: string;
+  isDefault: boolean;
+}
+
+export interface TransactionRecord {
+  id: string;
+  reference: string;
+  bookingId: string;
+  bookingReference: string;
+  description: string;
+  amount: number;
+  dateLabel: string;
+  methodLabel: string;
+  status: 'successful' | 'pending' | 'failed';
+}
+
+export type ActivityCategory = 'bookings' | 'offers' | 'payments' | 'updates';
+
+export interface ActivityNotification {
+  id: string;
+  category: ActivityCategory;
+  title: string;
+  description: string;
+  timestamp: string;
+  read: boolean;
+  route: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  reference: string;
+  subject: string;
+  bookingReference?: string;
+  description: string;
+  createdAt: string;
+  status: 'open' | 'in_review' | 'resolved';
+}
+
+export interface CustomerProfile {
+  fullName: string;
+  email: string;
+  phone: string;
+  initials: string;
+  photoUrl?: string;
+  notifications: {
+    bookingUpdates: boolean;
+    newOffers: boolean;
+    paymentReceipts: boolean;
+    promotions: boolean;
+  };
+}
+
+export interface BookingDraft {
+  categoryId: string;
+  serviceId: string;
+  bookingMode: BookingMode;
+  preselectedProviderId?: string;
+  answers: Record<string, string | number | boolean | string[]>;
+  additionalDetails: string;
+  specialInstructions: string;
+  photos: string[];
+  addressId: string;
+  scheduledDate: string;
+  scheduledSlot: string;
+  flexibleSchedule: boolean;
+  budgetAmount: number | null;
+}

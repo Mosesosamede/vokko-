@@ -1,0 +1,6 @@
+{
+  "name": "Vokko",
+  "description": "Trusted multi-service marketplace for home cleaning, laundry, upholstery, and property care with transparent budget offers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

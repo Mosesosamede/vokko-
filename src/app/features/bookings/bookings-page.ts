@@ -1,0 +1,232 @@
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {MatIconModule} from '@angular/material/icon';
+import {RouterLink} from '@angular/router';
+import {BookingStatus} from '../../core/models';
+import {VokkoStore} from '../../core/vokko-store';
+import {BottomNav} from '../../shared/bottom-nav';
+import {DesktopTopbar} from '../../shared/desktop-topbar';
+
+type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
+
+@Component({
+  selector: 'app-bookings-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule, RouterLink, BottomNav, DesktopTopbar],
+  template: `
+    <div class="min-h-screen bg-[#F8FAF9] pb-[92px] lg:pb-12">
+      <app-desktop-topbar />
+
+      <header class="bg-white border-b border-[#E8EEEB] sticky top-0 lg:top-16 z-30">
+        <div class="max-w-5xl mx-auto px-5 lg:px-8 pt-4 pb-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <h1 class="text-[24px] font-bold text-[#17211D]">Bookings</h1>
+            <a
+              routerLink="/book"
+              class="lg:hidden min-h-[40px] px-3.5 rounded-[10px] bg-[#087F5B] text-white text-[13px] font-semibold inline-flex items-center gap-1"
+            >
+              <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
+              <span>New request</span>
+            </a>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            @for (t of tabs; track t.key) {
+              <button
+                type="button"
+                (click)="activeTab.set(t.key)"
+                class="h-9 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0 transition-colors"
+                [class]="
+                  activeTab() === t.key
+                    ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
+                    : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                "
+              >
+                {{ t.label }}
+              </button>
+            }
+          </div>
+        </div>
+      </header>
+
+      <main class="max-w-5xl mx-auto px-5 lg:px-8 py-5 space-y-6">
+        <!-- Open requests awaiting offer acceptance -->
+        @if (activeTab() === 'all' && store.openRequests().length > 0) {
+          <section class="space-y-2.5">
+            <h2 class="text-[15px] font-semibold text-[#17211D]">
+              Open requests ({{ store.openRequests().length }})
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              @for (req of store.openRequests(); track req.id) {
+                <a
+                  [routerLink]="['/requests', req.id, 'offers']"
+                  class="bg-gradient-to-r from-[#E6F4EF] to-[#F3FBF8] border border-[#B7E4D4] hover:border-[#087F5B] rounded-[18px] p-4 flex items-center justify-between gap-3 shadow-[0_3px_12px_rgba(8,127,91,0.06)] transition-all"
+                >
+                  <div class="min-w-0">
+                    <p class="text-[12px] font-semibold text-[#066447] tabular-nums inline-flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-[#16834A] animate-pulse shrink-0"></span>
+                      <span>
+                        {{ req.reference }} · {{ store.getOffersForRequest(req.id).length }} offers
+                        @if (req.bookingMode === 'instant') {
+                          <span class="text-[#C78316]"> · Instant Service</span>
+                        }
+                      </span>
+                    </p>
+                    <p class="text-[16px] font-bold text-[#17211D] truncate mt-0.5">
+                      {{ req.serviceName }}
+                    </p>
+                    <p class="text-[13px] text-[#75827C] tabular-nums">
+                      Budget {{ store.formatNgn(req.budgetAmount) }} · {{ req.scheduledDate }}
+                    </p>
+                  </div>
+                  <span class="min-h-[38px] px-3.5 rounded-[11px] bg-[#087F5B] text-white text-[13px] font-semibold inline-flex items-center gap-1 shrink-0 shadow-[0_2px_8px_rgba(8,127,91,0.2)]">
+                    <span>Compare</span>
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">arrow_forward</mat-icon>
+                  </span>
+                </a>
+              }
+            </div>
+          </section>
+        }
+
+        <section class="space-y-3">
+          @if (filteredBookings().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              @for (bk of filteredBookings(); track bk.id) {
+                <a
+                  [routerLink]="['/bookings', bk.id]"
+                  class="bg-white border border-[#E8EEEB] hover:border-[#B7E4D4] rounded-[18px] p-4 shadow-[0_3px_12px_rgba(23,33,29,0.04)] hover:shadow-[0_6px_20px_rgba(23,33,29,0.07)] transition-all flex flex-col justify-between gap-3"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0 mt-0.5">
+                        <mat-icon class="!text-[20px] !w-5 !h-5">{{ statusIcon(bk.status) }}</mat-icon>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-[12px] text-[#75827C] tabular-nums">
+                          {{ bk.reference }}
+                          @if (bk.bookingMode === 'instant') {
+                            <span class="font-semibold text-[#C78316]"> · Instant Service</span>
+                          }
+                        </p>
+                        <h3 class="text-[16px] font-semibold text-[#17211D] truncate mt-0.5">
+                          {{ bk.serviceName }}
+                        </h3>
+                        <p class="text-[13px] text-[#75827C] truncate mt-0.5">
+                          {{ store.getProvider(bk.providerId)?.name }}
+                          @if (bk.pickupDeliveryIncluded) {
+                            <span> · Pickup & delivery</span>
+                          }
+                        </p>
+                      </div>
+                    </div>
+                    <p class="text-[16px] font-bold text-[#17211D] tabular-nums shrink-0">
+                      {{ store.formatNgn(store.getBookingTotal(bk)) }}
+                    </p>
+                  </div>
+
+                  <div class="pt-2.5 border-t border-[#E8EEEB] flex items-center justify-between gap-2 text-[13px]">
+                    <span class="text-[#75827C] tabular-nums inline-flex items-center gap-1.5">
+                      <mat-icon class="!text-[16px] !w-4 !h-4">calendar_today</mat-icon>
+                      {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
+                    </span>
+
+                    <span
+                      class="font-semibold inline-flex items-center gap-1"
+                      [class]="statusColorClass(bk.status)"
+                    >
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">{{ statusIcon(bk.status) }}</mat-icon>
+                      {{ statusLabel(bk.status) }}
+                    </span>
+                  </div>
+                </a>
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-10 text-center space-y-3">
+              <mat-icon class="!text-[44px] !w-11 !h-11 text-[#A0AAA5]">event_available</mat-icon>
+              <h3 class="text-[17px] font-semibold text-[#17211D]">No bookings in this view</h3>
+              <p class="text-[14px] text-[#75827C]">
+                Start a new service request to receive offers from trusted professionals.
+              </p>
+              <a
+                routerLink="/book"
+                class="inline-flex items-center justify-center min-h-[48px] px-5 rounded-[14px] bg-[#087F5B] text-white text-[14px] font-semibold"
+              >
+                Book a service
+              </a>
+            </div>
+          }
+        </section>
+      </main>
+
+      <app-bottom-nav />
+    </div>
+  `,
+})
+export class BookingsPage {
+  readonly store = inject(VokkoStore);
+  readonly activeTab = signal<BookingTab>('all');
+
+  readonly tabs: {key: BookingTab; label: string}[] = [
+    {key: 'all', label: 'All'},
+    {key: 'upcoming', label: 'Upcoming'},
+    {key: 'active', label: 'Active'},
+    {key: 'completed', label: 'Completed'},
+    {key: 'cancelled', label: 'Cancelled'},
+  ];
+
+  readonly filteredBookings = computed(() => {
+    const tab = this.activeTab();
+    const list = this.store.bookings();
+    if (tab === 'all') return list;
+    if (tab === 'active') {
+      return list.filter((b) => b.status === 'active' || b.status === 'awaiting_confirmation');
+    }
+    return list.filter((b) => b.status === tab);
+  });
+
+  statusLabel(status: BookingStatus): string {
+    switch (status) {
+      case 'upcoming':
+        return 'Upcoming';
+      case 'active':
+        return 'In progress';
+      case 'awaiting_confirmation':
+        return 'Needs confirmation';
+      case 'completed':
+        return 'Completed';
+      case 'cancelled':
+        return 'Cancelled';
+    }
+  }
+
+  statusIcon(status: BookingStatus): string {
+    switch (status) {
+      case 'upcoming':
+        return 'schedule';
+      case 'active':
+        return 'directions_run';
+      case 'awaiting_confirmation':
+        return 'task_alt';
+      case 'completed':
+        return 'check_circle';
+      case 'cancelled':
+        return 'cancel';
+    }
+  }
+
+  statusColorClass(status: BookingStatus): string {
+    switch (status) {
+      case 'upcoming':
+        return 'text-[#2877C7]';
+      case 'active':
+        return 'text-[#087F5B]';
+      case 'awaiting_confirmation':
+        return 'text-[#C78316]';
+      case 'completed':
+        return 'text-[#16834A]';
+      case 'cancelled':
+        return 'text-[#D64545]';
+    }
+  }
+}

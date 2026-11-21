@@ -1,0 +1,1013 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
+import {MatIconModule} from '@angular/material/icon';
+import {Router, RouterLink} from '@angular/router';
+import {Booking, BookingMode, ServiceItem} from '../../core/models';
+import {IMG_HERO} from '../../core/seed-data';
+import {VokkoStore} from '../../core/vokko-store';
+import {BottomNav} from '../../shared/bottom-nav';
+import {DesktopTopbar} from '../../shared/desktop-topbar';
+import {ProviderCard} from '../../shared/provider-card';
+import {ServiceCard} from '../../shared/service-card';
+
+@Component({
+  selector: 'app-home-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule, RouterLink, BottomNav, DesktopTopbar, ServiceCard, ProviderCard],
+  template: `
+    <div class="min-h-screen bg-[#F8FAF9] pb-[88px] lg:pb-12">
+      <app-desktop-topbar />
+
+      <main class="max-w-6xl mx-auto px-4 sm:px-5 lg:px-8 pt-3.5 lg:pt-6 space-y-4 lg:space-y-5">
+        <!-- 1. Top Header Card with Curved Signature Line ("Tolu Adeyemi" ~> "TA") + Location + Search -->
+        <section class="relative overflow-hidden bg-white border border-[#E8EEEB] rounded-[22px] p-4 shadow-[0_6px_22px_rgba(23,33,29,0.04)] space-y-2.5">
+          <!-- Soft ambient mint decorative glow -->
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-[#E6F4EF]/80 blur-2xl"
+          ></div>
+
+          <div class="relative flex items-end w-full">
+            <!-- Left: Greeting + Name + Straight Underline -->
+            <div class="min-w-0 shrink flex flex-col">
+              <p class="text-[12px] font-medium text-[#75827C] leading-tight">{{ greeting() }}</p>
+              <h1 class="text-[20px] lg:text-[24px] font-bold text-[#17211D] truncate leading-tight mt-0.5 pr-1">
+                {{ store.profile().fullName }}
+              </h1>
+              <!-- Straight line under Tolu Adeyemi (aligned at y=2 inside 12px track) -->
+              <div class="h-[12px] w-full relative">
+                <div
+                  class="absolute left-0 right-0 top-[1px] h-[2px] rounded-l-full bg-gradient-to-r from-[#B7E4D4] via-[#087F5B] to-[#087F5B]"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Middle: Curved drop from end of Tolu Adeyemi -> Straight horizontal line -> Bell above -->
+            <div class="flex-1 min-w-[28px] flex flex-col justify-end">
+              <div class="flex justify-end pr-2 pb-1">
+                <a
+                  routerLink="/activity"
+                  aria-label="Notifications"
+                  class="relative w-10 h-10 rounded-full bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-center text-[#17211D] hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 transition-colors"
+                >
+                  <mat-icon class="!text-[20px] !w-5 !h-5">notifications_none</mat-icon>
+                  @if (store.unreadNotificationCount() > 0) {
+                    <span
+                      class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#087F5B] text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white"
+                    >
+                      {{ store.unreadNotificationCount() }}
+                    </span>
+                  }
+                </a>
+              </div>
+
+              <!-- Curve + Straight Horizontal Line -->
+              <div class="h-[12px] w-full flex items-start">
+                <svg
+                  viewBox="0 0 28 12"
+                  fill="none"
+                  aria-hidden="true"
+                  class="w-[28px] h-[12px] shrink-0 -ml-[1px]"
+                >
+                  <path
+                    d="M 0 2 C 10 2, 14 10, 28 10"
+                    stroke="#087F5B"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <div class="flex-1 h-[2px] mt-[9px] bg-[#087F5B]"></div>
+              </div>
+            </div>
+
+            <!-- Right: "TA" Profile Avatar + Curved-End Underline cradling "TA" -->
+            <div class="shrink-0 flex flex-col items-center">
+              <a
+                routerLink="/profile"
+                aria-label="Profile"
+                class="relative w-10 h-10 mb-1 rounded-full bg-[#E6F4EF] border-[1.5px] border-[#087F5B]/35 ring-2 ring-[#E6F4EF] flex items-center justify-center text-[13px] font-extrabold text-[#087F5B] overflow-visible hover:scale-105 transition-transform"
+              >
+                @if (store.profile().photoUrl) {
+                  <img
+                    [src]="store.profile().photoUrl"
+                    [alt]="store.profile().fullName"
+                    referrerpolicy="no-referrer"
+                    class="w-full h-full object-cover rounded-full"
+                  />
+                } @else {
+                  <span>{{ store.profile().initials }}</span>
+                }
+                <span
+                  aria-hidden="true"
+                  class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#16834A] ring-2 ring-white"
+                ></span>
+              </a>
+
+              <!-- Underline directly beneath "TA" with subtle curved border end -->
+              <svg
+                viewBox="0 0 46 12"
+                fill="none"
+                aria-hidden="true"
+                class="w-[46px] h-[12px] shrink-0"
+              >
+                <path
+                  d="M 0 10 L 34 10 C 40 10, 43 8, 44 3.5"
+                  stroke="#087F5B"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <circle cx="44" cy="3" r="2" fill="#087F5B" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Location & Quick Trust Row -->
+          <div class="relative flex items-center justify-between gap-2 pt-0.5">
+            <button
+              type="button"
+              (click)="openLocationSheet()"
+              class="min-h-[36px] -ml-1 px-1.5 py-1 rounded-[12px] inline-flex items-center gap-1.5 text-left hover:bg-[#E6F4EF]/70 transition-colors max-w-full"
+            >
+              <span class="w-6 h-6 rounded-[8px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">location_on</mat-icon>
+              </span>
+              <span class="text-[13px] font-semibold text-[#17211D] truncate">
+                {{ store.activeAddress().area }}, {{ store.activeAddress().city }}
+              </span>
+              <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#75827C] shrink-0">
+                keyboard_arrow_down
+              </mat-icon>
+            </button>
+
+            <a
+              routerLink="/bookings"
+              class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] bg-[#E6F4EF]/70 hover:bg-[#E6F4EF] transition-colors shrink-0 whitespace-nowrap"
+            >
+              <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">verified</mat-icon>
+              <span>Trusted pros</span>
+            </a>
+          </div>
+
+          <!-- Search Bar -->
+          <div class="relative">
+            <a
+              routerLink="/search"
+              class="w-full h-[48px] px-3 rounded-[15px] bg-[#F8FAF9] border border-[#E1E9E5] hover:border-[#087F5B] hover:bg-white transition-all flex items-center justify-between gap-3"
+            >
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-[10px] bg-white border border-[#E8EEEB] text-[#087F5B] flex items-center justify-center shrink-0">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">search</mat-icon>
+                </span>
+                <span class="text-[14px] text-[#75827C] truncate">Search services or providers</span>
+              </span>
+              <span class="w-8 h-8 rounded-[10px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">tune</mat-icon>
+              </span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Live open request offer prompt (with cute stacked provider initials) -->
+        @if (activeOfferSummary(); as summary) {
+          <a
+            [routerLink]="['/requests', summary.requestId, 'offers']"
+            class="block bg-gradient-to-r from-[#E6F4EF] via-[#E6F4EF] to-[#F3FBF8] border border-[#B7E4D4] rounded-[18px] px-4 py-3.5 hover:border-[#087F5B] shadow-[0_3px_12px_rgba(8,127,91,0.06)] transition-all"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="flex -space-x-2 shrink-0">
+                  <span class="w-8 h-8 rounded-full bg-white border border-[#B7E4D4] text-[#087F5B] text-[11px] font-extrabold flex items-center justify-center">
+                    VH
+                  </span>
+                  <span class="w-8 h-8 rounded-full bg-[#087F5B] border-2 border-white text-white text-[11px] font-extrabold flex items-center justify-center">
+                    SP
+                  </span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-[#16834A] animate-pulse shrink-0"></span>
+                    <p class="text-[14px] font-bold text-[#066447] leading-snug truncate">
+                      {{ summary.offerCount }} {{ summary.offerCount === 1 ? 'offer' : 'offers' }} ready to compare
+                    </p>
+                  </div>
+                  <p class="text-[12px] text-[#17211D] mt-0.5 truncate">
+                    {{ summary.serviceName }} · Your budget {{ store.formatNgn(summary.budget) }}
+                  </p>
+                </div>
+              </div>
+              <span
+                class="min-h-[36px] px-3.5 rounded-[11px] bg-[#087F5B] text-white text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap shadow-[0_2px_8px_rgba(8,127,91,0.25)]"
+              >
+                <span>Compare</span>
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">arrow_forward</mat-icon>
+              </span>
+            </div>
+          </a>
+        }
+
+        <!-- 3. Hero / Promotional Banner -->
+        <section>
+          <div class="relative rounded-[22px] overflow-hidden border border-[#E8EEEB] h-[160px] lg:h-[224px] shadow-[0_6px_20px_rgba(23,33,29,0.06)]">
+            <img
+              [src]="heroImage"
+              alt="Trusted home care specialist in a modern sunlit living room"
+              referrerpolicy="no-referrer"
+              class="w-full h-full object-cover"
+            />
+            <div
+              class="absolute inset-0 bg-gradient-to-r from-[#17211D]/90 via-[#17211D]/62 to-[#17211D]/20 flex flex-col justify-center px-4 py-3.5 lg:p-8"
+            >
+              <p class="text-[11px] font-semibold text-[#B7E4D4] tracking-wide mb-1">
+                Verified pros · Name your budget
+              </p>
+              <h2 class="text-[20px] lg:text-[28px] font-bold text-white leading-tight max-w-md text-balance">
+                Your space deserves the best care.
+              </h2>
+              <p class="text-[12px] lg:text-[14px] text-white/85 mt-1 max-w-sm">
+                Compare offers from vetted specialists near you.
+              </p>
+              <div class="mt-3">
+                <a
+                  routerLink="/categories"
+                  class="min-h-[38px] px-4 rounded-[11px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap shadow-[0_4px_12px_rgba(8,127,91,0.35)]"
+                >
+                  <span>Explore services</span>
+                  <mat-icon class="!text-[16px] !w-4 !h-4">arrow_forward</mat-icon>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Service Categories (Row 1 always shown; Row 2 auto-collapses after 5s & on scroll up) -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Explore services</h2>
+              <span class="w-5 h-1 rounded-full bg-[#B7E4D4] inline-block" aria-hidden="true"></span>
+            </div>
+            <a
+              routerLink="/categories"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+            >
+              See all
+            </a>
+          </div>
+
+          <div>
+            <!-- Primary Row: Home Cleaning, Laundry, Dry Cleaning, Sofa Cleaning -->
+            <div class="grid grid-cols-4 gap-2.5 lg:gap-3">
+              @for (cat of primaryCategories(); track cat.id) {
+                <a
+                  [routerLink]="['/categories', cat.id]"
+                  class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
+                >
+                  <div
+                    class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                    [class]="categoryTintClass(cat.id)"
+                  >
+                    <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
+                  </div>
+                  <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
+                    {{ cat.name }}
+                  </span>
+                </a>
+              }
+            </div>
+
+            <!-- Collapsible Secondary Row: Carpet, Mattress, Office, Property Care -->
+            <div
+              class="grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out"
+              [class]="
+                showMoreCategories()
+                  ? 'grid-rows-[1fr] opacity-100 mt-2.5'
+                  : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'
+              "
+            >
+              <div class="overflow-hidden">
+                <div class="grid grid-cols-4 gap-2.5 lg:gap-3">
+                  @for (cat of secondaryCategories(); track cat.id) {
+                    <a
+                      [routerLink]="['/categories', cat.id]"
+                      [attr.tabindex]="showMoreCategories() ? 0 : -1"
+                      class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
+                    >
+                      <div
+                        class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                        [class]="categoryTintClass(cat.id)"
+                      >
+                        <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
+                      </div>
+                      <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
+                        {{ cat.name }}
+                      </span>
+                    </a>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Show More / Show Less Toggle (appears once secondary row disappears or is manually toggled) -->
+            @if (hasAutoCollapsedOnce() || !showMoreCategories()) {
+              <div class="mt-2.5 flex justify-center">
+                <button
+                  type="button"
+                  (click)="toggleMoreCategories()"
+                  class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#DCE8E2] hover:border-[#087F5B] text-[13px] font-semibold text-[#087F5B] inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(23,33,29,0.03)] transition-all"
+                >
+                  <span>{{ showMoreCategories() ? 'Show less services' : 'Show more services' }}</span>
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">
+                    {{ showMoreCategories() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}
+                  </mat-icon>
+                </button>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- 5. Popular Services (pushes up smoothly when secondary categories collapse) -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Popular services</h2>
+            <button
+              type="button"
+              (click)="openSmartPopup()"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+            >
+              Start request
+            </button>
+          </div>
+
+          <div class="-mx-4 px-4 sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0 flex lg:grid lg:grid-cols-3 gap-3.5 overflow-x-auto no-scrollbar pb-1">
+            @for (service of popularServices(); track service.id) {
+              <div class="w-[244px] shrink-0 lg:w-auto">
+                <app-service-card [service]="service" (book)="bookService($event)" />
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- 6. Top Rated Professionals -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Top rated professionals</h2>
+            <a
+              routerLink="/providers"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+            >
+              View all
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            @for (provider of featuredProviders(); track provider.id) {
+              <app-provider-card
+                [provider]="provider"
+                (selectProvider)="openProvider($event)"
+              />
+            }
+          </div>
+        </section>
+
+        <!-- 7. Nearby Providers -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Near you</h2>
+              <p class="text-[13px] text-[#75827C]">
+                Serving {{ store.activeAddress().area }}
+              </p>
+            </div>
+            <a
+              routerLink="/providers"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+            >
+              See more
+            </a>
+          </div>
+
+          @if (store.nearbyProviders().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              @for (provider of store.nearbyProviders().slice(0, 3); track provider.id) {
+                <app-provider-card
+                  [provider]="provider"
+                  [activeArea]="store.activeAddress().area"
+                  (selectProvider)="openProvider($event)"
+                />
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-5 flex items-center justify-between gap-4">
+              <p class="text-[14px] text-[#75827C]">
+                Submit a request in {{ store.activeAddress().area }} to receive offers from available professionals.
+              </p>
+              <button
+                type="button"
+                (click)="startCustomBooking()"
+                class="min-h-[44px] px-4 rounded-[12px] bg-[#087F5B] text-white text-[13px] font-semibold shrink-0"
+              >
+                Request service
+              </button>
+            </div>
+          }
+        </section>
+
+        <!-- 8. Recently Booked -->
+        @if (store.completedBookingsForRebook().length > 0) {
+          <section class="space-y-3">
+            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Book again</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              @for (bk of store.completedBookingsForRebook(); track bk.id) {
+                <div
+                  class="bg-white border border-[#E8EEEB] hover:border-[#B7E4D4] rounded-[18px] p-4 flex items-center justify-between gap-3 shadow-[0_2px_10px_rgba(23,33,29,0.03)] transition-all"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-[13px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                      <mat-icon class="!text-[20px] !w-5 !h-5">replay</mat-icon>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-[15px] font-semibold text-[#17211D] truncate">
+                        {{ bk.serviceName }}
+                      </p>
+                      <p class="text-[13px] text-[#75827C] truncate mt-0.5 tabular-nums">
+                        {{ store.getProvider(bk.providerId)?.name }} · {{ store.formatNgn(store.getBookingTotal(bk)) }}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="rebook(bk)"
+                    class="min-h-[42px] px-4 rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/70 text-[#087F5B] text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Book again
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        <!-- 9. Subscription / Special Offers -->
+        <section class="relative overflow-hidden bg-gradient-to-br from-white via-white to-[#E6F4EF]/85 border border-[#DCE8E2] rounded-[20px] p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_4px_14px_rgba(23,33,29,0.03)]">
+          <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-[14px] bg-[#E6F4EF] border border-[#B7E4D4] text-[#087F5B] flex items-center justify-center shrink-0 mt-0.5">
+              <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">event_repeat</mat-icon>
+            </div>
+            <div class="space-y-1">
+              <p class="text-[12px] font-semibold text-[#087F5B]">Recurring care package</p>
+              <h3 class="text-[16px] lg:text-[17px] font-semibold text-[#17211D]">
+                Bi-weekly home care with consistent teams
+              </h3>
+              <p class="text-[13px] lg:text-[14px] text-[#75827C]">
+                Set a recurring schedule once and receive priority matching from verified professionals.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="bookRecurring()"
+            class="min-h-[46px] px-5 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold transition-all whitespace-nowrap shrink-0 shadow-[0_3px_10px_rgba(8,127,91,0.24)]"
+          >
+            Set recurring plan
+          </button>
+        </section>
+      </main>
+
+      <!-- Location Switcher Bottom Sheet -->
+      @if (showLocationSheet()) {
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose service location"
+          class="fixed inset-0 z-50 flex items-end lg:items-center justify-center"
+        >
+          <button
+            type="button"
+            (click)="showLocationSheet.set(false)"
+            aria-label="Close location sheet"
+            class="fixed inset-0 bg-black/45 backdrop-blur-[2px] cursor-default"
+          ></button>
+          <div
+            class="relative z-10 w-full max-w-lg bg-white rounded-t-[24px] lg:rounded-[24px] p-5 pb-8 shadow-[0_-4px_32px_rgba(23,33,29,0.14)] space-y-4"
+          >
+            <div class="w-9 h-1 bg-[#E8EEEB] rounded-full mx-auto lg:hidden"></div>
+            <div class="flex items-center justify-between">
+              <h2 class="text-[18px] font-bold text-[#17211D]">Choose service location</h2>
+              <button
+                type="button"
+                (click)="showLocationSheet.set(false)"
+                aria-label="Close"
+                class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#75827C]"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            <div class="space-y-2.5">
+              @for (addr of store.addresses(); track addr.id) {
+                <button
+                  type="button"
+                  (click)="chooseAddress(addr.id)"
+                  class="w-full text-left p-3.5 rounded-[14px] border flex items-start gap-3 transition-colors"
+                  [class]="
+                    addr.id === store.activeAddress().id
+                      ? 'bg-[#E6F4EF] border-[1.5px] border-[#087F5B]'
+                      : 'bg-white border-[#E8EEEB]'
+                  "
+                >
+                  <mat-icon class="!text-[20px] !w-5 !h-5 text-[#087F5B] mt-0.5">location_on</mat-icon>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[14px] font-semibold text-[#17211D]">
+                      {{ addr.label }} · {{ addr.area }}
+                    </p>
+                    <p class="text-[13px] text-[#75827C] truncate">{{ addr.street }}</p>
+                  </div>
+                </button>
+              }
+            </div>
+
+            <button
+              type="button"
+              (click)="goToLocationSetup()"
+              class="w-full h-[52px] rounded-[14px] border border-[#DCE8E2] text-[#087F5B] text-[15px] font-semibold flex items-center justify-center gap-2"
+            >
+              <mat-icon class="!text-[20px] !w-5 !h-5">add_location_alt</mat-icon>
+              <span>Add or search another address</span>
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- Smart Booking Popup -->
+      @if (showSmartPopup() && !showLocationSheet()) {
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Need a service today"
+          class="fixed inset-0 z-50 flex items-end lg:items-center justify-center"
+        >
+          <button
+            type="button"
+            (click)="dismissSmartPopup()"
+            aria-label="Dismiss service prompt"
+            class="fixed inset-0 bg-black/40 backdrop-blur-[2px] cursor-default"
+          ></button>
+          <div
+            class="relative z-10 w-full max-w-md bg-white rounded-t-[24px] lg:rounded-[24px] p-5 pb-6 max-h-[88vh] overflow-y-auto no-scrollbar shadow-[0_-4px_32px_rgba(23,33,29,0.14)] space-y-4"
+          >
+            <div class="w-9 h-1 bg-[#E8EEEB] rounded-full mx-auto lg:hidden"></div>
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="text-[20px] font-bold text-[#17211D]">Need a service today?</h2>
+                <p class="text-[13px] text-[#75827C] mt-1">
+                  Describe what you want and choose Book or Instant Service.
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="dismissSmartPopup()"
+                aria-label="Dismiss"
+                class="-mr-2 -mt-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#75827C] hover:text-[#17211D]"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            <!-- Quick Prompt Chips -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+              @for (chip of popupPromptChips; track chip) {
+                <button
+                  type="button"
+                  (click)="applyPromptChip(chip)"
+                  class="min-h-[38px] px-3 rounded-[11px] border text-[12px] font-semibold whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                  [class]="
+                    popupDescription().trim() === chip
+                      ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
+                      : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#B7E4D4]'
+                  "
+                >
+                  {{ chip }}
+                </button>
+              }
+            </div>
+
+            <!-- Service Description Box -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label
+                  for="smart-popup-description"
+                  class="text-[13px] font-semibold text-[#17211D]"
+                >
+                  Describe your service
+                </label>
+                @if (popupDescription().trim().length > 0) {
+                  <button
+                    type="button"
+                    (click)="clearPopupDescription()"
+                    class="text-[12px] font-semibold text-[#75827C] hover:text-[#087F5B]"
+                  >
+                    Clear
+                  </button>
+                }
+              </div>
+              <textarea
+                id="smart-popup-description"
+                rows="3"
+                [value]="popupDescription()"
+                (input)="onPopupDescription($event)"
+                placeholder="e.g. Deep clean my 2-bedroom apartment kitchen and bathrooms, or wash and iron 25 clothes..."
+                class="w-full p-3.5 rounded-[14px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[14px] text-[#17211D] placeholder:text-[#A0AAA5] leading-relaxed"
+              ></textarea>
+
+              <!-- Auto-matched Category & Service Preview -->
+              <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[12px] bg-[#F8FAF9] border border-[#E8EEEB]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span
+                    class="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0"
+                    [class]="categoryTintClass(matchedServicePreview().categoryId)"
+                  >
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">
+                      {{ matchedCategoryIcon() }}
+                    </mat-icon>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-medium text-[#75827C]">
+                      {{ matchedServicePreview().matched ? 'Auto-matched service' : 'Suggested service' }}
+                    </p>
+                    <p class="text-[13px] font-semibold text-[#17211D] truncate">
+                      {{ matchedServicePreview().serviceName }} · {{ matchedServicePreview().categoryName }}
+                    </p>
+                  </div>
+                </div>
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#087F5B] shrink-0">
+                  auto_awesome
+                </mat-icon>
+              </div>
+            </div>
+
+            <!-- Booking Mode Selection: Book or Instant Service -->
+            <div class="space-y-2">
+              <p class="text-[13px] font-semibold text-[#17211D]">Choose how you want to book</p>
+              <div
+                role="radiogroup"
+                aria-label="Booking type"
+                class="grid grid-cols-2 gap-2.5"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="popupMode() === 'book'"
+                  (click)="popupMode.set('book')"
+                  class="min-h-[68px] p-3 rounded-[14px] border text-left flex flex-col justify-between gap-1.5 transition-all active:scale-[0.98]"
+                  [class]="
+                    popupMode() === 'book'
+                      ? 'bg-[#E6F4EF]/75 border-[1.5px] border-[#087F5B]'
+                      : 'bg-white border-[#E8EEEB] hover:border-[#B7E4D4]'
+                  "
+                >
+                  <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="w-7 h-7 rounded-[9px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                      <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">calendar_today</mat-icon>
+                    </span>
+                    <mat-icon
+                      class="!text-[18px] !w-[18px] !h-[18px]"
+                      [class]="popupMode() === 'book' ? 'text-[#087F5B]' : 'text-[#DCE8E2]'"
+                    >
+                      {{ popupMode() === 'book' ? 'radio_button_checked' : 'radio_button_unchecked' }}
+                    </mat-icon>
+                  </div>
+                  <div>
+                    <p class="text-[14px] font-bold text-[#17211D] leading-tight">Book</p>
+                    <p class="text-[11px] text-[#75827C] mt-0.5 leading-tight">
+                      Pick a date & time slot
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="popupMode() === 'instant'"
+                  (click)="popupMode.set('instant')"
+                  class="min-h-[68px] p-3 rounded-[14px] border text-left flex flex-col justify-between gap-1.5 transition-all active:scale-[0.98]"
+                  [class]="
+                    popupMode() === 'instant'
+                      ? 'bg-[#FFF5DF]/80 border-[1.5px] border-[#C78316]'
+                      : 'bg-white border-[#E8EEEB] hover:border-[#E8D4A8]'
+                  "
+                >
+                  <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="w-7 h-7 rounded-[9px] bg-[#FFF5DF] text-[#C78316] flex items-center justify-center shrink-0">
+                      <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">bolt</mat-icon>
+                    </span>
+                    <mat-icon
+                      class="!text-[18px] !w-[18px] !h-[18px]"
+                      [class]="popupMode() === 'instant' ? 'text-[#C78316]' : 'text-[#DCE8E2]'"
+                    >
+                      {{ popupMode() === 'instant' ? 'radio_button_checked' : 'radio_button_unchecked' }}
+                    </mat-icon>
+                  </div>
+                  <div>
+                    <p class="text-[14px] font-bold text-[#17211D] leading-tight">Instant Service</p>
+                    <p class="text-[11px] text-[#75827C] mt-0.5 leading-tight">
+                      Priority dispatch tag
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                (click)="acceptSmartPopup()"
+                class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              >
+                @if (popupMode() === 'instant') {
+                  <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">bolt</mat-icon>
+                  <span>Continue with Instant Service</span>
+                } @else {
+                  <span>Continue to Book</span>
+                }
+              </button>
+              <button
+                type="button"
+                (click)="dismissSmartPopup()"
+                class="w-full min-h-[42px] text-[14px] font-semibold text-[#75827C] hover:text-[#17211D]"
+              >
+                Maybe later
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <app-bottom-nav />
+    </div>
+  `,
+})
+export class HomePage implements OnInit, OnDestroy {
+  readonly store = inject(VokkoStore);
+  private readonly router = inject(Router);
+
+  readonly heroImage = IMG_HERO;
+  readonly greeting = signal(this.store.getGreeting());
+  readonly showLocationSheet = signal(false);
+  readonly showSmartPopup = signal(false);
+  readonly popupDescription = signal('');
+  readonly popupMode = signal<BookingMode>('book');
+
+  readonly popupPromptChips: string[] = [
+    'Deep clean 2-bed apartment',
+    'Wash, fold & iron laundry',
+    'Dry clean suits & dresses',
+    'Steam clean 3-seater sofa',
+  ];
+
+  readonly matchedServicePreview = computed(() =>
+    this.store.matchServiceFromDescription(this.popupDescription()),
+  );
+
+  readonly matchedCategoryIcon = computed(() => {
+    const catId = this.matchedServicePreview().categoryId;
+    return this.store.getCategory(catId)?.icon ?? 'cleaning_services';
+  });
+
+  // Explore services collapse/expand state
+  readonly showMoreCategories = signal(true);
+  readonly hasAutoCollapsedOnce = signal(false);
+
+  private collapseTimer: ReturnType<typeof setTimeout> | null = null;
+  private popupTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastScrollY = 0;
+  private lastTouchY: number | null = null;
+  private lastManualToggleAt = 0;
+  private scrollHandler: (() => void) | null = null;
+  private wheelHandler: ((e: WheelEvent) => void) | null = null;
+  private touchStartHandler: ((e: TouchEvent) => void) | null = null;
+  private touchMoveHandler: ((e: TouchEvent) => void) | null = null;
+
+  readonly primaryCategories = computed(() => this.store.categories().slice(0, 4));
+  readonly secondaryCategories = computed(() => this.store.categories().slice(4, 8));
+
+  readonly popularServices = computed(() =>
+    this.store.services().filter((s) => s.popular),
+  );
+
+  readonly featuredProviders = computed(() =>
+    [...this.store.providers()]
+      .filter((p) => p.verified)
+      .sort((a, b) => b.rating - a.rating)
+      .slice(0, 3),
+  );
+
+  readonly activeOfferSummary = computed(() => {
+    const open = this.store.openRequests();
+    if (!open.length) return null;
+    const req = open[0];
+    const offers = this.store.getOffersForRequest(req.id);
+    if (!offers.length) return null;
+    return {
+      requestId: req.id,
+      serviceName: req.serviceName,
+      budget: req.budgetAmount,
+      offerCount: offers.length,
+    };
+  });
+
+  ngOnInit(): void {
+    if (typeof window === 'undefined') return;
+
+    this.lastScrollY = window.scrollY;
+
+    // 5 seconds after entering Home, hide Carpet -> Property Care row and show "Show more services"
+    this.collapseTimer = setTimeout(() => {
+      this.showMoreCategories.set(false);
+      this.hasAutoCollapsedOnce.set(true);
+    }, 5000);
+
+    // Smart Booking Popup waits until after category transition settles
+    if (!this.store.smartPopupDismissedInSession()) {
+      this.popupTimer = setTimeout(() => {
+        if (!this.store.smartPopupDismissedInSession() && !this.showLocationSheet()) {
+          this.showSmartPopup.set(true);
+        }
+      }, 12000);
+    }
+
+    const collapseOnScrollUp = () => {
+      if (this.showMoreCategories() && Date.now() - this.lastManualToggleAt > 350) {
+        this.showMoreCategories.set(false);
+        this.hasAutoCollapsedOnce.set(true);
+      }
+    };
+
+    this.scrollHandler = () => {
+      const currentY = window.scrollY;
+      const isScrollingUp = currentY < this.lastScrollY - 6;
+      this.lastScrollY = currentY;
+      if (isScrollingUp) {
+        collapseOnScrollUp();
+      }
+    };
+
+    this.wheelHandler = (event: WheelEvent) => {
+      if (event.deltaY < -8) {
+        collapseOnScrollUp();
+      }
+    };
+
+    this.touchStartHandler = (event: TouchEvent) => {
+      this.lastTouchY = event.touches[0]?.clientY ?? null;
+    };
+
+    this.touchMoveHandler = (event: TouchEvent) => {
+      const currentTouchY = event.touches[0]?.clientY;
+      if (typeof currentTouchY === 'number' && this.lastTouchY !== null) {
+        // Finger moving down (> +16px) scrolls the viewport up
+        if (currentTouchY - this.lastTouchY > 16) {
+          collapseOnScrollUp();
+        }
+      }
+    };
+
+    window.addEventListener('scroll', this.scrollHandler, {passive: true});
+    window.addEventListener('wheel', this.wheelHandler, {passive: true});
+    window.addEventListener('touchstart', this.touchStartHandler, {passive: true});
+    window.addEventListener('touchmove', this.touchMoveHandler, {passive: true});
+  }
+
+  ngOnDestroy(): void {
+    if (this.collapseTimer) clearTimeout(this.collapseTimer);
+    if (this.popupTimer) clearTimeout(this.popupTimer);
+    if (typeof window !== 'undefined') {
+      if (this.scrollHandler) window.removeEventListener('scroll', this.scrollHandler);
+      if (this.wheelHandler) window.removeEventListener('wheel', this.wheelHandler);
+      if (this.touchStartHandler) window.removeEventListener('touchstart', this.touchStartHandler);
+      if (this.touchMoveHandler) window.removeEventListener('touchmove', this.touchMoveHandler);
+    }
+  }
+
+  toggleMoreCategories(): void {
+    this.lastManualToggleAt = Date.now();
+    this.hasAutoCollapsedOnce.set(true);
+    this.showMoreCategories.update((v) => !v);
+  }
+
+  categoryTintClass(categoryId: string): string {
+    switch (categoryId) {
+      case 'home-cleaning':
+        return 'bg-[#E6F4EF] text-[#087F5B]';
+      case 'laundry':
+        return 'bg-[#EAF3FD] text-[#2877C7]';
+      case 'dry-cleaning':
+        return 'bg-[#FFF5DF] text-[#C78316]';
+      case 'sofa-cleaning':
+        return 'bg-[#F3EEFF] text-[#6D48C5]';
+      case 'carpet-cleaning':
+        return 'bg-[#E9F7EF] text-[#16834A]';
+      case 'mattress-cleaning':
+        return 'bg-[#FDECEC] text-[#D64545]';
+      case 'office-cleaning':
+        return 'bg-[#E8F4F8] text-[#1D6F8A]';
+      default:
+        return 'bg-[#E6F4EF] text-[#087F5B]';
+    }
+  }
+
+  openLocationSheet(): void {
+    this.showLocationSheet.set(true);
+  }
+
+  chooseAddress(id: string): void {
+    this.store.setActiveAddress(id);
+    this.showLocationSheet.set(false);
+  }
+
+  goToLocationSetup(): void {
+    this.showLocationSheet.set(false);
+    this.router.navigateByUrl('/location-setup');
+  }
+
+  bookService(service: ServiceItem): void {
+    this.store.initBookingDraft({
+      categoryId: service.categoryId,
+      serviceId: service.id,
+    });
+    this.router.navigateByUrl('/book?step=2');
+  }
+
+  startCustomBooking(): void {
+    this.store.initBookingDraft();
+    this.router.navigateByUrl('/book');
+  }
+
+  bookRecurring(): void {
+    this.store.initBookingDraft({
+      categoryId: 'home-cleaning',
+      serviceId: 'standard-home-clean',
+      recurring: true,
+    });
+    this.router.navigateByUrl('/book?step=2');
+  }
+
+  rebook(bk: Booking): void {
+    this.store.initBookingDraft({
+      categoryId: bk.categoryId,
+      serviceId: bk.serviceId,
+      providerId: bk.providerId,
+    });
+    this.router.navigateByUrl('/book?step=2');
+  }
+
+  openProvider(providerId: string): void {
+    this.router.navigate(['/providers', providerId]);
+  }
+
+  openSmartPopup(): void {
+    this.showSmartPopup.set(true);
+  }
+
+  onPopupDescription(event: Event): void {
+    const el = event.target as HTMLTextAreaElement;
+    this.popupDescription.set(el.value);
+  }
+
+  applyPromptChip(chip: string): void {
+    this.popupDescription.set(chip);
+  }
+
+  clearPopupDescription(): void {
+    this.popupDescription.set('');
+  }
+
+  dismissSmartPopup(): void {
+    this.showSmartPopup.set(false);
+    this.store.smartPopupDismissedInSession.set(true);
+  }
+
+  acceptSmartPopup(): void {
+    const description = this.popupDescription().trim();
+    const match = this.matchedServicePreview();
+    const mode = this.popupMode();
+
+    this.showSmartPopup.set(false);
+    this.store.smartPopupDismissedInSession.set(true);
+
+    this.store.initBookingDraft({
+      categoryId: match.categoryId,
+      serviceId: match.serviceId,
+      bookingMode: mode,
+      additionalDetails: description,
+    });
+
+    this.router.navigateByUrl(description.length > 0 ? '/book?step=2' : '/book');
+  }
+}

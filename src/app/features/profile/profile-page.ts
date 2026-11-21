@@ -1,0 +1,200 @@
+import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
+import {MatIconModule} from '@angular/material/icon';
+import {Router, RouterLink} from '@angular/router';
+import {VokkoStore} from '../../core/vokko-store';
+import {BottomNav} from '../../shared/bottom-nav';
+import {DesktopTopbar} from '../../shared/desktop-topbar';
+
+@Component({
+  selector: 'app-profile-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule, RouterLink, BottomNav, DesktopTopbar],
+  template: `
+    <div class="min-h-screen bg-[#F8FAF9] pb-[92px] lg:pb-12">
+      <app-desktop-topbar />
+
+      <main class="max-w-3xl mx-auto px-5 lg:px-8 py-6 space-y-6">
+        <!-- Header Card with curved signature accent -->
+        <section class="relative overflow-hidden bg-white border border-[#E8EEEB] rounded-[22px] p-5 shadow-[0_4px_16px_rgba(23,33,29,0.04)] space-y-3">
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#E6F4EF]/80 blur-2xl"
+          ></div>
+          <div class="relative flex items-center justify-between gap-4">
+            <div class="flex items-center gap-4 min-w-0">
+              <div class="w-16 h-16 rounded-full bg-[#E6F4EF] border-[1.5px] border-[#087F5B]/35 ring-2 ring-[#E6F4EF] flex items-center justify-center text-[20px] font-extrabold text-[#087F5B] shrink-0 overflow-hidden">
+                @if (store.profile().photoUrl) {
+                  <img
+                    [src]="store.profile().photoUrl"
+                    [alt]="store.profile().fullName"
+                    referrerpolicy="no-referrer"
+                    class="w-full h-full object-cover"
+                  />
+                } @else {
+                  <span>{{ store.profile().initials }}</span>
+                }
+              </div>
+              <div class="min-w-0">
+                <h1 class="text-[20px] font-bold text-[#17211D] truncate">
+                  {{ store.profile().fullName }}
+                </h1>
+                <div class="h-[2px] w-16 rounded-full bg-gradient-to-r from-[#087F5B] to-[#B7E4D4] my-1"></div>
+                <p class="text-[13px] text-[#75827C] truncate">{{ store.profile().email }}</p>
+              </div>
+            </div>
+
+            <a
+              routerLink="/profile/edit"
+              class="min-h-[42px] px-4 rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/60 text-[#087F5B] text-[13px] font-semibold inline-flex items-center shrink-0 whitespace-nowrap transition-colors"
+            >
+              Edit profile
+            </a>
+          </div>
+        </section>
+
+        <!-- Account -->
+        <section class="bg-white border border-[#E8EEEB] rounded-[18px] divide-y divide-[#E8EEEB] overflow-hidden">
+          <a routerLink="/profile/edit" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">person_outline</mat-icon>
+              </span>
+              Personal information
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/profile/addresses" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#EAF3FD] text-[#2877C7] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">location_on</mat-icon>
+              </span>
+              Saved addresses
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/payments/methods" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#FFF5DF] text-[#C78316] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">credit_card</mat-icon>
+              </span>
+              Payment methods
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/profile/reviews" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#F3EEFF] text-[#6D48C5] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">star_outline</mat-icon>
+              </span>
+              My reviews
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+        </section>
+
+        <!-- Support & Legal -->
+        <section class="bg-white border border-[#E8EEEB] rounded-[18px] divide-y divide-[#E8EEEB] overflow-hidden">
+          <a routerLink="/profile/support" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">support_agent</mat-icon>
+              </span>
+              Support
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/profile/support" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#E8F4F8] text-[#1D6F8A] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">help_outline</mat-icon>
+              </span>
+              Help center
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/profile/legal/terms" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#F4F6F5] text-[#75827C] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">description</mat-icon>
+              </span>
+              Terms and conditions
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/profile/legal/privacy" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#F4F6F5] text-[#75827C] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">shield</mat-icon>
+              </span>
+              Privacy policy
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+        </section>
+
+        <!-- Preferences & Auth -->
+        <section class="bg-white border border-[#E8EEEB] rounded-[18px] divide-y divide-[#E8EEEB] overflow-hidden">
+          <a routerLink="/profile/settings" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">notifications_none</mat-icon>
+              </span>
+              Notification preferences
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/profile/settings" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#F4F6F5] text-[#75827C] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">settings</mat-icon>
+              </span>
+              Settings
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/splash" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#E9F7EF] text-[#16834A] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">slideshow</mat-icon>
+              </span>
+              Welcome tour
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
+
+          <button
+            type="button"
+            (click)="logout()"
+            class="w-full min-h-[58px] px-4 flex items-center justify-between text-[#D64545] hover:bg-[#FDECEC]/50 transition-colors"
+          >
+            <span class="flex items-center gap-3 text-[15px] font-semibold">
+              <span class="w-9 h-9 rounded-[11px] bg-[#FDECEC] text-[#D64545] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">logout</mat-icon>
+              </span>
+              Logout
+            </span>
+          </button>
+        </section>
+      </main>
+
+      <app-bottom-nav />
+    </div>
+  `,
+})
+export class ProfilePage {
+  readonly store = inject(VokkoStore);
+  private readonly router = inject(Router);
+
+  logout(): void {
+    this.store.logout();
+    this.router.navigateByUrl('/login');
+  }
+}
