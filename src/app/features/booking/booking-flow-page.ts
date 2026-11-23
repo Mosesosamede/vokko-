@@ -509,6 +509,64 @@ interface TimeSlotOption {
                 </form>
               }
             </div>
+
+            @if (isLaundryDraft() && draftPickupDelivery()) {
+              <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <p class="text-[14px] font-semibold text-[#17211D]">
+                      Return delivery recipient (optional)
+                    </p>
+                    <p class="text-[12px] text-[#75827C]">
+                      Receiving by someone else? Specify their name and phone so our rider hands over to the right person.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="toggleAlternateRecipientInFlow()"
+                    class="min-h-[38px] px-3 rounded-[10px] border text-[12px] font-semibold shrink-0 transition-colors"
+                    [class]="
+                      showAlternateRecipientInFlow()
+                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
+                        : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D]'
+                    "
+                  >
+                    {{ showAlternateRecipientInFlow() ? 'Using alternate' : 'Someone else?' }}
+                  </button>
+                </div>
+
+                @if (showAlternateRecipientInFlow()) {
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E8EEEB]">
+                    <div>
+                      <label for="flow-rec-name" class="block text-[11px] font-semibold text-[#75827C] mb-1">
+                        Recipient full name
+                      </label>
+                      <input
+                        id="flow-rec-name"
+                        type="text"
+                        [value]="draft().deliveryRecipient?.fullName ?? ''"
+                        (input)="onFlowRecipientField('fullName', $event)"
+                        placeholder="e.g. Chidinma Adeyemi"
+                        class="w-full h-[46px] px-3.5 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label for="flow-rec-phone" class="block text-[11px] font-semibold text-[#75827C] mb-1">
+                        Recipient phone number
+                      </label>
+                      <input
+                        id="flow-rec-phone"
+                        type="tel"
+                        [value]="draft().deliveryRecipient?.phone ?? ''"
+                        (input)="onFlowRecipientField('phone', $event)"
+                        placeholder="+234 80..."
+                        class="w-full h-[46px] px-3.5 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[13px]"
+                      />
+                    </div>
+                  </div>
+                }
+              </div>
+            }
           </section>
         }
 
@@ -788,6 +846,13 @@ interface TimeSlotOption {
                   {{ selectedAddress().label }} · {{ selectedAddress().area }}
                 </p>
                 <p class="text-[13px] text-[#75827C]">{{ selectedAddress().street }}</p>
+                @if (draft().deliveryRecipient; as rec) {
+                  @if (rec.fullName && rec.phone) {
+                    <p class="text-[12px] text-[#087F5B] font-semibold mt-1">
+                      Return recipient: {{ rec.fullName }} · {{ rec.phone }}
+                    </p>
+                  }
+                }
               </div>
               <button type="button" (click)="step.set(4)" class="min-h-[40px] px-2 text-[13px] font-semibold text-[#087F5B]">
                 Edit
@@ -942,6 +1007,7 @@ export class BookingFlowPage {
   readonly step = signal<number>(1);
   readonly addressSearch = signal('');
   readonly showNewAddrForm = signal(false);
+  readonly showAlternateRecipientInFlow = signal(false);
   readonly submittedRequest = signal<ServiceRequest | null>(null);
 
   readonly defaultPickupFee = DEFAULT_PICKUP_FEE;
@@ -1273,6 +1339,29 @@ export class BookingFlowPage {
     this.store.updateBookingDraft({addressId: added.id});
     this.newAddressForm.reset({city: 'Lagos'});
     this.showNewAddrForm.set(false);
+  }
+
+  toggleAlternateRecipientInFlow(): void {
+    const next = !this.showAlternateRecipientInFlow();
+    this.showAlternateRecipientInFlow.set(next);
+    if (!next) {
+      this.store.updateBookingDraft({deliveryRecipient: undefined});
+    } else if (!this.draft().deliveryRecipient) {
+      this.store.updateBookingDraft({
+        deliveryRecipient: {fullName: '', phone: ''},
+      });
+    }
+  }
+
+  onFlowRecipientField(field: 'fullName' | 'phone', event: Event): void {
+    const el = event.target as HTMLInputElement;
+    const prev = this.draft().deliveryRecipient ?? {fullName: '', phone: ''};
+    this.store.updateBookingDraft({
+      deliveryRecipient: {
+        ...prev,
+        [field]: el.value,
+      },
+    });
   }
 
   selectDate(iso: string): void {

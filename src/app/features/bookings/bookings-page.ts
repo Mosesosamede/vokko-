@@ -1,7 +1,8 @@
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
-import {BookingStatus} from '../../core/models';
+import {LogisticsTrackingService} from '../../core/logistics-tracking.service';
+import {Booking, BookingStatus} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {BottomNav} from '../../shared/bottom-nav';
 import {DesktopTopbar} from '../../shared/desktop-topbar';
@@ -113,8 +114,8 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
                         </h3>
                         <p class="text-[13px] text-[#75827C] truncate mt-0.5">
                           {{ store.getProvider(bk.providerId)?.name }}
-                          @if (bk.pickupDeliveryIncluded) {
-                            <span> · Pickup & delivery</span>
+                          @if (logisticsSummary(bk); as logLabel) {
+                            <span class="text-[#087F5B] font-medium"> · {{ logLabel }}</span>
                           }
                         </p>
                       </div>
@@ -165,6 +166,7 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
 })
 export class BookingsPage {
   readonly store = inject(VokkoStore);
+  private readonly logistics = inject(LogisticsTrackingService);
   readonly activeTab = signal<BookingTab>('all');
 
   readonly tabs: {key: BookingTab; label: string}[] = [
@@ -184,6 +186,19 @@ export class BookingsPage {
     }
     return list.filter((b) => b.status === tab);
   });
+
+  logisticsSummary(booking: Booking): string | null {
+    if (!booking.pickupDeliveryIncluded) return null;
+    const leg2 = this.logistics.getLeg(booking.id, 'provider_to_customer');
+    if (leg2) {
+      return `Return: ${this.logistics.getCustomerStateLabel(leg2.state)}`;
+    }
+    const leg1 = this.logistics.getLeg(booking.id, 'customer_to_provider');
+    if (leg1) {
+      return this.logistics.getCustomerStateLabel(leg1.state);
+    }
+    return 'Pickup scheduled';
+  }
 
   statusLabel(status: BookingStatus): string {
     switch (status) {

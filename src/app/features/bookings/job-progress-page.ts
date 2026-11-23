@@ -2,13 +2,14 @@ import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@ang
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
+import {LogisticsTrackingSection} from '../../shared/logistics-tracking-section';
 import {ProviderCallModal} from '../../shared/provider-call-modal';
 import {VokkoHeader} from '../../shared/vokko-header';
 
 @Component({
   selector: 'app-job-progress-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal],
+  imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal, LogisticsTrackingSection],
   template: `
     <div class="min-h-screen bg-[#F8FAF9] pb-16">
       <app-vokko-header
@@ -73,6 +74,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </p>
               </div>
             </section>
+          }
+
+          @if (provider(); as prov) {
+            <app-logistics-tracking-section [booking]="bk" [provider]="prov" />
           }
 
           <!-- 6-step timeline -->

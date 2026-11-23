@@ -2,13 +2,14 @@ import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@ang
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
+import {LogisticsTrackingSection} from '../../shared/logistics-tracking-section';
 import {ProviderCallModal} from '../../shared/provider-call-modal';
 import {VokkoHeader} from '../../shared/vokko-header';
 
 @Component({
   selector: 'app-booking-details-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal],
+  imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal, LogisticsTrackingSection],
   template: `
     <div class="min-h-screen bg-[#F8FAF9] pb-16">
       <app-vokko-header
@@ -152,10 +153,18 @@ import {VokkoHeader} from '../../shared/vokko-header';
                           : 'Customer drop-off / self-collection'
                       }}
                     </p>
+                    @if (bk.deliveryRecipient; as alt) {
+                      <p class="text-[12px] text-[#087F5B] mt-0.5 font-medium">
+                        Return recipient: {{ alt.fullName }} · {{ alt.phone }}
+                      </p>
+                    }
                   </div>
                 </div>
               }
             </section>
+
+            <!-- Two-Leg Logistics Tracking Section (visible for eligible bookings) -->
+            <app-logistics-tracking-section [booking]="bk" [provider]="prov" />
 
             <!-- Payment Summary -->
             <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">

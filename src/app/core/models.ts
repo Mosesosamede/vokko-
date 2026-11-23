@@ -52,12 +52,21 @@ export interface ProviderReview {
   photoUrl?: string;
 }
 
+export interface ProviderFacilityAddress {
+  street: string;
+  area: string;
+  city: string;
+  instructions?: string;
+}
+
 export interface ProviderBrand {
   id: string;
   name: string;
   initials: string;
   brandTint: string;
   phone: string;
+  dispatchContactName: string;
+  facilityAddress: ProviderFacilityAddress;
   verified: boolean;
   rating: number;
   reviewCount: number;
@@ -107,6 +116,12 @@ export interface ServiceOffer {
 
 export type BookingMode = 'book' | 'instant';
 
+export interface DeliveryRecipient {
+  fullName: string;
+  phone: string;
+  relationship?: string;
+}
+
 export interface ServiceRequest {
   id: string;
   reference: string;
@@ -120,6 +135,7 @@ export interface ServiceRequest {
   specialInstructions: string;
   photos: string[];
   address: SavedAddress;
+  deliveryRecipient?: DeliveryRecipient;
   scheduledDate: string;
   scheduledSlot: string;
   flexibleSchedule: boolean;
@@ -168,6 +184,7 @@ export interface Booking {
   bookingMode?: BookingMode;
   providerId: string;
   address: SavedAddress;
+  deliveryRecipient?: DeliveryRecipient;
   scheduledDate: string;
   scheduledSlot: string;
   agreedPrice: number;
@@ -256,6 +273,7 @@ export interface BookingDraft {
   specialInstructions: string;
   photos: string[];
   addressId: string;
+  deliveryRecipient?: DeliveryRecipient;
   scheduledDate: string;
   scheduledSlot: string;
   flexibleSchedule: boolean;

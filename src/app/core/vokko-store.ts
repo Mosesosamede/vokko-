@@ -6,6 +6,7 @@ import {
   BookingDraft,
   BookingMode,
   CustomerProfile,
+  DeliveryRecipient,
   PaymentMethod,
   ProviderBrand,
   ProviderReview,
@@ -194,6 +195,13 @@ export class VokkoStore {
             return {
               ...p,
               phone: p.phone || seedMatch?.phone || '+234 803 410 2910',
+              dispatchContactName:
+                p.dispatchContactName || seedMatch?.dispatchContactName || `${p.name} Dispatch Desk`,
+              facilityAddress: p.facilityAddress ?? seedMatch?.facilityAddress ?? {
+                street: 'Victoria Island Hub',
+                area: p.operatingAreas[0] ?? 'Victoria Island',
+                city: 'Lagos',
+              },
             };
           }),
         );
@@ -304,6 +312,46 @@ export class VokkoStore {
         };
       }),
     );
+    this.persist();
+  }
+
+  updateBookingDeliveryRecipient(
+    bookingId: string,
+    recipient: DeliveryRecipient | undefined,
+  ): void {
+    this.bookings.update((list) =>
+      list.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              deliveryRecipient:
+                recipient && recipient.fullName.trim() && recipient.phone.trim()
+                  ? {
+                      fullName: recipient.fullName.trim(),
+                      phone: recipient.phone.trim(),
+                      relationship: recipient.relationship?.trim() || undefined,
+                    }
+                  : undefined,
+            }
+          : b,
+      ),
+    );
+    this.persist();
+  }
+
+  pushLogisticsNotification(title: string, description: string, route: string): void {
+    this.notifications.update((list) => [
+      {
+        id: `act-log-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        category: 'bookings',
+        title,
+        description,
+        timestamp: 'Just now',
+        read: false,
+        route,
+      },
+      ...list,
+    ]);
     this.persist();
   }
 
@@ -599,6 +647,7 @@ export class VokkoStore {
       specialInstructions: '',
       photos: [],
       addressId: this.activeAddress()?.id ?? this.addresses()[0].id,
+      deliveryRecipient: undefined,
       scheduledDate: '2026-11-23',
       scheduledSlot: '10:00 AM',
       flexibleSchedule: false,
@@ -634,6 +683,7 @@ export class VokkoStore {
       specialInstructions: draft.specialInstructions,
       photos: [...draft.photos],
       address,
+      deliveryRecipient: draft.deliveryRecipient,
       scheduledDate: draft.scheduledDate,
       scheduledSlot: draft.scheduledSlot,
       flexibleSchedule: draft.flexibleSchedule,
@@ -843,6 +893,7 @@ export class VokkoStore {
       bookingMode: req.bookingMode ?? 'book',
       providerId: offer.providerId,
       address: req.address,
+      deliveryRecipient: req.deliveryRecipient,
       scheduledDate: req.scheduledDate,
       scheduledSlot: req.scheduledSlot,
       agreedPrice: offer.proposedPrice,
