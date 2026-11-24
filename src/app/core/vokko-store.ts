@@ -355,6 +355,60 @@ export class VokkoStore {
     this.persist();
   }
 
+  syncBookingAfterPickupVerified(bookingId: string, timestamp: string): void {
+    this.bookings.update((list) =>
+      list.map((b) => {
+        if (b.id !== bookingId || b.status === 'cancelled' || b.status === 'completed') {
+          return b;
+        }
+        return {
+          ...b,
+          status: 'active',
+          progressSteps: b.progressSteps.map((s) =>
+            s.key === 'confirmed' || s.key === 'preparing' || s.key === 'on_the_way' || s.key === 'arrived'
+              ? {...s, completed: true, timestamp: s.timestamp ?? timestamp}
+              : s,
+          ),
+        };
+      }),
+    );
+    this.persist();
+  }
+
+  syncBookingAfterDeliveryVerified(
+    bookingId: string,
+    legType: 'customer_to_provider' | 'provider_to_customer',
+    timestamp: string,
+  ): void {
+    this.bookings.update((list) =>
+      list.map((b) => {
+        if (b.id !== bookingId || b.status === 'cancelled') return b;
+        if (legType === 'customer_to_provider') {
+          return {
+            ...b,
+            status: 'active',
+            progressSteps: b.progressSteps.map((s) =>
+              s.key === 'in_progress'
+                ? {...s, completed: true, timestamp: s.timestamp ?? timestamp}
+                : s,
+            ),
+          };
+        }
+        return {
+          ...b,
+          status: 'completed',
+          customerConfirmed: true,
+          progressSteps: b.progressSteps.map((s) => ({
+            ...s,
+            completed: true,
+            timestamp: s.timestamp ?? timestamp,
+          })),
+        };
+      }),
+    );
+    this.persist();
+  }
+
   toggleBookingNoShowFee(bookingId: string): void {
     this.bookings.update((list) =>
       list.map((b) => {

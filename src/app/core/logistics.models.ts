@@ -6,12 +6,19 @@ export type LogisticsDispatchEventType =
   | 'rider_accepted'
   | 'rider_heading_to_pickup'
   | 'rider_arrived'
+  | 'pickup_requested'
   | 'pickup_confirmed'
   | 'in_transit'
+  | 'arrived_at_destination'
   | 'delivered'
   | 'dispatch_failed'
   | 'rider_reassigned'
-  | 'dispatch_cancelled';
+  | 'dispatch_cancelled'
+  | 'customer_unavailable'
+  | 'pickup_timeout'
+  | 'recipient_refused'
+  | 'recipient_unreachable'
+  | 'delivery_timeout';
 
 export type CustomerLogisticsState =
   | 'pickup_scheduled'
@@ -19,14 +26,44 @@ export type CustomerLogisticsState =
   | 'finding_rider'
   | 'rider_assigned'
   | 'rider_on_the_way'
-  | 'rider_arriving'
   | 'rider_arrived'
+  | 'awaiting_pickup_confirmation'
   | 'items_collected'
   | 'items_in_transit'
+  | 'awaiting_delivery_confirmation'
   | 'items_delivered_to_provider'
   | 'items_delivered_to_recipient'
+  | 'exception_review'
   | 'dispatch_failed'
   | 'dispatch_cancelled';
+
+export type VerificationStatus =
+  | 'not_requested'
+  | 'pending'
+  | 'verified'
+  | 'disputed'
+  | 'timed_out'
+  | 'support_override';
+
+export type RiderPayoutStatus =
+  | 'not_eligible'
+  | 'pending_verification'
+  | 'eligible'
+  | 'processing'
+  | 'released'
+  | 'paused_dispute'
+  | 'escalated_timeout'
+  | 'failed';
+
+export type LogisticsExceptionType =
+  | 'pickup_not_happened'
+  | 'customer_unavailable'
+  | 'pickup_non_response'
+  | 'recipient_refused'
+  | 'recipient_unreachable'
+  | 'delivery_disputed'
+  | 'delivery_non_response'
+  | 'dispatch_failed_or_cancelled';
 
 export interface LogisticsContactEndpoint {
   name: string;
@@ -43,26 +80,57 @@ export interface LogisticsContactEndpoint {
 export interface AssignedRiderInfo {
   riderId: string;
   name: string;
-  photoUrl?: string;
-  vehicleType: string;
-  vehicleRegistration?: string;
-  etaLabel?: string;
-  contactSupported: boolean;
-  contactAuthorized: boolean;
-  contactPhone?: string;
+  distanceFromPickupKm?: number;
 }
 
-export interface LogisticsTrackingArea {
-  supported: boolean;
-  corridorLabel?: string;
-  statusSummary?: string;
-  progressPercent?: number;
-  updatedAt?: string;
+export interface PickupVerificationRecord {
+  status: VerificationStatus;
+  requestedAt?: string;
+  confirmedAt?: string;
+  confirmedByName?: string;
+  confirmedByRole?: 'customer' | 'support';
+  disputeReason?: string;
+  riderLockedFromDeparture: boolean;
+}
+
+export interface DeliveryVerificationRecord {
+  status: VerificationStatus;
+  riderMarkedDeliveredAt?: string;
+  requestedAt?: string;
+  confirmedAt?: string;
+  confirmedByName?: string;
+  confirmedByRole?: 'customer' | 'designated_recipient' | 'provider' | 'support';
+  deliveryReference?: string;
+  proofOfDeliveryRef?: string;
+  disputeReason?: string;
+  responseDeadlineLabel?: string;
+}
+
+export interface RiderPayoutRecord {
+  agreedRiderFee: number;
+  currency: 'NGN';
+  payoutStatus: RiderPayoutStatus;
+  payoutProvider: string;
+  eligibleAt?: string;
+  processedAt?: string;
+  transactionReference?: string;
+  failureOrPauseReason?: string;
+}
+
+export interface SupportAuditRecord {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: 'support_agent' | 'system_timeout';
+  reason: string;
+  exceptionType: LogisticsExceptionType;
+  supportTicketRef: string;
+  timestamp: string;
 }
 
 export interface LogisticsTimelineEntry {
   id: string;
-  event: LogisticsDispatchEventType;
+  event: LogisticsDispatchEventType | 'customer_pickup_verified' | 'customer_pickup_disputed' | 'recipient_delivery_verified' | 'recipient_delivery_disputed' | 'payout_released' | 'support_override';
   state: CustomerLogisticsState;
   label: string;
   detail: string;
@@ -79,17 +147,13 @@ export interface ExternalDispatchContactPayload {
   instructions?: string;
 }
 
-/**
- * Backend-mapped external logistics API request payload.
- * Constructed strictly on the server (src/server.ts) so Vokko internal models
- * map cleanly into the provider's API contract without exposing credentials.
- */
 export interface BackendDispatchApiPayload {
   external_reference: string;
   leg_type: LogisticsLegType;
   pickup: ExternalDispatchContactPayload;
   delivery: ExternalDispatchContactPayload;
   scheduled_window: string;
+  agreed_rider_fee_ngn: number;
   metadata: {
     booking_id: string;
     booking_reference: string;
@@ -110,12 +174,21 @@ export interface LogisticsDispatchLeg {
   lastEvent: LogisticsDispatchEventType | null;
   isSimulated: boolean;
   scheduledWindowLabel: string;
-  etaLabel?: string;
   pickupContact: LogisticsContactEndpoint;
   deliveryContact: LogisticsContactEndpoint;
   rider: AssignedRiderInfo | null;
   liveLocationSupported: boolean;
-  trackingArea?: LogisticsTrackingArea;
+  pickupVerification: PickupVerificationRecord;
+  deliveryVerification: DeliveryVerificationRecord;
+  payout: RiderPayoutRecord;
+  activeException?: {
+    type: LogisticsExceptionType;
+    summary: string;
+    reportedAt: string;
+    escalatedToSupport: boolean;
+    supportTicketRef?: string;
+  };
+  auditTrail: SupportAuditRecord[];
   timeline: LogisticsTimelineEntry[];
   failureReason?: string;
   cancellationReason?: string;
@@ -141,6 +214,7 @@ export interface LogisticsCreateDispatchInput {
   priority: 'standard' | 'priority';
   legType: LogisticsLegType;
   scheduledWindowLabel: string;
+  agreedRiderFee: number;
   pickupContact: LogisticsContactEndpoint;
   deliveryContact: LogisticsContactEndpoint;
 }
@@ -151,5 +225,32 @@ export interface LogisticsSimulateEventInput {
   dispatchId: string;
   event: LogisticsDispatchEventType;
   liveLocationSupported?: boolean;
+  distanceFromPickupKm?: number;
   failureReason?: string;
+}
+
+export interface VerifyPickupRequest {
+  bookingId: string;
+  legType: LogisticsLegType;
+  confirmed: boolean;
+  actorName: string;
+  disputeReason?: string;
+}
+
+export interface VerifyDeliveryRequest {
+  bookingId: string;
+  legType: LogisticsLegType;
+  confirmed: boolean;
+  actorName: string;
+  actorRole: 'customer' | 'designated_recipient' | 'provider';
+  proofOfDeliveryRef?: string;
+  disputeReason?: string;
+}
+
+export interface SupportOverrideRequest {
+  bookingId: string;
+  legType: LogisticsLegType;
+  overrideType: 'pickup_override' | 'delivery_override' | 'release_paused_payout';
+  agentName: string;
+  reason: string;
 }
