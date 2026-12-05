@@ -1,0 +1,708 @@
+// Exact TypeScript request, success response, and failure schemas
+// derived from /public/assets/aistudio/API_CONTRACT_a6c73914.md
+// Scope: Customer endpoints ONLY (wallet & logistics endpoints intentionally excluded).
+
+export type UserRole = 'customer' | 'individual_provider' | 'company_provider' | 'admin';
+
+export type LocationVerificationStatus =
+  | 'unverified'
+  | 'geocoded'
+  | 'pin_verified'
+  | 'gps_verified';
+
+export type StorageBucket =
+  | 'profile-images'
+  | 'provider-documents'
+  | 'service-images'
+  | 'request-images'
+  | 'delivery-proofs'
+  | 'company-assets';
+
+// ============================================================================
+// Global Error Response Schema
+// ============================================================================
+export interface ApiErrorResponse {
+  success: false;
+  statusCode: number;
+  errorCode: string;
+  message: string | string[];
+  path: string;
+  timestamp: string;
+}
+
+export interface AppwriteRow {
+  id: string;
+  $id: string;
+  created_at?: string;
+  updated_at?: string;
+  $createdAt?: string;
+  $updatedAt?: string;
+  $permissions?: string[];
+  [key: string]: unknown;
+}
+
+// ============================================================================
+// Public Health & Notification Config
+// ============================================================================
+export interface GETHealthResponse {
+  status: string;
+  service: string;
+  version: string;
+  timestamp: string;
+  integrations: {
+    appwrite: 'configured' | 'not_configured';
+    firebaseMessaging: 'configured' | 'not_configured';
+    paymentGateway: {
+      state: 'configured' | 'not_configured';
+      provider: string | null;
+      mode: 'test' | 'live';
+    };
+    logistics: {
+      state: 'configured' | 'not_configured';
+      provider: string | null;
+    };
+    geocoding: {
+      state: 'configured' | 'not_configured';
+      provider: string | null;
+    };
+    sms: {
+      state: 'configured' | 'not_configured';
+      provider: string | null;
+    };
+  };
+  realtime: {
+    status: string;
+    transport: string;
+    databaseId: string | null;
+    databaseName: string;
+    channels: string[];
+    rowSecurityEnforced: boolean;
+  };
+  storage: {
+    status: string;
+    endpoint: string | null;
+    buckets: {
+      id: string;
+      name: string;
+      public: boolean;
+      maxSizeBytes: number;
+      allowedMimes: string[];
+    }[];
+  };
+}
+
+export interface GETNotificationsFirebaseConfigResponse {
+  projectId: string | null;
+  apiKey: string | null;
+  authDomain: string | null;
+  storageBucket: string | null;
+  messagingSenderId: string | null;
+  appId: string | null;
+  vapidKey: string | null;
+  serviceWorkerPath: string;
+  serverPushStatus: 'configured' | 'not_configured';
+  authMode: 'not_configured' | 'service_account' | 'adc';
+}
+
+// ============================================================================
+// Customer Auth (/api/v1/customer/auth/*)
+// ============================================================================
+export interface CustomerRegisterDto {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+}
+
+export interface POSTCustomerAuthRegisterResponse {
+  userId: string;
+  email: string;
+  role: UserRole;
+  emailVerificationRequired: boolean;
+}
+
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export interface CustomerAuthSessionUser {
+  id: string;
+  email: unknown;
+  role: UserRole;
+  accountStatus: unknown;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+}
+
+export interface POSTCustomerAuthLoginResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+  user: CustomerAuthSessionUser;
+}
+
+export interface RefreshSessionDto {
+  refreshToken: string;
+}
+
+export interface POSTCustomerAuthRefreshResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+}
+
+export interface VerifyEmailOtpDto {
+  email: string;
+  token: string;
+}
+
+export interface POSTCustomerAuthVerifyEmailResponse {
+  emailVerified: boolean;
+  userId: string;
+}
+
+export interface VerifyPhoneOtpDto {
+  phone: string;
+  token: string;
+}
+
+export interface POSTCustomerAuthVerifyPhoneResponse {
+  phoneVerified: boolean;
+  userId: string;
+}
+
+export interface ForgotPasswordDto {
+  email: string;
+  redirectTo?: string;
+}
+
+export interface POSTCustomerAuthForgotPasswordResponse {
+  sent: boolean;
+  message: string;
+}
+
+export interface ResetPasswordDto {
+  newPassword: string;
+}
+
+export interface POSTCustomerAuthResetPasswordResponse {
+  passwordUpdated: boolean;
+}
+
+export interface POSTCustomerAuthLogoutResponse {
+  loggedOut: boolean;
+}
+
+export interface GETCustomerAuthMeResponse {
+  id: string;
+  email: unknown;
+  phone: string | null;
+  role: UserRole | unknown;
+  account_status: unknown;
+  email_verified: boolean;
+  phone_verified: boolean;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+// ============================================================================
+// Customer Profile & Addresses (/api/v1/customer/profile, /addresses, /locations)
+// ============================================================================
+export interface CustomerAddressRow extends AppwriteRow {
+  label?: string;
+  formatted_address?: string;
+  formattedAddress?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postal_code?: string;
+  latitude?: number;
+  longitude?: number;
+  landmark?: string;
+  delivery_instructions?: string;
+  deliveryInstructions?: string;
+  location_verification_status?: LocationVerificationStatus;
+  is_default?: boolean;
+  isDefault?: boolean;
+}
+
+export interface GETCustomerProfileResponse extends AppwriteRow {
+  first_name?: string;
+  last_name?: string;
+  display_name?: string;
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  avatar_url?: string | null;
+  default_address: CustomerAddressRow | null;
+}
+
+export interface UpdateCustomerProfileDto {
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
+  phone?: string;
+  avatarUrl?: string;
+}
+
+export type PATCHCustomerProfileResponse = AppwriteRow;
+export type GETCustomerAddressesResponse = CustomerAddressRow[];
+
+export interface CreateAddressDto {
+  label: string;
+  formattedAddress: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+  latitude: number;
+  longitude: number;
+  landmark?: string;
+  deliveryInstructions?: string;
+  locationVerificationStatus?: LocationVerificationStatus;
+  isDefault?: boolean;
+}
+
+export type POSTCustomerAddressesResponse = CustomerAddressRow;
+
+export interface UpdateAddressDto {
+  label?: string;
+  formattedAddress?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+  latitude?: number;
+  longitude?: number;
+  landmark?: string;
+  deliveryInstructions?: string;
+  locationVerificationStatus?: LocationVerificationStatus;
+  isDefault?: boolean;
+}
+
+export type PATCHCustomerAddressesAddressIdResponse = CustomerAddressRow;
+
+export interface DELETECustomerAddressesAddressIdResponse {
+  deleted: boolean;
+  addressId: string;
+}
+
+export interface CustomerProfileBookingHistoryItem {
+  id: string;
+  booking_reference: string;
+  status: string;
+  agreed_price_kobo: number;
+  total_reserved_kobo: number;
+  scheduled_date: string;
+  scheduled_time: string;
+  provider_id: string;
+  created_at: string;
+}
+
+export type GETCustomerProfileBookingHistoryResponse = CustomerProfileBookingHistoryItem[];
+
+export interface GeocodedLocationResult {
+  formattedAddress: string;
+  street: string | null;
+  city: string | null;
+  state: string | null;
+  country: string;
+  postalCode: string | null;
+  latitude: number;
+  longitude: number;
+  placeId: string;
+  source: string;
+}
+
+export type GETCustomerLocationsSearchResponse = GeocodedLocationResult[];
+export type GETCustomerLocationsReverseResponse = GeocodedLocationResult;
+
+export interface GETCustomerLocationsMapConfigResponse {
+  provider: string;
+  geocoder: string;
+  tileUrlTemplate: string;
+  attribution: string;
+}
+
+// ============================================================================
+// Customer Public Provider Profile & Storage
+// ============================================================================
+export interface ProviderProductPriceRow {
+  id: string;
+  category_id: string;
+  product_id: string;
+  product_slug: string | null;
+  product_name: string;
+  default_unit: string;
+  unit_price_kobo: number;
+  estimated_duration_minutes: number | null;
+  pickup_supported: boolean;
+  delivery_supported: boolean;
+}
+
+export interface GETCustomerProvidersProviderIdResponse {
+  user_id: string;
+  provider_type: string;
+  display_name: string;
+  public_brand_name: string;
+  avatar_url: string | null;
+  company_logo_url: string | null;
+  description: string;
+  base_city: string | null;
+  base_state: string | null;
+  base_latitude: number | null;
+  base_longitude: number | null;
+  service_radius_km: number;
+  operating_hours: unknown;
+  verification_status: string;
+  is_available: boolean;
+  rating_avg: number;
+  review_count: number;
+  completed_jobs_count: number;
+  reliability_score: number;
+  product_prices: ProviderProductPriceRow[];
+  services: ProviderProductPriceRow[];
+}
+
+export interface CreateSignedUploadDto {
+  bucket: StorageBucket;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+}
+
+export interface POSTCustomerStorageSignedUploadResponse {
+  bucket: StorageBucket;
+  fileId: string;
+  storagePath: string;
+  uploadEndpoint: string;
+  signedUploadUrl: string;
+  projectId: string;
+  permissions: string[];
+  isPublic: boolean;
+  publicUrl: string | null;
+  fileName: string;
+}
+
+export interface CreateSignedDownloadDto {
+  bucket: StorageBucket;
+  storagePath: string;
+}
+
+export interface POSTCustomerStorageSignedDownloadResponse {
+  bucket: StorageBucket;
+  fileId: string;
+  storagePath: string;
+  url: string;
+  expiresInSeconds: number | null;
+}
+
+// ============================================================================
+// Customer Categories, Products & Services
+// ============================================================================
+export interface CustomerCategoryRow {
+  id: string;
+  name?: string;
+  slug?: string;
+  description?: string;
+  image_url?: string | null;
+  subcategories: Record<string, unknown>[];
+  [key: string]: unknown;
+}
+
+export type GETCustomerCategoriesResponse = CustomerCategoryRow[];
+
+export interface CustomerProductSummaryRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface CustomerProductRow extends AppwriteRow {
+  name?: string;
+  slug?: string;
+  description?: string;
+  default_unit?: string;
+  image_urls?: string[];
+  category_id?: string;
+  subcategory_id?: string;
+  base_price_kobo?: number;
+  category: CustomerProductSummaryRef | null;
+  subcategory: CustomerProductSummaryRef | null;
+}
+
+export interface GETCustomerProductsResponse {
+  items: CustomerProductRow[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export type GETCustomerProductsProductIdResponse = CustomerProductRow;
+
+export interface CustomerServiceOfferingRow extends AppwriteRow {
+  unit_price_kobo?: number;
+  estimated_duration_minutes?: number | null;
+  pickup_supported?: boolean;
+  delivery_supported?: boolean;
+  provider: {
+    user_id: string;
+    public_brand_name: string;
+    rating_avg: number;
+    verification_status: string;
+    base_city: string | null;
+  };
+  product: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string;
+    default_unit: string;
+    image_urls: string[];
+  } | null;
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+  } | null;
+}
+
+export type GETCustomerServicesResponse = CustomerServiceOfferingRow[];
+
+// ============================================================================
+// Customer Orders, Matches & Bookings
+// ============================================================================
+export interface OrderItemInputDto {
+  productId: string;
+  quantity: number;
+  notes?: string;
+}
+
+export interface CreateOrderDto {
+  categoryId: string;
+  subcategoryId?: string;
+  items: OrderItemInputDto[];
+  addressId?: string;
+  formattedAddress?: string;
+  latitude?: number;
+  longitude?: number;
+  locationVerificationStatus?: LocationVerificationStatus;
+  landmark?: string;
+  deliveryInstructions?: string;
+  preferredDate: string;
+  preferredTime: string;
+  requiresPickup?: boolean;
+  requiresReturnDelivery?: boolean;
+  additionalInstructions?: string;
+}
+
+export interface UpdateOrderDto {
+  items?: OrderItemInputDto[];
+  addressId?: string;
+  formattedAddress?: string;
+  latitude?: number;
+  longitude?: number;
+  locationVerificationStatus?: LocationVerificationStatus;
+  landmark?: string;
+  deliveryInstructions?: string;
+  preferredDate?: string;
+  preferredTime?: string;
+  requiresPickup?: boolean;
+  requiresReturnDelivery?: boolean;
+  additionalInstructions?: string;
+}
+
+export interface CancelOrderDto {
+  reason?: string;
+}
+
+export interface CustomerOrderRow extends AppwriteRow {
+  order_reference?: string;
+  category_id?: string;
+  preferred_date?: string;
+  preferred_time?: string;
+  requires_pickup?: boolean;
+  requires_return_delivery?: boolean;
+  status?: string;
+  formatted_address?: string;
+  additional_instructions?: string;
+  items: AppwriteRow[];
+  category: {
+    id: string;
+    name: unknown;
+    slug: unknown;
+  } | null;
+  matches?: AppwriteRow[];
+}
+
+export type GETCustomerOrdersResponse = CustomerOrderRow[];
+export type POSTCustomerOrdersResponse = CustomerOrderRow;
+export type GETCustomerOrdersOrderIdResponse = CustomerOrderRow & {matches: AppwriteRow[]};
+export type PATCHCustomerOrdersOrderIdResponse = CustomerOrderRow & {matches: AppwriteRow[]};
+export type POSTCustomerOrdersOrderIdCancelResponse = AppwriteRow;
+
+export interface OrderMatchLineItem {
+  productId: string;
+  productSlug: string;
+  productName: string;
+  providerProductPriceId: string;
+  quantity: number;
+  unitPriceKobo: number;
+  lineTotalKobo: number;
+}
+
+export interface CustomerOrderMatch {
+  providerId: string;
+  publicBrandName: string;
+  providerType: string;
+  verificationStatus: string;
+  isAvailable: boolean;
+  ratingAvg: number;
+  reviewCount: number;
+  completedJobsCount: number;
+  distanceKm: number;
+  subtotalKobo: number;
+  platformFeeKobo: number;
+  estimatedTotalKobo: number;
+  lineItems: OrderMatchLineItem[];
+  matchScore: number;
+  scoreBreakdown: Record<string, number>;
+}
+
+export type GETCustomerOrdersOrderIdMatchesResponse = CustomerOrderMatch[];
+export type POSTCustomerOrdersOrderIdMatchesRefreshResponse = CustomerOrderMatch[];
+
+export interface BookOrderDto {
+  providerId: string;
+  deliveryFeeKobo?: number;
+  paymentMethod?: 'kora' | 'wallet';
+  idempotencyKey?: string;
+  callbackUrl?: string;
+}
+
+export interface POSTCustomerOrdersOrderIdBookResponse {
+  order: AppwriteRow;
+  booking: AppwriteRow;
+  payment: AppwriteRow | null;
+}
+
+export interface CustomerBookingRow extends AppwriteRow {
+  booking_reference?: string;
+  order_id?: string;
+  provider_id?: string;
+  status?: string;
+  payment_status?: string;
+  agreed_price_kobo?: number;
+  platform_fee_kobo?: number;
+  delivery_fee_kobo?: number;
+  total_reserved_kobo?: number;
+  scheduled_date?: string;
+  scheduled_time?: string;
+  formatted_address?: string;
+  requires_pickup?: boolean;
+  requires_return_delivery?: boolean;
+  items: AppwriteRow[];
+  history: AppwriteRow[];
+  dispatches?: AppwriteRow[];
+}
+
+export type GETCustomerBookingsResponse = CustomerBookingRow[];
+export type GETCustomerBookingsBookingIdResponse = CustomerBookingRow & {dispatches: AppwriteRow[]};
+
+export interface CancelBookingDto {
+  reason: string;
+}
+
+export interface POSTCustomerBookingsBookingIdCancelResponse extends AppwriteRow {
+  refundReleased: boolean;
+}
+
+export interface OpenDisputeDto {
+  reason: string;
+  description: string;
+}
+
+export type POSTCustomerBookingsBookingIdDisputesResponse = AppwriteRow;
+
+// ============================================================================
+// Customer Notifications & Reviews
+// ============================================================================
+export interface RegisterDeviceTokenDto {
+  deviceToken: string;
+  platform: 'web' | 'android' | 'ios';
+  appType: 'customer' | 'provider' | 'admin';
+}
+
+export type POSTCustomerNotificationsDevicesResponse = AppwriteRow;
+
+export interface RemoveDeviceTokenDto {
+  deviceToken: string;
+}
+
+export interface DELETECustomerNotificationsDevicesResponse {
+  removed: boolean;
+}
+
+export interface SendTestPushDto {
+  title?: string;
+  body?: string;
+}
+
+export interface POSTCustomerNotificationsTestPushResponse {
+  notification: AppwriteRow;
+  pushStatus: {
+    status: 'not_configured' | 'failed' | 'sent' | 'partial_failure';
+    successCount: number;
+    failureCount: number;
+    invalidTokens: string[];
+    reason?: string;
+  };
+}
+
+export interface CustomerNotificationRow extends AppwriteRow {
+  title?: string;
+  body?: string;
+  message?: string;
+  category?: string;
+  is_read?: boolean;
+  read?: boolean;
+  action_url?: string;
+}
+
+export type GETCustomerNotificationsResponse = CustomerNotificationRow[];
+export type PATCHCustomerNotificationsNotificationIdReadResponse = CustomerNotificationRow;
+
+export interface CustomerReviewRow extends AppwriteRow {
+  booking_id?: string;
+  rating?: number;
+  comment?: string;
+  service_name?: string;
+  provider: {
+    user_id: string;
+    public_brand_name: string;
+  } | null;
+}
+
+export type GETCustomerReviewsResponse = CustomerReviewRow[];
+
+export interface CreateReviewDto {
+  bookingId: string;
+  rating: number;
+  comment: string;
+}
+
+export type POSTCustomerReviewsResponse = AppwriteRow;
+
+export interface FlagReviewDto {
+  reason: string;
+}
+
+export type POSTCustomerReviewsReviewIdReportResponse = AppwriteRow;

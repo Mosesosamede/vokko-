@@ -2,6 +2,7 @@ import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core'
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {Router} from '@angular/router';
+import {formatApiErrorMessage} from '../../core/customer-api.service';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
 
@@ -14,6 +15,38 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <app-vokko-header title="Settings" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-6">
+        <!-- Appearance -->
+        <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
+          <h2 class="text-[17px] font-semibold text-[#17211D]">Appearance</h2>
+
+          <button
+            type="button"
+            (click)="store.toggleDarkMode()"
+            [attr.aria-pressed]="store.darkMode()"
+            class="w-full min-h-[52px] flex items-center justify-between text-left"
+          >
+            <span class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-[10px] bg-[#E6F4EF] flex items-center justify-center shrink-0">
+                <mat-icon
+                  class="!text-[19px] !w-[19px] !h-[19px]"
+                  [class]="store.darkMode() ? 'text-[#FBBF24]' : 'text-[#087F5B]'"
+                >
+                  {{ store.darkMode() ? 'dark_mode' : 'light_mode' }}
+                </mat-icon>
+              </span>
+              <span>
+                <span class="block text-[14px] font-medium text-[#17211D]">Dark mode</span>
+                <span class="block text-[12px] text-[#75827C]">
+                  {{ store.darkMode() ? 'Deep emerald-charcoal theme active' : 'Light canvas theme active' }}
+                </span>
+              </span>
+            </span>
+            <mat-icon [class]="store.darkMode() ? 'text-[#087F5B]' : 'text-[#A0AAA5]'">
+              {{ store.darkMode() ? 'toggle_on' : 'toggle_off' }}
+            </mat-icon>
+          </button>
+        </section>
+
         <!-- Notification preferences -->
         <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
           <h2 class="text-[17px] font-semibold text-[#17211D]">Notification preferences</h2>
@@ -63,6 +96,23 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </mat-icon>
             </button>
           </div>
+
+          @if (store.customerApi.hasLiveSession()) {
+            <div class="pt-2 space-y-2">
+              <button
+                type="button"
+                [disabled]="testingPush()"
+                (click)="sendTestNotification()"
+                class="w-full h-[44px] rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">notifications_active</mat-icon>
+                <span>{{ testingPush() ? 'Sending test notification...' : 'Send test notification' }}</span>
+              </button>
+              @if (testPushMessage()) {
+                <p class="text-[12px] text-[#75827C]">{{ testPushMessage() }}</p>
+              }
+            </div>
+          }
         </section>
 
         <!-- Password & security -->
@@ -71,6 +121,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
           @if (passwordSaved()) {
             <p class="text-[13px] text-[#16834A] bg-[#E9F7EF] rounded-[10px] p-3">
               Your password has been updated.
+            </p>
+          }
+          @if (passwordError()) {
+            <p class="text-[13px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-3">
+              {{ passwordError() }}
             </p>
           }
           <form [formGroup]="passwordForm" (ngSubmit)="updatePassword()" class="space-y-3">
@@ -83,14 +138,16 @@ import {VokkoHeader} from '../../shared/vokko-header';
             <input
               type="password"
               formControlName="next"
-              placeholder="New password (min. 6 characters)"
+              placeholder="New password (min. 8 characters)"
               class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
             />
             <button
               type="submit"
-              class="w-full h-[48px] rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold"
+              [disabled]="updatingPassword()"
+              class="w-full h-[48px] rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              Update password
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">lock_reset</mat-icon>
+              <span>{{ updatingPassword() ? 'Updating...' : 'Update password' }}</span>
             </button>
           </form>
         </section>
@@ -106,9 +163,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
             <button
               type="button"
               (click)="logout()"
-              class="w-full h-[48px] rounded-[12px] border border-[#E8EEEB] text-[#17211D] text-[14px] font-semibold"
+              class="w-full h-[48px] rounded-[12px] border border-[#E8EEEB] text-[#17211D] text-[14px] font-semibold flex items-center justify-center gap-2"
             >
-              Log out
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">logout</mat-icon>
+              <span>Log out</span>
             </button>
             <button
               type="button"
@@ -155,11 +213,15 @@ export class SettingsPage {
   private readonly router = inject(Router);
 
   readonly passwordSaved = signal(false);
+  readonly passwordError = signal<string | null>(null);
+  readonly updatingPassword = signal(false);
+  readonly testingPush = signal(false);
+  readonly testPushMessage = signal<string | null>(null);
   readonly showDeleteConfirm = signal(false);
 
   readonly passwordForm = new FormGroup({
     current: new FormControl('', [Validators.required]),
-    next: new FormControl('', [Validators.required, Validators.minLength(6)]),
+    next: new FormControl('', [Validators.required, Validators.minLength(8)]),
   });
 
   togglePref(key: 'bookingUpdates' | 'newOffers' | 'paymentReceipts' | 'promotions'): void {
@@ -172,8 +234,44 @@ export class SettingsPage {
     });
   }
 
-  updatePassword(): void {
-    if (this.passwordForm.invalid) return;
+  async sendTestNotification(): Promise<void> {
+    this.testPushMessage.set(null);
+    this.testingPush.set(true);
+    try {
+      const res = await this.store.customerApi.sendTestPush({
+        title: 'Vokko test notification',
+        body: 'Notifications are connected for your customer account.',
+      });
+      await this.store.syncCustomerSessionData();
+      this.testPushMessage.set(`Notification sent (${res.pushStatus.status}).`);
+    } catch (err: unknown) {
+      this.testPushMessage.set(formatApiErrorMessage(err, 'Unable to send test notification.'));
+    } finally {
+      this.testingPush.set(false);
+    }
+  }
+
+  async updatePassword(): Promise<void> {
+    this.passwordSaved.set(false);
+    this.passwordError.set(null);
+    if (this.passwordForm.invalid) {
+      this.passwordForm.markAllAsTouched();
+      this.passwordError.set('Enter your current password and a new password (min. 8 characters).');
+      return;
+    }
+    const nextPassword = this.passwordForm.value.next ?? '';
+    if (this.store.customerApi.hasLiveSession()) {
+      this.updatingPassword.set(true);
+      try {
+        const res = await this.store.resetPasswordWithCustomerApi(nextPassword);
+        if (!res.ok) {
+          this.passwordError.set(res.error ?? 'Unable to update password.');
+          return;
+        }
+      } finally {
+        this.updatingPassword.set(false);
+      }
+    }
     this.passwordForm.reset();
     this.passwordSaved.set(true);
   }

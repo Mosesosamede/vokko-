@@ -1,7 +1,9 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {Router} from '@angular/router';
+import {GeocodedLocationResult} from '../../core/customer-api.models';
+import {formatApiErrorMessage} from '../../core/customer-api.service';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
 
@@ -35,10 +37,39 @@ import {VokkoHeader} from '../../shared/vokko-header';
           />
         </div>
 
+        @if (searchingLocations()) {
+          <p class="text-[12px] text-[#75827C]">Searching locations...</p>
+        }
+
+        @if (liveLocations().length > 0) {
+          <section class="space-y-2">
+            <h3 class="text-[13px] font-semibold text-[#75827C]">Suggested locations</h3>
+            <div class="space-y-2">
+              @for (loc of liveLocations(); track loc.placeId) {
+                <button
+                  type="button"
+                  [disabled]="savingAddress()"
+                  (click)="selectLiveLocation(loc)"
+                  class="w-full text-left p-3.5 rounded-[14px] bg-white border border-[#E8EEEB] hover:border-[#087F5B] flex items-start gap-3 transition-colors"
+                >
+                  <mat-icon class="!text-[20px] !w-5 !h-5 text-[#087F5B] mt-0.5 shrink-0">place</mat-icon>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[14px] font-semibold text-[#17211D] truncate">
+                      {{ loc.street || loc.city || loc.formattedAddress }}
+                    </p>
+                    <p class="text-[12px] text-[#75827C] truncate">{{ loc.formattedAddress }}</p>
+                  </div>
+                </button>
+              }
+            </div>
+          </section>
+        }
+
         <button
           type="button"
+          [disabled]="detecting()"
           (click)="detectLocation()"
-          class="w-full min-h-[52px] px-4 rounded-[14px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/50 text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+          class="w-full min-h-[52px] px-4 rounded-[14px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/50 text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
         >
           <mat-icon class="!text-[20px] !w-5 !h-5">my_location</mat-icon>
           <span>{{ detecting() ? 'Checking location...' : 'Use current location' }}</span>
@@ -48,6 +79,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
           <p class="text-[13px] text-[#75827C] bg-white border border-[#E8EEEB] rounded-[12px] p-3">
             {{ geoMessage() }}
           </p>
+        }
+
+        @if (errorMessage()) {
+          <div class="p-3 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px]">
+            {{ errorMessage() }}
+          </div>
         }
 
         <section class="space-y-3">
@@ -75,6 +112,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   <mat-icon class="!text-[20px] !w-5 !h-5 text-[#087F5B]">check_circle</mat-icon>
                 }
               </button>
+            } @empty {
+              <p class="text-[13px] text-[#75827C] bg-white border border-[#E8EEEB] rounded-[14px] p-4">
+                No saved addresses yet. Search above, detect your location, or enter one manually.
+              </p>
             }
           </div>
         </section>
@@ -147,9 +188,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </div>
               <button
                 type="submit"
-                class="w-full h-[48px] rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold"
+                [disabled]="savingAddress()"
+                class="w-full h-[48px] rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold disabled:opacity-60"
               >
-                Save & select this address
+                {{ savingAddress() ? 'Saving...' : 'Save & select this address' }}
               </button>
             </form>
           }
@@ -158,9 +200,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
         <button
           type="button"
           (click)="continueHome()"
-          class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors"
+          class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors flex items-center justify-center gap-2"
         >
-          Continue
+          <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">check_circle</mat-icon>
+          <span>Continue</span>
         </button>
       </main>
     </div>
@@ -169,13 +212,21 @@ import {VokkoHeader} from '../../shared/vokko-header';
 export class LocationSetupPage {
   readonly store = inject(VokkoStore);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly searchControl = new FormControl('');
   readonly searchQuery = signal('');
-  readonly selectedId = signal(this.store.activeAddress().id);
+  readonly selectedId = signal(this.store.activeAddress()?.id ?? '');
   readonly detecting = signal(false);
+  readonly searchingLocations = signal(false);
+  readonly savingAddress = signal(false);
   readonly geoMessage = signal('');
+  readonly errorMessage = signal<string | null>(null);
   readonly showManual = signal(false);
+  readonly liveLocations = signal<GeocodedLocationResult[]>([]);
+
+  private detectedCoords: {latitude: number; longitude: number; formattedAddress?: string} | null = null;
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly manualForm = new FormGroup({
     label: new FormControl<'Home' | 'Work' | 'Other'>('Home', {nonNullable: true}),
@@ -199,7 +250,77 @@ export class LocationSetupPage {
   });
 
   constructor() {
-    this.searchControl.valueChanges.subscribe((v) => this.searchQuery.set(v ?? ''));
+    this.searchControl.valueChanges.subscribe((v) => {
+      const clean = v ?? '';
+      this.searchQuery.set(clean);
+      this.scheduleLiveSearch(clean);
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.searchTimer) clearTimeout(this.searchTimer);
+    });
+  }
+
+  private scheduleLiveSearch(rawQuery: string): void {
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    const q = rawQuery.trim();
+    if (!this.store.customerApi.hasLiveSession() || q.length < 2) {
+      this.liveLocations.set([]);
+      return;
+    }
+    this.searchTimer = setTimeout(() => {
+      void this.runLiveLocationSearch(q);
+    }, 350);
+  }
+
+  private async runLiveLocationSearch(q: string): Promise<void> {
+    this.searchingLocations.set(true);
+    try {
+      const results = await this.store.customerApi.searchLocations({
+        q,
+        limit: 6,
+        countryCodes: 'ng',
+      });
+      this.liveLocations.set(results);
+    } catch {
+      this.liveLocations.set([]);
+    } finally {
+      this.searchingLocations.set(false);
+    }
+  }
+
+  async selectLiveLocation(loc: GeocodedLocationResult): Promise<void> {
+    this.errorMessage.set(null);
+    this.savingAddress.set(true);
+    try {
+      const parts = loc.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
+      const street = loc.street || parts[0] || loc.formattedAddress;
+      const area = parts[1] || loc.city || loc.state || 'Lagos';
+      const city = loc.city || loc.state || 'Lagos';
+      const res = await this.store.addAddressWithCustomerApi({
+        label: 'Home',
+        street,
+        area,
+        city,
+        instructions: '',
+        isDefault: true,
+        formattedAddress: loc.formattedAddress,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+      });
+      if (!res.ok && res.error) {
+        this.errorMessage.set(res.error);
+      }
+      this.selectedId.set(res.address.id);
+      this.liveLocations.set([]);
+      this.searchControl.setValue('', {emitEvent: false});
+      this.searchQuery.set('');
+      this.geoMessage.set(`Selected ${loc.formattedAddress}`);
+    } finally {
+      this.savingAddress.set(false);
+    }
   }
 
   selectSaved(id: string): void {
@@ -213,41 +334,89 @@ export class LocationSetupPage {
       this.showManual.set(true);
       return;
     }
+    this.errorMessage.set(null);
     this.detecting.set(true);
     navigator.geolocation.getCurrentPosition(
-      () => {
-        this.detecting.set(false);
-        this.geoMessage.set('Location matched to Victoria Island, Lagos. Confirm your street address below.');
+      (pos) => {
+        void this.handleDetectedCoords(pos.coords.latitude, pos.coords.longitude);
       },
       () => {
         this.detecting.set(false);
         this.geoMessage.set('Location permission was declined. You can select a saved address or enter one manually.');
         this.showManual.set(true);
       },
-      {timeout: 5000},
+      {timeout: 6000},
     );
   }
 
-  saveManual(): void {
+  private async handleDetectedCoords(lat: number, lon: number): Promise<void> {
+    this.detectedCoords = {latitude: lat, longitude: lon};
+    if (this.store.customerApi.hasLiveSession()) {
+      try {
+        const rev = await this.store.customerApi.reverseGeocode(lat, lon);
+        this.detectedCoords = {
+          latitude: rev.latitude,
+          longitude: rev.longitude,
+          formattedAddress: rev.formattedAddress,
+        };
+        const parts = rev.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
+        this.manualForm.patchValue({
+          street: rev.street || parts[0] || '',
+          area: parts[1] || rev.city || 'Lagos',
+          city: rev.city || rev.state || 'Lagos',
+        });
+        this.geoMessage.set(`Detected: ${rev.formattedAddress}. Review and save below.`);
+        this.showManual.set(true);
+      } catch (err: unknown) {
+        this.errorMessage.set(formatApiErrorMessage(err, 'Could not resolve street name for your coordinates.'));
+        this.showManual.set(true);
+      } finally {
+        this.detecting.set(false);
+      }
+      return;
+    }
+    this.detecting.set(false);
+    this.geoMessage.set('Location detected. Confirm your street address below.');
+    this.showManual.set(true);
+  }
+
+  async saveManual(): Promise<void> {
+    this.errorMessage.set(null);
     if (this.manualForm.invalid) {
       this.manualForm.markAllAsTouched();
       return;
     }
     const v = this.manualForm.getRawValue();
-    const added = this.store.addAddress({
-      label: v.label,
-      street: v.street ?? '',
-      area: v.area ?? '',
-      city: v.city ?? 'Lagos',
-      instructions: v.instructions ?? '',
-      isDefault: true,
-    });
-    this.selectedId.set(added.id);
-    this.showManual.set(false);
+    this.savingAddress.set(true);
+    try {
+      const res = await this.store.addAddressWithCustomerApi({
+        label: v.label,
+        street: v.street ?? '',
+        area: v.area ?? '',
+        city: v.city ?? 'Lagos',
+        instructions: v.instructions ?? '',
+        isDefault: true,
+        latitude: this.detectedCoords?.latitude,
+        longitude: this.detectedCoords?.longitude,
+        formattedAddress: this.detectedCoords?.formattedAddress,
+      });
+      if (!res.ok && res.error) {
+        this.errorMessage.set(res.error);
+        return;
+      }
+      this.selectedId.set(res.address.id);
+      this.showManual.set(false);
+      this.detectedCoords = null;
+    } finally {
+      this.savingAddress.set(false);
+    }
   }
 
   continueHome(): void {
-    this.store.setActiveAddress(this.selectedId());
+    const id = this.selectedId();
+    if (id) {
+      this.store.setActiveAddress(id);
+    }
     this.router.navigateByUrl('/');
   }
 }

@@ -66,7 +66,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 (click)="acceptCurrentOffer()"
                 class="flex-[1.3] h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold"
               >
-                Accept {{ store.formatNgn(off.proposedPrice) }}
+                Continue · {{ store.formatNgn(off.proposedPrice) }}
               </button>
             </div>
           </div>
@@ -90,8 +90,6 @@ export class NegotiationHistoryPage {
   });
 
   acceptCurrentOffer(): void {
-    const booking = this.store.acceptOffer(this.offerId());
-    if (!booking) return;
-    this.router.navigate(['/requests', this.requestId(), 'accepted', booking.id]);
+    this.router.navigate(['/order-summary', this.requestId(), this.offerId()]);
   }
 }

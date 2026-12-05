@@ -93,6 +93,16 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
             </span>
             <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
           </a>
+
+          <a routerLink="/provider" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#17211D]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">storefront</mat-icon>
+              </span>
+              Provider receiving portal
+            </span>
+            <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+          </a>
         </section>
 
         <!-- Support & Legal -->

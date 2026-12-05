@@ -34,11 +34,11 @@ import {NavMotion, NavTabKey} from './nav-motion';
           >
             <path
               d="M 1 3.5 L 40 3.5 C 45 3.5, 49 2.5, 51 1"
-              stroke="#087F5B"
+              [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
               stroke-width="1.8"
               stroke-linecap="round"
             />
-            <circle cx="51" cy="1" r="1.2" fill="#087F5B" />
+            <circle cx="51" cy="1" r="1.2" [attr.fill]="store.darkMode() ? '#34D399' : '#087F5B'" />
           </svg>
         </a>
 
@@ -166,14 +166,30 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </a>
         </nav>
 
-        <button
-          type="button"
-          (click)="startBooking()"
-          class="min-h-[44px] px-5 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] active:scale-95 text-white text-[14px] font-semibold transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-2"
-        >
-          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
-          <span>Book a service</span>
-        </button>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            (click)="store.toggleDarkMode()"
+            [attr.aria-label]="store.darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
+            [attr.aria-pressed]="store.darkMode()"
+            [attr.title]="store.darkMode() ? 'Light mode' : 'Dark mode'"
+            class="w-10 h-10 rounded-[12px] bg-[#F8FAF9] border border-[#E8EEEB] hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 active:scale-95 transition-all flex items-center justify-center shrink-0"
+            [class]="store.darkMode() ? 'text-[#FBBF24]' : 'text-[#17211D]'"
+          >
+            <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">
+              {{ store.darkMode() ? 'light_mode' : 'dark_mode' }}
+            </mat-icon>
+          </button>
+
+          <button
+            type="button"
+            (click)="startBooking()"
+            class="min-h-[44px] px-5 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] active:scale-95 text-white text-[14px] font-semibold transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+          >
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
+            <span>Book a service</span>
+          </button>
+        </div>
       </div>
     </header>
   `,

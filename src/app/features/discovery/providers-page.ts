@@ -86,7 +86,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
           @for (provider of filteredProviders(); track provider.id) {
             <app-provider-card
               [provider]="provider"
-              [activeArea]="store.activeAddress().area"
+              [activeArea]="store.activeAddress()?.area ?? ''"
               (selectProvider)="openProvider($event)"
             />
           }

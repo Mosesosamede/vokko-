@@ -69,7 +69,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 id="sup-ref"
                 type="text"
                 formControlName="bookingReference"
-                placeholder="e.g. VK-BK-3048"
+                placeholder="Enter booking reference"
                 class="w-full h-[52px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px] tabular-nums"
               />
             </div>

@@ -1,6 +1,7 @@
-import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
+import {GeocodedLocationResult} from '../../core/customer-api.models';
 import {SavedAddress} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
@@ -81,6 +82,35 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
           @if (showForm()) {
             <form [formGroup]="form" (ngSubmit)="saveAddress()" class="space-y-3 pt-2 border-t border-[#E8EEEB]">
+              @if (store.customerApi.hasLiveSession()) {
+                <div class="space-y-2">
+                  <label for="addr-search" class="block text-[12px] font-semibold text-[#17211D]">
+                    Search address (optional)
+                  </label>
+                  <input
+                    id="addr-search"
+                    type="text"
+                    [formControl]="locationSearchControl"
+                    placeholder="Type street or estate to autofill"
+                    class="w-full h-[44px] px-3.5 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px]"
+                  />
+                  @if (locationSuggestions().length > 0) {
+                    <div class="border border-[#E8EEEB] rounded-[12px] divide-y divide-[#E8EEEB] max-h-44 overflow-y-auto">
+                      @for (loc of locationSuggestions(); track loc.placeId) {
+                        <button
+                          type="button"
+                          (click)="applySuggestion(loc)"
+                          class="w-full text-left px-3 py-2.5 text-[12px] hover:bg-[#E6F4EF]/50 transition-colors"
+                        >
+                          <p class="font-semibold text-[#17211D] truncate">{{ loc.street || loc.formattedAddress }}</p>
+                          <p class="text-[#75827C] truncate">{{ loc.formattedAddress }}</p>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
               <div>
                 <label for="addr-label" class="block text-[12px] font-semibold text-[#17211D] mb-1">Label</label>
                 <select
@@ -135,11 +165,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
                 />
               </div>
+
+              @if (errorMessage()) {
+                <p class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-3">
+                  {{ errorMessage() }}
+                </p>
+              }
+
               <button
                 type="submit"
-                class="w-full h-[48px] rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold"
+                [disabled]="saving()"
+                class="w-full h-[48px] rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
               >
-                {{ editingId() ? 'Update address' : 'Save address' }}
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">save</mat-icon>
+                <span>{{ saving() ? 'Saving...' : editingId() ? 'Update address' : 'Save address' }}</span>
               </button>
             </form>
           }
@@ -150,8 +189,17 @@ import {VokkoHeader} from '../../shared/vokko-header';
 })
 export class SavedAddressesPage {
   readonly store = inject(VokkoStore);
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly showForm = signal(false);
   readonly editingId = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly locationSearchControl = new FormControl('');
+  readonly locationSuggestions = signal<GeocodedLocationResult[]>([]);
+
+  private selectedGeo: {latitude?: number; longitude?: number; formattedAddress?: string} = {};
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly form = new FormGroup({
     label: new FormControl<'Home' | 'Work' | 'Other'>('Home', {nonNullable: true}),
@@ -161,16 +209,63 @@ export class SavedAddressesPage {
     instructions: new FormControl(''),
   });
 
+  constructor() {
+    this.locationSearchControl.valueChanges.subscribe((val) => {
+      if (this.searchTimer) {
+        clearTimeout(this.searchTimer);
+        this.searchTimer = null;
+      }
+      const q = (val ?? '').trim();
+      if (!this.store.customerApi.hasLiveSession() || q.length < 2) {
+        this.locationSuggestions.set([]);
+        return;
+      }
+      this.searchTimer = setTimeout(() => {
+        void this.store.customerApi
+          .searchLocations({q, limit: 5, countryCodes: 'ng'})
+          .then((list) => this.locationSuggestions.set(list))
+          .catch(() => this.locationSuggestions.set([]));
+      }, 350);
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.searchTimer) clearTimeout(this.searchTimer);
+    });
+  }
+
+  applySuggestion(loc: GeocodedLocationResult): void {
+    const parts = loc.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
+    this.form.patchValue({
+      street: loc.street || parts[0] || '',
+      area: parts[1] || loc.city || 'Lagos',
+      city: loc.city || loc.state || 'Lagos',
+    });
+    this.selectedGeo = {
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      formattedAddress: loc.formattedAddress,
+    };
+    this.locationSuggestions.set([]);
+    this.locationSearchControl.setValue('', {emitEvent: false});
+  }
+
   toggleForm(): void {
+    this.errorMessage.set(null);
     if (this.showForm()) {
       this.editingId.set(null);
+      this.selectedGeo = {};
       this.form.reset({label: 'Home', city: 'Lagos'});
     }
     this.showForm.set(!this.showForm());
   }
 
   startEdit(addr: SavedAddress): void {
+    this.errorMessage.set(null);
     this.editingId.set(addr.id);
+    this.selectedGeo = {
+      latitude: addr.latitude,
+      longitude: addr.longitude,
+      formattedAddress: addr.formattedAddress,
+    };
     this.form.setValue({
       label: addr.label,
       street: addr.street,
@@ -181,36 +276,60 @@ export class SavedAddressesPage {
     this.showForm.set(true);
   }
 
-  saveAddress(): void {
+  async saveAddress(): Promise<void> {
+    this.errorMessage.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
     const editId = this.editingId();
-    if (editId) {
-      const existing = this.store.addresses().find((a) => a.id === editId);
-      this.store.updateAddress({
-        id: editId,
-        label: v.label,
-        street: v.street ?? '',
-        area: v.area ?? '',
-        city: v.city ?? 'Lagos',
-        instructions: v.instructions ?? '',
-        isDefault: existing?.isDefault ?? false,
-      });
-    } else {
-      this.store.addAddress({
-        label: v.label,
-        street: v.street ?? '',
-        area: v.area ?? '',
-        city: v.city ?? 'Lagos',
-        instructions: v.instructions ?? '',
-        isDefault: false,
-      });
+    this.saving.set(true);
+    try {
+      if (editId) {
+        const existing = this.store.addresses().find((a) => a.id === editId);
+        const res = await this.store.updateAddressWithCustomerApi({
+          ...existing,
+          id: editId,
+          label: v.label,
+          street: v.street ?? '',
+          area: v.area ?? '',
+          city: v.city ?? 'Lagos',
+          instructions: v.instructions ?? '',
+          isDefault: existing?.isDefault ?? false,
+          latitude: this.selectedGeo.latitude ?? existing?.latitude,
+          longitude: this.selectedGeo.longitude ?? existing?.longitude,
+          formattedAddress:
+            this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
+        });
+        if (!res.ok && res.error) {
+          this.errorMessage.set(res.error);
+          return;
+        }
+      } else {
+        const res = await this.store.addAddressWithCustomerApi({
+          label: v.label,
+          street: v.street ?? '',
+          area: v.area ?? '',
+          city: v.city ?? 'Lagos',
+          instructions: v.instructions ?? '',
+          isDefault: false,
+          latitude: this.selectedGeo.latitude,
+          longitude: this.selectedGeo.longitude,
+          formattedAddress:
+            this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
+        });
+        if (!res.ok && res.error) {
+          this.errorMessage.set(res.error);
+          return;
+        }
+      }
+      this.editingId.set(null);
+      this.selectedGeo = {};
+      this.form.reset({label: 'Home', city: 'Lagos'});
+      this.showForm.set(false);
+    } finally {
+      this.saving.set(false);
     }
-    this.editingId.set(null);
-    this.form.reset({label: 'Home', city: 'Lagos'});
-    this.showForm.set(false);
   }
 }

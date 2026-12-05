@@ -208,7 +208,9 @@ export class CheckoutPage {
 
   readonly bookingId = signal(this.route.snapshot.paramMap.get('bookingId') ?? '');
   readonly selectedMethodId = signal(
-    this.store.paymentMethods().find((m) => m.isDefault)?.id ?? this.store.paymentMethods()[0].id,
+    this.store.paymentMethods().find((m) => m.isDefault)?.id ??
+      this.store.paymentMethods()[0]?.id ??
+      'wallet',
   );
   readonly simulateFailure = signal(false);
 

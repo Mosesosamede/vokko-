@@ -71,7 +71,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   : 'bg-white border-[#E8EEEB] text-[#75827C]'
               "
             >
-              Near {{ store.activeAddress().area }}
+              Near {{ store.activeAddress()?.area ?? 'your area' }}
             </button>
           </div>
         </div>
@@ -102,7 +102,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               @for (provider of matchingProviders(); track provider.id) {
                 <app-provider-card
                   [provider]="provider"
-                  [activeArea]="store.activeAddress().area"
+                  [activeArea]="store.activeAddress()?.area ?? ''"
                   (selectProvider)="openProvider($event)"
                 />
               }
@@ -147,14 +147,14 @@ export class ServiceListingPage {
 
   readonly matchingProviders = computed(() => {
     const serviceIds = new Set(this.categoryServices().map((s) => s.id));
-    const area = this.store.activeAddress().area;
+    const area = this.store.activeAddress()?.area ?? '';
     return this.store.providers().filter((p) => {
       const offersService =
         p.mainCategoryId === this.categoryId() || p.serviceIds.some((id) => serviceIds.has(id));
       if (!offersService) return false;
       if (this.verifiedOnly() && !p.verified) return false;
       if (this.highRatingOnly() && p.rating < 4.8) return false;
-      if (this.localAreaOnly() && !p.operatingAreas.includes(area)) return false;
+      if (this.localAreaOnly() && area && !p.operatingAreas.includes(area)) return false;
       return true;
     });
   });

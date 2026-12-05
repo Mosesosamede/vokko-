@@ -1,7 +1,7 @@
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {Router} from '@angular/router';
-import {IMG_HERO} from '../../core/seed-data';
+import {IMG_HERO} from '../../core/media-assets';
 
 @Component({
   selector: 'app-onboarding-page',
@@ -52,14 +52,14 @@ import {IMG_HERO} from '../../core/seed-data';
               </div>
               <div class="p-3.5 rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-between">
                 <div>
-                  <p class="text-[14px] font-semibold text-[#17211D]">Verdant Home Care</p>
+                  <p class="text-[14px] font-semibold text-[#17211D]">Verified Cleaning Team</p>
                   <p class="text-[12px] text-[#75827C]">4.9 ★ · Verified · Matches budget</p>
                 </div>
                 <span class="text-[16px] font-bold text-[#087F5B] tabular-nums">₦18,000</span>
               </div>
               <div class="p-3.5 rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-between">
                 <div>
-                  <p class="text-[14px] font-semibold text-[#17211D]">Sanctuary Property Care</p>
+                  <p class="text-[14px] font-semibold text-[#17211D]">Home Care Specialist</p>
                   <p class="text-[12px] text-[#75827C]">4.9 ★ · Verified · 2-person team</p>
                 </div>
                 <span class="text-[16px] font-bold text-[#17211D] tabular-nums">₦20,500</span>
@@ -83,7 +83,7 @@ import {IMG_HERO} from '../../core/seed-data';
                 </div>
                 <div>
                   <p class="text-[16px] font-bold text-[#17211D]">Your provider is confirmed.</p>
-                  <p class="text-[13px] text-[#75827C]">Booking VK-BK-3048 · Sun, 10:00 AM</p>
+                  <p class="text-[13px] text-[#75827C]">Confirmed Service Booking · Sun, 10:00 AM</p>
                 </div>
               </div>
               <div class="space-y-2.5 pt-2 border-t border-[#E8EEEB] text-[14px]">

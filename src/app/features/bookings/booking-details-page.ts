@@ -1,15 +1,15 @@
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
-import {LogisticsTrackingSection} from '../../shared/logistics-tracking-section';
 import {ProviderCallModal} from '../../shared/provider-call-modal';
 import {VokkoHeader} from '../../shared/vokko-header';
 
 @Component({
   selector: 'app-booking-details-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal, LogisticsTrackingSection],
+  imports: [ReactiveFormsModule, MatIconModule, RouterLink, VokkoHeader, ProviderCallModal],
   template: `
     <div class="min-h-screen bg-[#F8FAF9] pb-16">
       <app-vokko-header
@@ -39,13 +39,24 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </div>
 
               @if (bk.status === 'active' || bk.status === 'upcoming') {
-                <a
-                  [routerLink]="['/bookings', bk.id, 'progress']"
-                  class="w-full h-[48px] rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/60 text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
-                >
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">timeline</mat-icon>
-                  <span>Track live job progress</span>
-                </a>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                  @if (bk.pickupDeliveryIncluded) {
+                    <a
+                      [routerLink]="['/bookings', bk.id, 'track']"
+                      class="flex-1 h-[48px] rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">two_wheeler</mat-icon>
+                      <span>Track rider</span>
+                    </a>
+                  }
+                  <a
+                    [routerLink]="['/bookings', bk.id, 'progress']"
+                    class="flex-1 h-[48px] rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/60 text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">timeline</mat-icon>
+                    <span>Job progress</span>
+                  </a>
+                </div>
               }
 
               @if (bk.status === 'awaiting_confirmation') {
@@ -163,8 +174,29 @@ import {VokkoHeader} from '../../shared/vokko-header';
               }
             </section>
 
-            <!-- Two-Leg Logistics Tracking Section (visible for eligible bookings) -->
-            <app-logistics-tracking-section [booking]="bk" [provider]="prov" />
+            <!-- Separate Rider Tracking Entry -->
+            @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
+              <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                    <mat-icon class="!text-[20px] !w-5 !h-5">two_wheeler</mat-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-bold text-[#17211D]">Rider tracking & pickup confirmation</p>
+                    <p class="text-[12px] text-[#75827C] truncate">
+                      Follow your rider on the dedicated map view
+                    </p>
+                  </div>
+                </div>
+                <a
+                  [routerLink]="['/bookings', bk.id, 'track']"
+                  class="min-h-[42px] px-4 rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <span>Track</span>
+                  <mat-icon class="!text-[16px] !w-4 !h-4">arrow_forward</mat-icon>
+                </a>
+              </section>
+            }
 
             <!-- Payment Summary -->
             <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
@@ -272,24 +304,43 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </div>
             </section>
 
+            @if (disputeSuccess()) {
+              <div class="p-3.5 rounded-[14px] bg-[#E9F7EF] text-[#16834A] text-[13px] flex items-center gap-2">
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
+                <span>{{ disputeSuccess() }}</span>
+              </div>
+            }
+
             <!-- Secondary actions -->
             <div class="flex flex-wrap gap-3">
               @if (bk.status === 'completed') {
                 <button
                   type="button"
                   (click)="bookAgain()"
-                  class="flex-1 h-[48px] rounded-[14px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold"
+                  class="flex-1 h-[48px] rounded-[14px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-1.5"
                 >
-                  Book again
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">replay</mat-icon>
+                  <span>Book again</span>
+                </button>
+              }
+              @if (bk.status !== 'cancelled') {
+                <button
+                  type="button"
+                  (click)="openDisputeModal()"
+                  class="flex-1 h-[48px] rounded-[14px] bg-white border border-[#DCE8E2] text-[#17211D] text-[14px] font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#C78316]">gavel</mat-icon>
+                  <span>Open dispute</span>
                 </button>
               }
               @if (bk.status === 'upcoming') {
                 <button
                   type="button"
-                  (click)="showCancelConfirm.set(true)"
-                  class="flex-1 h-[48px] rounded-[14px] bg-white border border-[#FDECEC] text-[#D64545] text-[14px] font-semibold"
+                  (click)="openCancelModal()"
+                  class="flex-1 h-[48px] rounded-[14px] bg-white border border-[#FDECEC] text-[#D64545] text-[14px] font-semibold flex items-center justify-center gap-1.5"
                 >
-                  Cancel booking
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">cancel</mat-icon>
+                  <span>Cancel booking</span>
                 </button>
               }
             </div>
@@ -324,6 +375,23 @@ import {VokkoHeader} from '../../shared/vokko-header';
             <p class="text-[14px] text-[#75827C]">
               Any paid amount will be refunded to your original payment method. Late cancellations inside 2 hours may incur the {{ store.formatNgn(booking()?.noShowFee ?? 2000) }} no-show fee.
             </p>
+            <div>
+              <label for="cancel-reason" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+                Reason for cancellation
+              </label>
+              <input
+                id="cancel-reason"
+                type="text"
+                [formControl]="cancelReasonControl"
+                placeholder="e.g. Schedule changed"
+                class="w-full h-[46px] px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+              />
+            </div>
+            @if (cancelError()) {
+              <p class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-2.5">
+                {{ cancelError() }}
+              </p>
+            }
             <div class="flex gap-2.5">
               <button
                 type="button"
@@ -334,13 +402,85 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </button>
               <button
                 type="button"
+                [disabled]="cancelling()"
                 (click)="confirmCancel()"
-                class="flex-1 h-12 rounded-[12px] bg-[#D64545] text-white text-[14px] font-semibold"
+                class="flex-1 h-12 rounded-[12px] bg-[#D64545] text-white text-[14px] font-semibold disabled:opacity-60"
               >
-                Yes, cancel
+                {{ cancelling() ? 'Cancelling...' : 'Yes, cancel' }}
               </button>
             </div>
           </div>
+        </div>
+      }
+
+      @if (showDisputeModal()) {
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Open booking dispute"
+          class="fixed inset-0 z-50 flex items-center justify-center p-5"
+        >
+          <button
+            type="button"
+            (click)="showDisputeModal.set(false)"
+            aria-label="Close dispute modal"
+            class="fixed inset-0 bg-black/45 cursor-default"
+          ></button>
+          <form
+            [formGroup]="disputeForm"
+            (ngSubmit)="submitDispute()"
+            class="relative z-10 w-full max-w-sm bg-white rounded-[24px] p-5 space-y-4"
+          >
+            <h3 class="text-[18px] font-bold text-[#17211D]">Open a dispute</h3>
+            <p class="text-[13px] text-[#75827C]">
+              Let Vokko support review an issue with this booking.
+            </p>
+            <div>
+              <label for="dispute-reason" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+                Issue reason
+              </label>
+              <input
+                id="dispute-reason"
+                type="text"
+                formControlName="reason"
+                placeholder="e.g. Service incomplete or damaged item"
+                class="w-full h-[46px] px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+              />
+            </div>
+            <div>
+              <label for="dispute-desc" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+                Description
+              </label>
+              <textarea
+                id="dispute-desc"
+                rows="3"
+                formControlName="description"
+                placeholder="Describe what happened so support can help promptly."
+                class="w-full p-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+              ></textarea>
+            </div>
+            @if (disputeError()) {
+              <p class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-2.5">
+                {{ disputeError() }}
+              </p>
+            }
+            <div class="flex gap-2.5">
+              <button
+                type="button"
+                (click)="showDisputeModal.set(false)"
+                class="flex-1 h-12 rounded-[12px] border border-[#E8EEEB] text-[#17211D] text-[14px] font-semibold"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                [disabled]="submittingDispute()"
+                class="flex-1 h-12 rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold disabled:opacity-60"
+              >
+                {{ submittingDispute() ? 'Submitting...' : 'Submit dispute' }}
+              </button>
+            </div>
+          </form>
         </div>
       }
     </div>
@@ -353,7 +493,21 @@ export class BookingDetailsPage {
 
   readonly bookingId = signal(this.route.snapshot.paramMap.get('bookingId') ?? '');
   readonly showCancelConfirm = signal(false);
+  readonly cancelling = signal(false);
+  readonly cancelError = signal<string | null>(null);
   readonly showCallModal = signal(false);
+
+  readonly showDisputeModal = signal(false);
+  readonly submittingDispute = signal(false);
+  readonly disputeError = signal<string | null>(null);
+  readonly disputeSuccess = signal<string | null>(null);
+
+  readonly cancelReasonControl = new FormControl('Schedule changed', [Validators.required]);
+
+  readonly disputeForm = new FormGroup({
+    reason: new FormControl('', [Validators.required, Validators.minLength(3)]),
+    description: new FormControl('', [Validators.required, Validators.minLength(5)]),
+  });
 
   readonly booking = computed(() => this.store.getBooking(this.bookingId()));
   readonly provider = computed(() => {
@@ -367,9 +521,56 @@ export class BookingDetailsPage {
     });
   }
 
-  confirmCancel(): void {
-    this.store.cancelBooking(this.bookingId());
-    this.showCancelConfirm.set(false);
+  openCancelModal(): void {
+    this.cancelError.set(null);
+    this.showCancelConfirm.set(true);
+  }
+
+  async confirmCancel(): Promise<void> {
+    this.cancelError.set(null);
+    const reason = (this.cancelReasonControl.value ?? '').trim() || 'Customer cancelled booking';
+    this.cancelling.set(true);
+    try {
+      const res = await this.store.cancelBookingWithCustomerApi(this.bookingId(), reason);
+      if (!res.ok) {
+        this.cancelError.set(res.error ?? 'Unable to cancel booking.');
+        return;
+      }
+      this.showCancelConfirm.set(false);
+    } finally {
+      this.cancelling.set(false);
+    }
+  }
+
+  openDisputeModal(): void {
+    this.disputeError.set(null);
+    this.showDisputeModal.set(true);
+  }
+
+  async submitDispute(): Promise<void> {
+    this.disputeError.set(null);
+    if (this.disputeForm.invalid) {
+      this.disputeForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.disputeForm.getRawValue();
+    this.submittingDispute.set(true);
+    try {
+      const res = await this.store.openDisputeWithCustomerApi(
+        this.bookingId(),
+        (raw.reason ?? '').trim(),
+        (raw.description ?? '').trim(),
+      );
+      if (!res.ok) {
+        this.disputeError.set(res.error ?? 'Unable to open dispute.');
+        return;
+      }
+      this.disputeForm.reset();
+      this.showDisputeModal.set(false);
+      this.disputeSuccess.set('Dispute submitted to Vokko support for review.');
+    } finally {
+      this.submittingDispute.set(false);
+    }
   }
 
   bookAgain(): void {

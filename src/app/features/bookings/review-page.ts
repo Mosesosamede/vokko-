@@ -98,11 +98,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   </label>
                 </div>
 
+                @if (errorMessage()) {
+                  <div class="p-3.5 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px] flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">error_outline</mat-icon>
+                    <span>{{ errorMessage() }}</span>
+                  </div>
+                }
+
                 <button
                   type="submit"
-                  class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors"
+                  [disabled]="submitting()"
+                  class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  Submit review
+                  <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">send</mat-icon>
+                  <span>{{ submitting() ? 'Submitting...' : 'Submit review' }}</span>
                 </button>
               </form>
             }
@@ -120,6 +129,8 @@ export class ReviewPage {
   readonly bookingId = signal(this.route.snapshot.paramMap.get('bookingId') ?? '');
   readonly rating = signal(5);
   readonly uploadedPhoto = signal<string | undefined>(undefined);
+  readonly submitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
 
   readonly booking = computed(() => this.store.getBooking(this.bookingId()));
   readonly provider = computed(() => {
@@ -144,18 +155,28 @@ export class ReviewPage {
     reader.readAsDataURL(file);
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
+    this.errorMessage.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    this.store.submitReview(
-      this.bookingId(),
-      this.rating(),
-      this.form.value.comment ?? '',
-      this.uploadedPhoto(),
-    );
-    this.router.navigate(['/bookings', this.bookingId()]);
+    this.submitting.set(true);
+    try {
+      const res = await this.store.submitReviewWithCustomerApi(
+        this.bookingId(),
+        this.rating(),
+        this.form.value.comment ?? '',
+        this.uploadedPhoto(),
+      );
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Unable to submit review.');
+        return;
+      }
+      await this.router.navigate(['/bookings', this.bookingId()]);
+    } finally {
+      this.submitting.set(false);
+    }
   }
 
   goBackToBooking(): void {

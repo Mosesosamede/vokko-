@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, inject} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
@@ -14,52 +14,59 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
       <app-desktop-topbar />
 
       <header class="bg-white border-b border-[#E8EEEB]">
-        <div class="max-w-4xl mx-auto px-5 lg:px-8 py-4">
-          <h1 class="text-[24px] font-bold text-[#17211D]">Payments</h1>
-          <p class="text-[13px] text-[#75827C] mt-0.5">
-            Direct checkout methods and verified booking payment records
-          </p>
+        <div class="max-w-4xl mx-auto px-5 lg:px-8 py-4 flex items-center justify-between gap-3">
+          <div>
+            <h1 class="text-[24px] font-bold text-[#17211D]">Vokko Wallet</h1>
+            <p class="text-[13px] text-[#75827C] mt-0.5">
+              Funds are reserved on booking and captured after delivery confirmation
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="showAddFunds.set(true)"
+            class="min-h-[44px] px-4 rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+          >
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
+            <span>Add funds</span>
+          </button>
         </div>
       </header>
 
       <main class="max-w-4xl mx-auto px-5 lg:px-8 py-6 space-y-6">
-        <!-- Real Booking Payment Summary (no invented wallet balance) -->
+        <!-- Wallet Balances -->
         <section class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-5 shadow-[0_3px_12px_rgba(23,33,29,0.03)] flex items-start justify-between gap-3">
+          <div class="bg-gradient-to-br from-[#087F5B] to-[#066447] text-white rounded-[20px] p-5 shadow-[0_6px_20px_rgba(8,127,91,0.22)] flex items-start justify-between gap-3">
             <div>
-              <p class="text-[12px] font-semibold text-[#75827C]">Completed payments</p>
-              <p class="text-[26px] font-extrabold text-[#17211D] tabular-nums mt-1">
-                {{ store.formatNgn(totalPaid()) }}
+              <p class="text-[12px] font-semibold text-white/80">Available balance</p>
+              <p class="text-[30px] font-extrabold tabular-nums mt-1">
+                {{ store.formatNgn(store.walletAvailableBalance()) }}
               </p>
-              <p class="text-[12px] text-[#75827C] mt-1">
-                Across {{ successfulTxnCount() }} verified payments
-              </p>
+              <button
+                type="button"
+                (click)="showAddFunds.set(true)"
+                class="mt-3 min-h-[36px] px-3.5 rounded-[10px] bg-white/15 hover:bg-white/25 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <mat-icon class="!text-[16px] !w-4 !h-4">add_circle_outline</mat-icon>
+                <span>Top up wallet</span>
+              </button>
             </div>
-            <div class="w-10 h-10 rounded-[12px] bg-[#E9F7EF] text-[#16834A] flex items-center justify-center shrink-0">
-              <mat-icon class="!text-[20px] !w-5 !h-5">verified</mat-icon>
+            <div class="w-11 h-11 rounded-[14px] bg-white/15 flex items-center justify-center shrink-0">
+              <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">account_balance_wallet</mat-icon>
             </div>
           </div>
 
-          <div class="bg-gradient-to-br from-white to-[#E6F4EF]/55 border border-[#DCE8E2] rounded-[18px] p-5 shadow-[0_3px_12px_rgba(23,33,29,0.03)] flex items-start justify-between gap-3">
+          <div class="bg-white border border-[#E8EEEB] rounded-[20px] p-5 shadow-[0_3px_12px_rgba(23,33,29,0.03)] flex items-start justify-between gap-3">
             <div>
-              <p class="text-[12px] font-semibold text-[#75827C]">Pending booking checkout</p>
-              <p class="text-[26px] font-extrabold text-[#087F5B] tabular-nums mt-1">
-                {{ store.formatNgn(pendingPayable()) }}
+              <p class="text-[12px] font-semibold text-[#75827C]">Reserved for active orders</p>
+              <p class="text-[28px] font-extrabold text-[#17211D] tabular-nums mt-1">
+                {{ store.formatNgn(store.walletReservedBalance()) }}
               </p>
-              @if (nextUnpaidBooking(); as bk) {
-                <a
-                  [routerLink]="['/checkout', bk.id]"
-                  class="inline-flex items-center gap-1 text-[13px] font-semibold text-[#087F5B] hover:underline mt-1"
-                >
-                  <span>Pay {{ bk.reference }}</span>
-                  <mat-icon class="!text-[16px] !w-4 !h-4">arrow_forward</mat-icon>
-                </a>
-              } @else {
-                <p class="text-[12px] text-[#75827C] mt-1">All confirmed bookings are settled</p>
-              }
+              <p class="text-[12px] text-[#75827C] mt-2">
+                {{ activeReservationCount() }} active {{ activeReservationCount() === 1 ? 'hold' : 'holds' }} · Released after verified delivery
+              </p>
             </div>
-            <div class="w-10 h-10 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
-              <mat-icon class="!text-[20px] !w-5 !h-5">payments</mat-icon>
+            <div class="w-11 h-11 rounded-[14px] bg-[#FFF5DF] text-[#C78316] flex items-center justify-center shrink-0">
+              <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">lock_clock</mat-icon>
             </div>
           </div>
         </section>
@@ -67,7 +74,7 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
         <!-- Saved Payment Methods -->
         <section class="bg-white border border-[#E8EEEB] rounded-[18px] p-5 shadow-[0_3px_12px_rgba(23,33,29,0.03)] space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-[17px] font-semibold text-[#17211D]">Payment methods</h2>
+            <h2 class="text-[17px] font-semibold text-[#17211D]">Funding sources</h2>
             <a
               routerLink="/payments/methods"
               class="min-h-[40px] px-2 inline-flex items-center text-[14px] font-semibold text-[#087F5B] hover:underline"
@@ -100,10 +107,10 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
           </div>
         </section>
 
-        <!-- Recent Transactions -->
+        <!-- Wallet & Order Transaction Ledger -->
         <section class="bg-white border border-[#E8EEEB] rounded-[18px] p-5 shadow-[0_3px_12px_rgba(23,33,29,0.03)] space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-[17px] font-semibold text-[#17211D]">Recent transactions</h2>
+            <h2 class="text-[17px] font-semibold text-[#17211D]">Wallet ledger</h2>
             <a
               routerLink="/payments/history"
               class="min-h-[40px] px-2 inline-flex items-center text-[14px] font-semibold text-[#087F5B] hover:underline"
@@ -113,42 +120,27 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
           </div>
 
           <div class="divide-y divide-[#E8EEEB]">
-            @for (txn of store.transactions().slice(0, 4); track txn.id) {
+            @for (txn of store.transactions().slice(0, 6); track txn.id) {
               <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div
                     class="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
-                    [class]="
-                      txn.status === 'successful'
-                        ? 'bg-[#E9F7EF] text-[#16834A]'
-                        : txn.status === 'pending'
-                          ? 'bg-[#FFF5DF] text-[#C78316]'
-                          : 'bg-[#FDECEC] text-[#D64545]'
-                    "
+                    [class]="txnIconStyle(txn.status)"
                   >
                     <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">receipt_long</mat-icon>
                   </div>
                   <div class="min-w-0">
                     <p class="text-[14px] font-semibold text-[#17211D] truncate">{{ txn.description }}</p>
                     <p class="text-[12px] text-[#75827C] tabular-nums mt-0.5">
-                      {{ txn.bookingReference }} · {{ txn.dateLabel }}
+                      {{ txn.reference }} · {{ txn.dateLabel }}
                     </p>
                   </div>
                 </div>
                 <div class="text-right shrink-0">
                   <p class="text-[14px] font-bold text-[#17211D] tabular-nums">
-                    {{ store.formatNgn(txn.amount) }}
+                    {{ txn.type === 'wallet_topup' || txn.status === 'released' ? '+' : '' }}{{ store.formatNgn(txn.amount) }}
                   </p>
-                  <p
-                    class="text-[12px] font-semibold capitalize"
-                    [class]="
-                      txn.status === 'successful'
-                        ? 'text-[#16834A]'
-                        : txn.status === 'pending'
-                          ? 'text-[#C78316]'
-                          : 'text-[#D64545]'
-                    "
-                  >
+                  <p class="text-[12px] font-semibold capitalize" [class]="txnStatusText(txn.status)">
                     {{ txn.status }}
                   </p>
                 </div>
@@ -158,6 +150,79 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
         </section>
       </main>
 
+      <!-- Add Funds Sheet -->
+      @if (showAddFunds()) {
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add funds to Vokko Wallet"
+          class="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+        >
+          <button
+            type="button"
+            (click)="showAddFunds.set(false)"
+            aria-label="Close top up sheet"
+            class="fixed inset-0 bg-black/45 cursor-default"
+          ></button>
+          <div class="relative z-10 w-full max-w-md bg-white rounded-t-[24px] sm:rounded-[24px] p-5 pb-7 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[18px] font-bold text-[#17211D]">Add funds to wallet</h2>
+              <button
+                type="button"
+                (click)="showAddFunds.set(false)"
+                aria-label="Close"
+                class="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#75827C]"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              @for (preset of [5000, 15000, 30000]; track preset) {
+                <button
+                  type="button"
+                  (click)="topUpAmount.set(preset)"
+                  class="min-h-[44px] rounded-[12px] border text-[13px] font-bold tabular-nums"
+                  [class]="
+                    topUpAmount() === preset
+                      ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
+                      : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D]'
+                  "
+                >
+                  +{{ store.formatNgn(preset) }}
+                </button>
+              }
+            </div>
+
+            <div>
+              <label for="wallet-topup-input" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                Custom amount (NGN)
+              </label>
+              <input
+                id="wallet-topup-input"
+                type="number"
+                [value]="topUpAmount()"
+                (input)="onAmountInput($event)"
+                class="w-full h-12 px-3.5 rounded-[13px] bg-[#F8FAF9] border border-[#E1E9E5] text-[16px] font-bold text-[#17211D] tabular-nums"
+              />
+            </div>
+
+            @if (topUpError()) {
+              <p class="text-[12px] font-semibold text-[#D64545]">{{ topUpError() }}</p>
+            }
+
+            <button
+              type="button"
+              [disabled]="store.walletBusy()"
+              (click)="confirmTopUp()"
+              class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold disabled:opacity-60"
+            >
+              {{ store.walletBusy() ? 'Adding funds...' : 'Add ' + store.formatNgn(topUpAmount()) }}
+            </button>
+          </div>
+        </div>
+      }
+
       <app-bottom-nav />
     </div>
   `,
@@ -165,25 +230,45 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
 export class WalletPage {
   readonly store = inject(VokkoStore);
 
-  readonly successfulTxns = computed(() =>
-    this.store.transactions().filter((t) => t.status === 'successful'),
+  readonly showAddFunds = signal(false);
+  readonly topUpAmount = signal(15000);
+  readonly topUpError = signal<string | null>(null);
+
+  readonly activeReservationCount = computed(
+    () => this.store.walletReservations().filter((r) => r.status === 'reserved').length,
   );
 
-  readonly successfulTxnCount = computed(() => this.successfulTxns().length);
+  onAmountInput(event: Event): void {
+    const val = Number((event.target as HTMLInputElement).value);
+    if (!Number.isNaN(val)) {
+      this.topUpAmount.set(val);
+    }
+  }
 
-  readonly totalPaid = computed(() =>
-    this.successfulTxns().reduce((sum, t) => sum + t.amount, 0),
-  );
+  async confirmTopUp(): Promise<void> {
+    this.topUpError.set(null);
+    const defaultMethod =
+      this.store.paymentMethods().find((m) => m.isDefault) ?? this.store.paymentMethods()[0];
+    const label = defaultMethod ? `${defaultMethod.brand} •••• ${defaultMethod.last4}` : 'Card';
+    const res = await this.store.topUpWallet(this.topUpAmount(), label);
+    if (!res.ok) {
+      this.topUpError.set(res.error ?? 'Could not add funds.');
+      return;
+    }
+    this.showAddFunds.set(false);
+  }
 
-  readonly unpaidBookings = computed(() =>
-    this.store
-      .bookings()
-      .filter((b) => b.status !== 'cancelled' && (b.paymentStatus === 'pending' || b.paymentStatus === 'failed')),
-  );
+  txnIconStyle(status: string): string {
+    if (status === 'successful' || status === 'captured') return 'bg-[#E9F7EF] text-[#16834A]';
+    if (status === 'reserved' || status === 'pending') return 'bg-[#FFF5DF] text-[#C78316]';
+    if (status === 'released') return 'bg-[#EAF3FD] text-[#2877C7]';
+    return 'bg-[#FDECEC] text-[#D64545]';
+  }
 
-  readonly pendingPayable = computed(() =>
-    this.unpaidBookings().reduce((sum, b) => sum + this.store.getBookingTotal(b), 0),
-  );
-
-  readonly nextUnpaidBooking = computed(() => this.unpaidBookings()[0] ?? null);
+  txnStatusText(status: string): string {
+    if (status === 'successful' || status === 'captured') return 'text-[#16834A]';
+    if (status === 'reserved' || status === 'pending') return 'text-[#C78316]';
+    if (status === 'released') return 'text-[#2877C7]';
+    return 'text-[#D64545]';
+  }
 }

@@ -181,7 +181,7 @@ import {ServiceCard} from '../../shared/service-card';
                 @for (provider of matchingProviders(); track provider.id) {
                   <app-provider-card
                     [provider]="provider"
-                    [activeArea]="store.activeAddress().area"
+                    [activeArea]="store.activeAddress()?.area ?? ''"
                     (selectProvider)="openProvider($event)"
                   />
                 }

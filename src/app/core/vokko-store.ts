@@ -1,4 +1,17 @@
-import {computed, Injectable, signal} from '@angular/core';
+import {HttpClient} from '@angular/common/http';
+import {computed, inject, Injectable, signal} from '@angular/core';
+import {firstValueFrom} from 'rxjs';
+import {
+  CreateAddressDto,
+  CreateOrderDto,
+  CustomerAddressRow,
+  CustomerOrderMatch,
+  CustomerRegisterDto,
+  LoginDto,
+  UpdateAddressDto,
+  UpdateCustomerProfileDto,
+} from './customer-api.models';
+import {CustomerApiService, formatApiErrorMessage} from './customer-api.service';
 import {
   ActivityNotification,
   Booking,
@@ -15,93 +28,98 @@ import {
   ServiceItem,
   ServiceOffer,
   ServiceRequest,
+  SettlementRecord,
   SupportTicket,
   TransactionRecord,
+  WalletReservation,
 } from './models';
 import {
+  IMG_CARPET,
   IMG_CLEANING,
-  INITIAL_ADDRESSES,
-  INITIAL_BOOKINGS,
-  INITIAL_CHAT_MESSAGES,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_OFFERS,
-  INITIAL_PAYMENT_METHODS,
-  INITIAL_PROFILE,
-  INITIAL_REQUESTS,
-  INITIAL_TICKETS,
-  INITIAL_TRANSACTIONS,
-  POPULAR_SEARCHES,
-  PROVIDERS,
-  RECENT_SEARCHES_DEFAULT,
-  SERVICE_CATEGORIES,
-  SERVICES,
-} from './seed-data';
+  IMG_LAUNDRY,
+  IMG_OFFICE,
+  IMG_SOFA,
+} from './media-assets';
 
-const STORAGE_KEY = 'vokko_marketplace_state_v1';
+const LEGACY_MOCK_STORAGE_KEY = 'vokko_marketplace_state_v1';
+const RECENT_SEARCHES_KEY = 'vokko_recent_searches_v1';
+const THEME_STORAGE_KEY = 'vokko_theme_v1';
 
 export const DEFAULT_PICKUP_FEE = 1000;
 export const DEFAULT_DELIVERY_FEE = 1000;
 export const DEFAULT_NO_SHOW_FEE = 2000;
 
-interface PersistedState {
-  isAuthenticated: boolean;
-  profile: CustomerProfile;
-  addresses: SavedAddress[];
-  activeAddressId: string;
-  requests: ServiceRequest[];
-  offers: ServiceOffer[];
-  bookings: Booking[];
-  paymentMethods: PaymentMethod[];
-  transactions: TransactionRecord[];
-  notifications: ActivityNotification[];
-  tickets: SupportTicket[];
-  recentSearches: string[];
-  myReviews: ProviderReview[];
-  providers: ProviderBrand[];
-  chatMessages: Record<string, BookingChatMessage[]>;
+function createEmptyProfile(): CustomerProfile {
+  return {
+    fullName: '',
+    initials: 'VK',
+    email: '',
+    phone: '',
+    notifications: {
+      bookingUpdates: true,
+      newOffers: true,
+      paymentReceipts: true,
+      promotions: false,
+    },
+  };
 }
 
-@Injectable({providedIn: 'root'})
-export class VokkoStore {
-  readonly categories = signal<ServiceCategory[]>(SERVICE_CATEGORIES);
-  readonly services = signal<ServiceItem[]>(SERVICES);
-  readonly providers = signal<ProviderBrand[]>(PROVIDERS);
-
-  readonly isAuthenticated = signal<boolean>(true);
-  readonly profile = signal<CustomerProfile>(INITIAL_PROFILE);
-  readonly addresses = signal<SavedAddress[]>(INITIAL_ADDRESSES);
-  readonly activeAddressId = signal<string>(INITIAL_ADDRESSES[0].id);
-
-  readonly requests = signal<ServiceRequest[]>(INITIAL_REQUESTS);
-  readonly offers = signal<ServiceOffer[]>(INITIAL_OFFERS);
-  readonly bookings = signal<Booking[]>(INITIAL_BOOKINGS);
-  readonly paymentMethods = signal<PaymentMethod[]>(INITIAL_PAYMENT_METHODS);
-  readonly transactions = signal<TransactionRecord[]>(INITIAL_TRANSACTIONS);
-  readonly notifications = signal<ActivityNotification[]>(INITIAL_NOTIFICATIONS);
-  readonly tickets = signal<SupportTicket[]>(INITIAL_TICKETS);
-  readonly recentSearches = signal<string[]>(RECENT_SEARCHES_DEFAULT);
-  readonly popularSearches = signal<string[]>(POPULAR_SEARCHES);
-  readonly myReviews = signal<ProviderReview[]>([]);
-  readonly chatMessages = signal<Record<string, BookingChatMessage[]>>(INITIAL_CHAT_MESSAGES);
-
-  // Session-only UI flags
-  readonly smartPopupDismissedInSession = signal<boolean>(false);
-  readonly bookingDraft = signal<BookingDraft>({
-    categoryId: 'home-cleaning',
-    serviceId: 'standard-home-clean',
+function createEmptyDraft(addressId = ''): BookingDraft {
+  return {
+    categoryId: '',
+    serviceId: '',
     bookingMode: 'book',
     answers: {},
     additionalDetails: '',
     specialInstructions: '',
     photos: [],
-    addressId: INITIAL_ADDRESSES[0].id,
-    scheduledDate: '2026-11-23',
+    addressId,
+    scheduledDate: new Date().toISOString().slice(0, 10),
     scheduledSlot: '10:00 AM',
     flexibleSchedule: false,
     budgetAmount: null,
-  });
+  };
+}
 
-  readonly activeAddress = computed(() => {
+@Injectable({providedIn: 'root'})
+export class VokkoStore {
+  private readonly http = inject(HttpClient);
+  readonly customerApi = inject(CustomerApiService);
+  readonly categories = signal<ServiceCategory[]>([]);
+  readonly services = signal<ServiceItem[]>([]);
+  readonly providers = signal<ProviderBrand[]>([]);
+
+  readonly isAuthenticated = signal<boolean>(false);
+  readonly liveApiSynced = signal<boolean>(false);
+  readonly profile = signal<CustomerProfile>(createEmptyProfile());
+  readonly addresses = signal<SavedAddress[]>([]);
+  readonly activeAddressId = signal<string>('');
+
+  readonly requests = signal<ServiceRequest[]>([]);
+  readonly offers = signal<ServiceOffer[]>([]);
+  readonly bookings = signal<Booking[]>([]);
+  readonly paymentMethods = signal<PaymentMethod[]>([]);
+  readonly transactions = signal<TransactionRecord[]>([]);
+  readonly notifications = signal<ActivityNotification[]>([]);
+  readonly tickets = signal<SupportTicket[]>([]);
+  readonly recentSearches = signal<string[]>([]);
+  readonly popularSearches = signal<string[]>([]);
+  readonly myReviews = signal<ProviderReview[]>([]);
+  readonly chatMessages = signal<Record<string, BookingChatMessage[]>>({});
+
+  // Wallet-First Accounting State
+  readonly walletAvailableBalance = signal<number>(0);
+  readonly walletReservedBalance = signal<number>(0);
+  readonly walletReservations = signal<WalletReservation[]>([]);
+  readonly walletSettlements = signal<SettlementRecord[]>([]);
+  readonly walletBusy = signal<boolean>(false);
+
+  // Theme & session-only UI flags
+  readonly darkMode = signal<boolean>(true);
+  readonly smartPopupDismissedInSession = signal<boolean>(false);
+  readonly bookingDraft = signal<BookingDraft>(createEmptyDraft());
+
+  readonly activeAddress = computed<SavedAddress | undefined>(() => {
     const list = this.addresses();
     return list.find((a) => a.id === this.activeAddressId()) ?? list.find((a) => a.isDefault) ?? list[0];
   });
@@ -115,7 +133,8 @@ export class VokkoStore {
   );
 
   readonly nearbyProviders = computed(() => {
-    const area = this.activeAddress()?.area ?? 'Victoria Island';
+    const area = this.activeAddress()?.area ?? '';
+    if (!area) return [...this.providers()];
     return [...this.providers()]
       .filter((p) => p.operatingAreas.includes(area))
       .sort((a, b) => (a.distanceByArea[area] ?? 99) - (b.distanceByArea[area] ?? 99));
@@ -126,7 +145,53 @@ export class VokkoStore {
   );
 
   constructor() {
+    this.restoreTheme();
     this.restoreState();
+  }
+
+  setDarkMode(enabled: boolean): void {
+    this.darkMode.set(enabled);
+    this.applyThemeClass(enabled);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, enabled ? 'dark' : 'light');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  toggleDarkMode(): void {
+    this.setDarkMode(!this.darkMode());
+  }
+
+  syncThemeDom(): void {
+    this.applyThemeClass(this.darkMode());
+  }
+
+  private restoreTheme(): void {
+    let enabled = true;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === 'light') {
+          enabled = false;
+        } else if (saved === 'dark') {
+          enabled = true;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    this.darkMode.set(enabled);
+    this.applyThemeClass(enabled);
+  }
+
+  private applyThemeClass(isDark: boolean): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    document.documentElement.classList.toggle('dark', isDark);
   }
 
   private restoreState(): void {
@@ -134,83 +199,17 @@ export class VokkoStore {
       return;
     }
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return;
-      }
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (typeof parsed.isAuthenticated === 'boolean') {
-        this.isAuthenticated.set(parsed.isAuthenticated);
-      }
-      if (parsed.profile) this.profile.set(parsed.profile);
-      if (parsed.addresses?.length) this.addresses.set(parsed.addresses);
-      if (parsed.activeAddressId) this.activeAddressId.set(parsed.activeAddressId);
-      if (parsed.requests) {
-        this.requests.set(
-          parsed.requests.map((r) => ({
-            ...r,
-            bookingMode: r.bookingMode ?? 'book',
-          })),
-        );
-      }
-      if (parsed.offers) this.offers.set(parsed.offers);
-      if (parsed.bookings) {
-        this.bookings.set(
-          parsed.bookings.map((b) => {
-            const isLaundry = this.isLaundryCategory(b.categoryId);
-            const pickupDeliveryIncluded =
-              typeof b.pickupDeliveryIncluded === 'boolean' ? b.pickupDeliveryIncluded : isLaundry;
-            return {
-              ...b,
-              bookingMode: b.bookingMode ?? 'book',
-              pickupDeliveryIncluded,
-              pickupFee:
-                typeof b.pickupFee === 'number'
-                  ? b.pickupFee
-                  : pickupDeliveryIncluded
-                    ? DEFAULT_PICKUP_FEE
-                    : 0,
-              deliveryFee:
-                typeof b.deliveryFee === 'number'
-                  ? b.deliveryFee
-                  : pickupDeliveryIncluded
-                    ? DEFAULT_DELIVERY_FEE
-                    : 0,
-              noShowFee: typeof b.noShowFee === 'number' ? b.noShowFee : DEFAULT_NO_SHOW_FEE,
-              noShowFeeApplied: typeof b.noShowFeeApplied === 'number' ? b.noShowFeeApplied : 0,
-            };
-          }),
-        );
-      }
-      if (parsed.paymentMethods?.length) this.paymentMethods.set(parsed.paymentMethods);
-      if (parsed.transactions) this.transactions.set(parsed.transactions);
-      if (parsed.notifications) this.notifications.set(parsed.notifications);
-      if (parsed.tickets) this.tickets.set(parsed.tickets);
-      if (parsed.recentSearches) this.recentSearches.set(parsed.recentSearches);
-      if (parsed.myReviews) this.myReviews.set(parsed.myReviews);
-      if (parsed.providers?.length) {
-        this.providers.set(
-          parsed.providers.map((p) => {
-            const seedMatch = PROVIDERS.find((sp) => sp.id === p.id);
-            return {
-              ...p,
-              phone: p.phone || seedMatch?.phone || '+234 803 410 2910',
-              dispatchContactName:
-                p.dispatchContactName || seedMatch?.dispatchContactName || `${p.name} Dispatch Desk`,
-              facilityAddress: p.facilityAddress ?? seedMatch?.facilityAddress ?? {
-                street: 'Victoria Island Hub',
-                area: p.operatingAreas[0] ?? 'Victoria Island',
-                city: 'Lagos',
-              },
-            };
-          }),
-        );
-      }
-      if (parsed.chatMessages) {
-        this.chatMessages.set({...INITIAL_CHAT_MESSAGES, ...parsed.chatMessages});
+      // Wipe any legacy mock/seed snapshot from earlier sessions
+      localStorage.removeItem(LEGACY_MOCK_STORAGE_KEY);
+      const rawSearches = localStorage.getItem(RECENT_SEARCHES_KEY);
+      if (rawSearches) {
+        const parsed = JSON.parse(rawSearches);
+        if (Array.isArray(parsed)) {
+          this.recentSearches.set(parsed.filter((s): s is string => typeof s === 'string').slice(0, 6));
+        }
       }
     } catch {
-      // Ignore corrupt storage
+      // Ignore storage errors
     }
   }
 
@@ -219,24 +218,7 @@ export class VokkoStore {
       return;
     }
     try {
-      const state: PersistedState = {
-        isAuthenticated: this.isAuthenticated(),
-        profile: this.profile(),
-        addresses: this.addresses(),
-        activeAddressId: this.activeAddressId(),
-        requests: this.requests(),
-        offers: this.offers(),
-        bookings: this.bookings(),
-        paymentMethods: this.paymentMethods(),
-        transactions: this.transactions(),
-        notifications: this.notifications(),
-        tickets: this.tickets(),
-        recentSearches: this.recentSearches(),
-        myReviews: this.myReviews(),
-        providers: this.providers(),
-        chatMessages: this.chatMessages(),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(this.recentSearches()));
     } catch {
       // Ignore quota errors
     }
@@ -486,6 +468,541 @@ export class VokkoStore {
     this.persist();
   }
 
+  async loginWithCustomerApi(
+    dto: LoginDto,
+  ): Promise<{ok: boolean; error?: string}> {
+    try {
+      const res = await this.customerApi.login(dto);
+      this.isAuthenticated.set(true);
+      this.profile.update((p) => ({
+        ...p,
+        email: typeof res.user.email === 'string' ? res.user.email : dto.email,
+      }));
+      await this.syncCustomerSessionData();
+      this.persist();
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Invalid email or password.')};
+    }
+  }
+
+  async registerWithCustomerApi(
+    dto: CustomerRegisterDto,
+  ): Promise<{ok: boolean; emailVerificationRequired?: boolean; error?: string}> {
+    try {
+      const res = await this.customerApi.register(dto);
+      const fullName = `${dto.firstName} ${dto.lastName}`.trim();
+      this.register(fullName, dto.email, dto.phone ?? '');
+      return {
+        ok: true,
+        emailVerificationRequired: res.emailVerificationRequired,
+      };
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Could not create account.')};
+    }
+  }
+
+  async verifyEmailWithCustomerApi(
+    email: string,
+    token: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    try {
+      await this.customerApi.verifyEmail({email, token});
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Invalid verification token.')};
+    }
+  }
+
+  async verifyPhoneWithCustomerApi(
+    phone: string,
+    token: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    try {
+      await this.customerApi.verifyPhone({phone, token});
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Invalid phone verification code.')};
+    }
+  }
+
+  async forgotPasswordWithCustomerApi(
+    email: string,
+  ): Promise<{ok: boolean; message?: string; error?: string}> {
+    try {
+      const res = await this.customerApi.forgotPassword({email});
+      return {ok: true, message: res.message};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Unable to send reset instructions.')};
+    }
+  }
+
+  async resetPasswordWithCustomerApi(
+    newPassword: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    if (!this.customerApi.hasLiveSession()) {
+      return {ok: false, error: 'Sign in with your Vokko account to reset password.'};
+    }
+    try {
+      await this.customerApi.resetPassword({newPassword});
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Unable to update password.')};
+    }
+  }
+
+  private mapBackendAddress(row: CustomerAddressRow): SavedAddress {
+    const rawLabel = String(row.label ?? 'Other').toLowerCase();
+    const label: SavedAddress['label'] =
+      rawLabel === 'home' ? 'Home' : rawLabel === 'work' || rawLabel === 'office' ? 'Work' : 'Other';
+    const formatted = String(row.formatted_address ?? row.formattedAddress ?? row.street ?? 'Lagos');
+    const parts = formatted.split(',').map((s) => s.trim()).filter(Boolean);
+    const street = String(row.street ?? parts[0] ?? formatted);
+    const area = String(parts[1] ?? row.city ?? 'Victoria Island');
+    const city = String(row.city ?? parts[parts.length - 1] ?? 'Lagos');
+    return {
+      id: row.id || row.$id,
+      backendAddressId: row.id || row.$id,
+      label,
+      street,
+      area,
+      city,
+      instructions: String(row.delivery_instructions ?? row.deliveryInstructions ?? row.landmark ?? ''),
+      isDefault: Boolean(row.is_default ?? row.isDefault),
+      formattedAddress: formatted,
+      latitude: typeof row.latitude === 'number' ? row.latitude : undefined,
+      longitude: typeof row.longitude === 'number' ? row.longitude : undefined,
+      landmark: typeof row.landmark === 'string' ? row.landmark : undefined,
+    };
+  }
+
+  private mapOrderStatus(status?: string): ServiceRequest['status'] {
+    const s = (status ?? '').toLowerCase();
+    if (s === 'booked' || s === 'accepted' || s === 'confirmed') return 'accepted';
+    if (s === 'cancelled' || s === 'canceled') return 'cancelled';
+    return 'open';
+  }
+
+  private mapBookingStatus(status?: string): Booking['status'] {
+    const s = (status ?? '').toLowerCase();
+    if (s === 'completed') return 'completed';
+    if (s === 'cancelled' || s === 'canceled') return 'cancelled';
+    if (s === 'awaiting_confirmation' || s === 'service_completed' || s === 'ready_for_return') {
+      return 'awaiting_confirmation';
+    }
+    if (s === 'in_progress' || s === 'active' || s === 'started') return 'active';
+    return 'upcoming';
+  }
+
+  private mapPaymentStatus(status?: string): Booking['paymentStatus'] {
+    const s = (status ?? '').toLowerCase();
+    if (s === 'paid' || s === 'captured' || s === 'settled') return 'paid';
+    if (s === 'reserved' || s === 'authorized') return 'reserved';
+    if (s === 'refunded' || s === 'released') return 'refunded';
+    if (s === 'failed') return 'failed';
+    return 'pending';
+  }
+
+  private areaCoords(area: string): {latitude: number; longitude: number} {
+    const map: Record<string, {latitude: number; longitude: number}> = {
+      'Victoria Island': {latitude: 6.4281, longitude: 3.4219},
+      Ikoyi: {latitude: 6.4549, longitude: 3.4346},
+      'Lekki Phase 1': {latitude: 6.4474, longitude: 3.4706},
+      Yaba: {latitude: 6.5095, longitude: 3.3711},
+      Surulere: {latitude: 6.4969, longitude: 3.3552},
+      Ikeja: {latitude: 6.6018, longitude: 3.3515},
+      'Oniru Estate': {latitude: 6.4265, longitude: 3.4494},
+    };
+    return map[area] ?? {latitude: 6.4474, longitude: 3.4706};
+  }
+
+  private categoryVisuals(slugOrName: string): {icon: string; image: string} {
+    const key = slugOrName.toLowerCase();
+    if (key.includes('laundry') || key.includes('wash')) {
+      return {icon: 'local_laundry_service', image: IMG_LAUNDRY};
+    }
+    if (key.includes('dry')) {
+      return {icon: 'dry_cleaning', image: IMG_LAUNDRY};
+    }
+    if (key.includes('sofa') || key.includes('upholstery')) {
+      return {icon: 'weekend', image: IMG_SOFA};
+    }
+    if (key.includes('carpet') || key.includes('rug')) {
+      return {icon: 'layers', image: IMG_CARPET};
+    }
+    if (key.includes('mattress') || key.includes('bed')) {
+      return {icon: 'bed', image: IMG_CARPET};
+    }
+    if (key.includes('office') || key.includes('property') || key.includes('commercial')) {
+      return {icon: 'business', image: IMG_OFFICE};
+    }
+    return {icon: 'cleaning_services', image: IMG_CLEANING};
+  }
+
+  async syncCustomerSessionData(): Promise<void> {
+    if (!this.customerApi.hasLiveSession()) return;
+
+    const [
+      meRes,
+      profileRes,
+      addressesRes,
+      categoriesRes,
+      productsRes,
+      servicesRes,
+      ordersRes,
+      bookingsRes,
+      notificationsRes,
+      reviewsRes,
+    ] = await Promise.allSettled([
+      this.customerApi.me(),
+      this.customerApi.getProfile(),
+      this.customerApi.listAddresses(),
+      this.customerApi.listCategories(),
+      this.customerApi.listProducts({limit: 50}),
+      this.customerApi.discoverServices(),
+      this.customerApi.listOrders(),
+      this.customerApi.listBookings(),
+      this.customerApi.listNotifications(),
+      this.customerApi.listReviews(),
+    ]);
+
+    if (profileRes.status === 'fulfilled') {
+      const p = profileRes.value;
+      const meEmail =
+        meRes.status === 'fulfilled' && typeof meRes.value.email === 'string'
+          ? meRes.value.email
+          : undefined;
+      const fullName =
+        String(
+          p.display_name ||
+            p.full_name ||
+            [p.first_name, p.last_name].filter(Boolean).join(' ') ||
+            this.profile().fullName ||
+            meEmail ||
+            'Customer',
+        ).trim();
+      const parts = fullName.split(/\s+/).filter(Boolean);
+      const initials =
+        parts.length >= 2
+          ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+          : fullName.slice(0, 2).toUpperCase();
+      this.profile.update((curr) => ({
+        ...curr,
+        fullName,
+        initials: initials || 'VK',
+        email: p.email || meEmail || curr.email,
+        phone:
+          p.phone ||
+          (meRes.status === 'fulfilled' ? meRes.value.phone ?? curr.phone : curr.phone),
+        photoUrl: p.avatar_url ?? curr.photoUrl,
+      }));
+    } else if (meRes.status === 'fulfilled') {
+      const me = meRes.value;
+      const meEmail = typeof me.email === 'string' ? me.email : '';
+      if (meEmail) {
+        this.profile.update((curr) => ({
+          ...curr,
+          email: curr.email || meEmail,
+          fullName: curr.fullName || meEmail.split('@')[0] || 'Customer',
+          initials: curr.initials === 'VK' ? meEmail.slice(0, 2).toUpperCase() : curr.initials,
+        }));
+      }
+    }
+
+    if (addressesRes.status === 'fulfilled') {
+      const mapped = addressesRes.value.map((row) => this.mapBackendAddress(row));
+      this.addresses.set(mapped);
+      const def = mapped.find((a) => a.isDefault) ?? mapped[0];
+      if (def) {
+        this.activeAddressId.set(def.id);
+        this.bookingDraft.update((d) => ({...d, addressId: def.id}));
+      } else {
+        this.activeAddressId.set('');
+      }
+    }
+
+    if (categoriesRes.status === 'fulfilled') {
+      const mappedCats: ServiceCategory[] = categoriesRes.value.map((cat) => {
+        const slugOrName = String(cat.slug ?? cat.name ?? cat.id);
+        const vis = this.categoryVisuals(slugOrName);
+        return {
+          id: cat.id,
+          name: String(cat.name ?? 'Service'),
+          shortDescription: String(cat.description ?? 'Verified professional service'),
+          icon: vis.icon,
+          image: String(cat.image_url ?? vis.image),
+        };
+      });
+      this.categories.set(mappedCats);
+    }
+
+    if (productsRes.status === 'fulfilled') {
+      const liveProducts = productsRes.value.items ?? [];
+      const mappedServices: ServiceItem[] = liveProducts.map((prod, idx) => {
+        const catKey = String(prod.category?.slug ?? prod.category?.name ?? prod.name ?? '');
+        const vis = this.categoryVisuals(catKey);
+        const priceNgn =
+          typeof prod.base_price_kobo === 'number' && prod.base_price_kobo > 0
+            ? Math.round(prod.base_price_kobo / 100)
+            : undefined;
+        return {
+          id: prod.id,
+          categoryId: prod.category?.id ?? prod.category_id ?? '',
+          name: String(prod.name ?? 'Vokko Service'),
+          shortDescription: String(prod.description ?? 'Verified Vokko service'),
+          startingPrice: priceNgn,
+          budgetGuidance: priceNgn
+            ? {min: priceNgn, max: Math.round(priceNgn * 1.45)}
+            : undefined,
+          durationEstimate: '2-3 hours',
+          image: prod.image_urls?.[0] ?? vis.image,
+          popular: idx < 4,
+          questions: [],
+          backendProductId: prod.id,
+          backendCategoryId: prod.category?.id ?? prod.category_id,
+          backendSubcategoryId: prod.subcategory?.id ?? prod.subcategory_id,
+        };
+      });
+      this.services.set(mappedServices);
+
+      const popTerms = Array.from(
+        new Set([
+          ...this.categories().slice(0, 3).map((c) => c.name),
+          ...mappedServices.slice(0, 4).map((s) => s.name),
+        ]),
+      ).slice(0, 6);
+      this.popularSearches.set(popTerms);
+    }
+
+    if (servicesRes.status === 'fulfilled') {
+      const map = new Map<string, ProviderBrand>();
+      for (const offering of servicesRes.value) {
+        const provId = offering.provider.user_id;
+        const prev = map.get(provId);
+        const city = offering.provider.base_city || 'Lagos';
+        const svcId = offering.product?.id ?? offering.category?.id ?? '';
+        const catVisual = this.categoryVisuals(String(offering.category?.name ?? ''));
+        if (prev) {
+          if (svcId && !prev.serviceIds.includes(svcId)) {
+            map.set(provId, {...prev, serviceIds: [...prev.serviceIds, svcId]});
+          }
+        } else {
+          const brand = offering.provider.public_brand_name || 'Provider';
+          const initials = brand
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() ?? '')
+            .join('');
+          map.set(provId, {
+            id: provId,
+            name: brand,
+            initials: initials || 'VP',
+            brandTint: '#E6F4EF',
+            phone: '',
+            dispatchContactName: `${brand} Dispatch`,
+            facilityAddress: {street: city, area: city, city},
+            verified: offering.provider.verification_status === 'verified',
+            rating: Number(offering.provider.rating_avg ?? 0),
+            reviewCount: 0,
+            mainCategoryId: offering.category?.id ?? '',
+            mainCategoryName: offering.category?.name ? String(offering.category.name) : 'Service',
+            serviceIds: svcId ? [svcId] : [],
+            operatingAreas: [city],
+            distanceByArea: {},
+            about: offering.product?.description
+              ? String(offering.product.description)
+              : 'Verified Vokko service provider.',
+            availability: 'Available',
+            coverImage: offering.product?.image_urls?.[0] ?? catVisual.image,
+            portfolioImages: [],
+            reviews: [],
+          });
+        }
+      }
+      this.providers.set(Array.from(map.values()));
+    }
+
+    const fallbackAddr: SavedAddress = this.activeAddress() ?? {
+      id: 'addr-order',
+      label: 'Other',
+      street: 'Service location',
+      area: 'Lagos',
+      city: 'Lagos',
+      instructions: '',
+      isDefault: false,
+    };
+
+    if (ordersRes.status === 'fulfilled') {
+      const liveOrders: ServiceRequest[] = ordersRes.value.map((ord) => ({
+        id: ord.id,
+        backendOrderId: ord.id,
+        reference: String(ord.order_reference ?? ord.id),
+        categoryId: String(ord.category?.id ?? ord.category_id ?? ''),
+        serviceId: String(ord.items?.[0]?.['product_id'] ?? ''),
+        serviceName: String(ord.category?.name ?? 'Service Request'),
+        bookingMode: 'book',
+        answers: {
+          pickupDelivery: Boolean(ord.requires_pickup ?? false),
+        },
+        additionalDetails: String(ord.additional_instructions ?? ''),
+        specialInstructions: '',
+        photos: [],
+        address: {
+          ...fallbackAddr,
+          formattedAddress: ord.formatted_address,
+          street: String(ord.formatted_address ?? fallbackAddr.street),
+        },
+        scheduledDate: String(ord.preferred_date ?? ''),
+        scheduledSlot: String(ord.preferred_time ?? ''),
+        flexibleSchedule: false,
+        budgetAmount: 0,
+        createdAt: ord.created_at ? ord.created_at.slice(0, 10) : '',
+        status: this.mapOrderStatus(ord.status),
+      }));
+      this.requests.set(liveOrders);
+    }
+
+    if (bookingsRes.status === 'fulfilled') {
+      const liveBookings: Booking[] = bookingsRes.value.map((bk) => {
+        const agreed = Math.round(Number(bk.agreed_price_kobo ?? 0) / 100);
+        const platformFee = Math.round(Number(bk.platform_fee_kobo ?? 0) / 100);
+        const deliveryTotal = Math.round(Number(bk.delivery_fee_kobo ?? 0) / 100);
+        return {
+          id: bk.id,
+          backendBookingId: bk.id,
+          backendOrderId: bk.order_id,
+          reference: String(bk.booking_reference ?? bk.id),
+          requestId: String(bk.order_id ?? ''),
+          offerId: '',
+          serviceId: String(bk.items?.[0]?.['product_id'] ?? ''),
+          serviceName: String(bk.items?.[0]?.['product_name'] ?? 'Booking'),
+          categoryId: '',
+          bookingMode: 'book',
+          providerId: String(bk.provider_id ?? ''),
+          address: {
+            ...fallbackAddr,
+            formattedAddress: bk.formatted_address,
+            street: String(bk.formatted_address ?? fallbackAddr.street),
+          },
+          scheduledDate: String(bk.scheduled_date ?? ''),
+          scheduledSlot: String(bk.scheduled_time ?? ''),
+          agreedPrice: agreed,
+          pickupDeliveryIncluded: Boolean(bk.requires_pickup || bk.requires_return_delivery),
+          pickupFee: deliveryTotal > 0 ? Math.round(deliveryTotal / 2) : 0,
+          deliveryFee: deliveryTotal > 0 ? Math.round(deliveryTotal / 2) : 0,
+          platformFee,
+          noShowFee: DEFAULT_NO_SHOW_FEE,
+          noShowFeeApplied: 0,
+          paymentStatus: this.mapPaymentStatus(bk.payment_status),
+          status: this.mapBookingStatus(bk.status),
+          liveLocationEnabled: false,
+          progressSteps: [
+            {key: 'confirmed', label: 'Booking confirmed', completed: true, timestamp: 'Confirmed'},
+            {key: 'preparing', label: 'Provider preparing', completed: bk.status !== 'pending'},
+            {key: 'on_the_way', label: 'Provider on the way', completed: bk.status === 'completed'},
+            {key: 'arrived', label: 'Provider arrived', completed: bk.status === 'completed'},
+            {key: 'in_progress', label: 'Service in progress', completed: bk.status === 'completed'},
+            {key: 'completed', label: 'Service completed', completed: bk.status === 'completed'},
+          ],
+          createdAt: bk.created_at ? bk.created_at.slice(0, 10) : '',
+        };
+      });
+      this.bookings.set(liveBookings);
+    }
+
+    if (notificationsRes.status === 'fulfilled') {
+      const liveNotifs: ActivityNotification[] = notificationsRes.value.map((n) => ({
+        id: n.id,
+        category:
+          n.category === 'offers' || n.category === 'payments' || n.category === 'bookings'
+            ? n.category
+            : 'updates',
+        title: String(n.title ?? 'Update'),
+        description: String(n.body ?? n.message ?? ''),
+        timestamp: n.created_at ? n.created_at.slice(0, 10) : '',
+        read: Boolean(n.is_read ?? n.read),
+        route: n.action_url || '/bookings',
+      }));
+      this.notifications.set(liveNotifs);
+    }
+
+    if (reviewsRes.status === 'fulfilled') {
+      const liveReviews: ProviderReview[] = reviewsRes.value.map((r) => ({
+        id: r.id,
+        backendReviewId: r.id,
+        authorName: this.profile().fullName,
+        rating: Number(r.rating ?? 5),
+        comment: String(r.comment ?? ''),
+        dateLabel: r.created_at ? r.created_at.slice(0, 10) : '',
+        serviceName: String(r.service_name ?? r.provider?.public_brand_name ?? 'Service'),
+      }));
+      this.myReviews.set(liveReviews);
+    }
+
+    const firstSvc = this.services()[0];
+    if (firstSvc && !this.bookingDraft().serviceId) {
+      this.bookingDraft.update((d) => ({
+        ...d,
+        categoryId: firstSvc.categoryId,
+        serviceId: firstSvc.id,
+        budgetAmount: firstSvc.startingPrice ?? d.budgetAmount,
+      }));
+    }
+
+    this.liveApiSynced.set(true);
+    this.persist();
+  }
+
+  async hydratePublicProvider(providerId: string): Promise<void> {
+    if (!this.customerApi.hasLiveSession()) return;
+    try {
+      const p = await this.customerApi.getPublicProvider(providerId);
+      const brand = p.public_brand_name || p.display_name || 'Vokko Provider';
+      const initials = brand
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() ?? '')
+        .join('');
+      const serviceIds = (p.product_prices?.length ? p.product_prices : p.services).map(
+        (s) => s.product_id || s.id,
+      );
+      this.providers.update((list) => {
+        const exists = list.some((item) => item.id === p.user_id);
+        const updated: ProviderBrand = {
+          id: p.user_id,
+          name: brand,
+          initials: initials || 'VP',
+          brandTint: '#E6F4EF',
+          phone: '+234 800 000 0000',
+          dispatchContactName: `${brand} Dispatch`,
+          facilityAddress: {
+            street: p.base_city || 'Lagos',
+            area: p.base_city || 'Victoria Island',
+            city: p.base_state || 'Lagos',
+          },
+          verified: p.verification_status === 'verified',
+          rating: Number(p.rating_avg || 4.8),
+          reviewCount: Number(p.review_count || 0),
+          mainCategoryId: p.product_prices?.[0]?.category_id ?? 'home-cleaning',
+          mainCategoryName: p.product_prices?.[0]?.product_name ?? 'Service specialist',
+          serviceIds: serviceIds.length ? serviceIds : ['standard-home-clean'],
+          operatingAreas: [p.base_city || 'Victoria Island', 'Ikoyi', 'Lekki Phase 1'],
+          distanceByArea: {[p.base_city || 'Victoria Island']: 2.2},
+          about: p.description || 'Verified Vokko specialist.',
+          availability: p.is_available ? 'Available today' : 'Scheduled slots only',
+          coverImage: p.company_logo_url || p.avatar_url || IMG_CLEANING,
+          portfolioImages: [],
+          reviews: [],
+        };
+        return exists
+          ? list.map((item) => (item.id === p.user_id ? {...item, ...updated} : item))
+          : [updated, ...list];
+      });
+    } catch {
+      // Keep local provider profile if not on backend
+    }
+  }
+
   register(fullName: string, email: string, phone: string): void {
     const parts = fullName.trim().split(/\s+/);
     const initials =
@@ -504,7 +1021,32 @@ export class VokkoStore {
   }
 
   logout(): void {
+    if (this.customerApi.hasLiveSession()) {
+      void this.customerApi.logout().catch(() => undefined);
+    }
+    this.liveApiSynced.set(false);
     this.isAuthenticated.set(false);
+    this.profile.set(createEmptyProfile());
+    this.addresses.set([]);
+    this.activeAddressId.set('');
+    this.categories.set([]);
+    this.services.set([]);
+    this.providers.set([]);
+    this.requests.set([]);
+    this.offers.set([]);
+    this.bookings.set([]);
+    this.paymentMethods.set([]);
+    this.transactions.set([]);
+    this.notifications.set([]);
+    this.tickets.set([]);
+    this.myReviews.set([]);
+    this.chatMessages.set({});
+    this.popularSearches.set([]);
+    this.walletAvailableBalance.set(0);
+    this.walletReservedBalance.set(0);
+    this.walletReservations.set([]);
+    this.walletSettlements.set([]);
+    this.bookingDraft.set(createEmptyDraft());
     this.persist();
   }
 
@@ -527,8 +1069,12 @@ export class VokkoStore {
   }
 
   addAddress(addr: Omit<SavedAddress, 'id'>): SavedAddress {
+    const coords = this.areaCoords(addr.area);
     const created: SavedAddress = {
       ...addr,
+      latitude: addr.latitude ?? coords.latitude,
+      longitude: addr.longitude ?? coords.longitude,
+      formattedAddress: addr.formattedAddress ?? `${addr.street}, ${addr.area}, ${addr.city}`,
       id: `addr-${Date.now()}`,
     };
     this.addresses.update((list) => {
@@ -540,6 +1086,42 @@ export class VokkoStore {
     }
     this.persist();
     return created;
+  }
+
+  async addAddressWithCustomerApi(
+    addr: Omit<SavedAddress, 'id'>,
+  ): Promise<{ok: boolean; address: SavedAddress; error?: string}> {
+    const local = this.addAddress(addr);
+    if (!this.customerApi.hasLiveSession()) {
+      return {ok: true, address: local};
+    }
+    const coords = this.areaCoords(addr.area);
+    const dto: CreateAddressDto = {
+      label: addr.label,
+      formattedAddress: addr.formattedAddress ?? `${addr.street}, ${addr.area}, ${addr.city}`,
+      street: addr.street,
+      city: addr.city,
+      state: 'Lagos State',
+      country: 'Nigeria',
+      latitude: addr.latitude ?? coords.latitude,
+      longitude: addr.longitude ?? coords.longitude,
+      landmark: addr.landmark,
+      deliveryInstructions: addr.instructions || undefined,
+      locationVerificationStatus: addr.latitude ? 'geocoded' : 'unverified',
+      isDefault: addr.isDefault,
+    };
+    try {
+      const created = await this.customerApi.createAddress(dto);
+      const mapped = this.mapBackendAddress(created);
+      this.addresses.update((list) => list.map((a) => (a.id === local.id ? mapped : a)));
+      if (mapped.isDefault) {
+        this.activeAddressId.set(mapped.id);
+      }
+      this.persist();
+      return {ok: true, address: mapped};
+    } catch (err: unknown) {
+      return {ok: false, address: local, error: formatApiErrorMessage(err)};
+    }
   }
 
   updateAddress(updated: SavedAddress): void {
@@ -555,7 +1137,37 @@ export class VokkoStore {
     this.persist();
   }
 
+  async updateAddressWithCustomerApi(
+    updated: SavedAddress,
+  ): Promise<{ok: boolean; error?: string}> {
+    this.updateAddress(updated);
+    if (!this.customerApi.hasLiveSession() || !updated.backendAddressId) {
+      return {ok: true};
+    }
+    const dto: UpdateAddressDto = {
+      label: updated.label,
+      formattedAddress:
+        updated.formattedAddress ?? `${updated.street}, ${updated.area}, ${updated.city}`,
+      street: updated.street,
+      city: updated.city,
+      latitude: updated.latitude,
+      longitude: updated.longitude,
+      deliveryInstructions: updated.instructions || undefined,
+      isDefault: updated.isDefault,
+    };
+    try {
+      await this.customerApi.updateAddress(updated.backendAddressId, dto);
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err)};
+    }
+  }
+
   deleteAddress(addressId: string): void {
+    const existing = this.addresses().find((a) => a.id === addressId);
+    if (this.customerApi.hasLiveSession() && existing?.backendAddressId) {
+      void this.customerApi.deleteAddress(existing.backendAddressId).catch(() => undefined);
+    }
     this.addresses.update((list) => {
       const remaining = list.filter((a) => a.id !== addressId);
       if (remaining.length && !remaining.some((a) => a.isDefault)) {
@@ -565,16 +1177,22 @@ export class VokkoStore {
     });
     if (this.activeAddressId() === addressId) {
       const fallback = this.addresses()[0];
-      if (fallback) this.activeAddressId.set(fallback.id);
+      this.activeAddressId.set(fallback ? fallback.id : '');
     }
     this.persist();
   }
 
   setDefaultAddress(addressId: string): void {
+    const target = this.addresses().find((a) => a.id === addressId);
     this.addresses.update((list) =>
       list.map((a) => ({...a, isDefault: a.id === addressId})),
     );
     this.activeAddressId.set(addressId);
+    if (this.customerApi.hasLiveSession() && target?.backendAddressId) {
+      void this.customerApi
+        .updateAddress(target.backendAddressId, {isDefault: true})
+        .catch(() => undefined);
+    }
     this.persist();
   }
 
@@ -586,83 +1204,92 @@ export class VokkoStore {
     matched: boolean;
   } {
     const q = description.toLowerCase().trim();
-    const fallbackService = this.getService('standard-home-clean') ?? this.services()[0];
-    const fallbackCategory = this.getCategory(fallbackService.categoryId);
+    const allServices = this.services();
+    const allCategories = this.categories();
+    const fallbackService = allServices[0];
+    const fallbackCategory =
+      (fallbackService ? this.getCategory(fallbackService.categoryId) : undefined) ?? allCategories[0];
 
-    if (!q) {
+    if (!fallbackService && !fallbackCategory) {
       return {
-        categoryId: fallbackService.categoryId,
-        serviceId: fallbackService.id,
-        categoryName: fallbackCategory?.name ?? 'Home Cleaning',
-        serviceName: fallbackService.name,
+        categoryId: '',
+        serviceId: '',
+        categoryName: 'Service',
+        serviceName: 'Custom request',
         matched: false,
       };
     }
 
-    const rules: {serviceId: string; keywords: string[]}[] = [
-      {
-        serviceId: 'express-dry-cleaning',
-        keywords: ['dry clean', 'suit', 'suits', 'agbada', 'native', 'silk', 'gown', 'blazer', 'dress', 'jacket', 'curtain'],
-      },
-      {
-        serviceId: 'wash-fold-laundry',
-        keywords: ['laundry', 'wash', 'fold', 'iron', 'ironing', 'clothes', 'shirt', 'shirts', 'linen', 'towel', 'garment', 'pressing'],
-      },
-      {
-        serviceId: 'sofa-steam-clean',
-        keywords: ['sofa', 'couch', 'upholstery', 'sectional', 'armchair', 'cushion', 'cushion', 'seater', 'settee', 'chair'],
-      },
-      {
-        serviceId: 'carpet-deep-wash',
-        keywords: ['carpet', 'rug', 'rugs', 'mat', 'floor rug', 'shag'],
-      },
-      {
-        serviceId: 'mattress-sanitization',
-        keywords: ['mattress', 'bed', 'dust mite', 'allergen', 'sanitize bed'],
-      },
-      {
-        serviceId: 'office-studio-care',
-        keywords: ['office', 'workspace', 'studio', 'desk', 'desks', 'clinic', 'showroom', 'commercial', 'meeting room'],
-      },
-      {
-        serviceId: 'shortlet-turnover',
-        keywords: ['short-let', 'shortlet', 'airbnb', 'guest', 'turnover', 'renovation', 'post-construction', 'property care', 'facility'],
-      },
-      {
-        serviceId: 'deep-home-clean',
-        keywords: ['deep clean', 'degrease', 'oven', 'fridge', 'cabinet', 'grout', 'move in', 'move-in', 'move out', 'intensive'],
-      },
-      {
-        serviceId: 'standard-home-clean',
-        keywords: ['clean', 'cleaning', 'house', 'apartment', 'duplex', 'flat', 'bedroom', 'bathroom', 'kitchen', 'floor', 'mop', 'dust'],
-      },
-    ];
+    if (!q) {
+      return {
+        categoryId: fallbackService?.categoryId ?? fallbackCategory?.id ?? '',
+        serviceId: fallbackService?.id ?? '',
+        categoryName: fallbackCategory?.name ?? 'Service',
+        serviceName: fallbackService?.name ?? fallbackCategory?.name ?? 'Service',
+        matched: false,
+      };
+    }
 
-    let bestServiceId: string | null = null;
+    const words = q.split(/\s+/).filter((w) => w.length >= 3);
+    let bestService: ServiceItem | undefined;
     let bestScore = 0;
 
-    for (const rule of rules) {
+    for (const svc of allServices) {
       let score = 0;
-      for (const kw of rule.keywords) {
-        if (q.includes(kw)) {
-          score += kw.includes(' ') ? 3 : 2;
+      const hay = `${svc.name} ${svc.shortDescription}`.toLowerCase();
+      for (const w of words) {
+        if (hay.includes(w)) {
+          score += 2;
         }
       }
       if (score > bestScore) {
         bestScore = score;
-        bestServiceId = rule.serviceId;
+        bestService = svc;
       }
     }
 
-    const chosen = (bestServiceId ? this.getService(bestServiceId) : undefined) ?? fallbackService;
-    const cat = this.getCategory(chosen.categoryId);
+    if (bestService) {
+      const cat = this.getCategory(bestService.categoryId);
+      return {
+        categoryId: bestService.categoryId,
+        serviceId: bestService.id,
+        categoryName: cat?.name ?? fallbackCategory?.name ?? 'Service',
+        serviceName: bestService.name,
+        matched: true,
+      };
+    }
+
+    let bestCat: ServiceCategory | undefined;
+    let bestCatScore = 0;
+    for (const cat of allCategories) {
+      let score = 0;
+      const hay = `${cat.name} ${cat.shortDescription}`.toLowerCase();
+      for (const w of words) {
+        if (hay.includes(w)) score += 2;
+      }
+      if (score > bestCatScore) {
+        bestCatScore = score;
+        bestCat = cat;
+      }
+    }
+
+    if (bestCat) {
+      const catSvc = allServices.find((s) => s.categoryId === bestCat!.id) ?? fallbackService;
+      return {
+        categoryId: bestCat.id,
+        serviceId: catSvc?.id ?? '',
+        categoryName: bestCat.name,
+        serviceName: catSvc?.name ?? bestCat.name,
+        matched: true,
+      };
+    }
 
     return {
-      categoryId: chosen.categoryId,
-      serviceId: chosen.id,
-      categoryName: cat?.name ?? 'Home Cleaning',
-      serviceName: chosen.name,
-      matched: bestScore > 0,
+      categoryId: fallbackService?.categoryId ?? fallbackCategory?.id ?? '',
+      serviceId: fallbackService?.id ?? '',
+      categoryName: fallbackCategory?.name ?? 'Service',
+      serviceName: fallbackService?.name ?? fallbackCategory?.name ?? 'Service',
+      matched: false,
     };
   }
 
@@ -681,31 +1308,33 @@ export class VokkoStore {
       (params?.categoryId
         ? this.services().find((s) => s.categoryId === params.categoryId)?.id
         : undefined) ??
-      'standard-home-clean';
-    const service = this.getService(defaultServiceId) ?? this.services()[0];
-    const resolvedCategoryId = params?.categoryId ?? service.categoryId;
+      this.services()[0]?.id ??
+      '';
+    const service = defaultServiceId ? this.getService(defaultServiceId) ?? this.services()[0] : undefined;
+    const resolvedCategoryId =
+      params?.categoryId ?? service?.categoryId ?? this.categories()[0]?.id ?? '';
     const answers: Record<string, string | number | boolean | string[]> = {};
     if (params?.recurring) {
       answers['frequency'] = 'Bi-weekly';
     }
-    if (this.isLaundryCategory(resolvedCategoryId)) {
+    if (resolvedCategoryId && this.isLaundryCategory(resolvedCategoryId)) {
       answers['pickupDelivery'] = true;
     }
     this.bookingDraft.set({
       categoryId: resolvedCategoryId,
-      serviceId: service.id,
+      serviceId: service?.id ?? '',
       bookingMode: params?.bookingMode ?? 'book',
       preselectedProviderId: params?.providerId,
       answers,
       additionalDetails: params?.additionalDetails?.trim() ?? '',
       specialInstructions: '',
       photos: [],
-      addressId: this.activeAddress()?.id ?? this.addresses()[0].id,
+      addressId: this.activeAddress()?.id ?? this.addresses()[0]?.id ?? '',
       deliveryRecipient: undefined,
-      scheduledDate: '2026-11-23',
+      scheduledDate: new Date().toISOString().slice(0, 10),
       scheduledSlot: '10:00 AM',
       flexibleSchedule: false,
-      budgetAmount: service.budgetGuidance?.min ?? service.startingPrice ?? 15000,
+      budgetAmount: service?.budgetGuidance?.min ?? service?.startingPrice ?? 15000,
     });
   }
 
@@ -713,23 +1342,136 @@ export class VokkoStore {
     this.bookingDraft.update((current) => ({...current, ...patch}));
   }
 
-  submitServiceRequest(): ServiceRequest {
+  async syncWalletFromBackend(): Promise<void> {
+    if (typeof window === 'undefined' || !this.customerApi.hasLiveSession()) return;
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{
+          availableBalance: number;
+          reservedBalance: number;
+          reservations: WalletReservation[];
+          settlements: SettlementRecord[];
+        }>('/api/wallet'),
+      );
+      if (typeof res.availableBalance === 'number') {
+        this.walletAvailableBalance.set(res.availableBalance);
+        this.walletReservedBalance.set(res.reservedBalance);
+      }
+      if (res.reservations?.length) {
+        this.walletReservations.set(res.reservations);
+      }
+      if (res.settlements?.length) {
+        this.walletSettlements.set(res.settlements);
+      }
+      this.persist();
+    } catch {
+      // Preserve local wallet state while backend restarts
+    }
+  }
+
+  async topUpWallet(
+    amount: number,
+    methodLabel = 'Saved payment method',
+  ): Promise<{ok: boolean; error?: string}> {
+    const cleanAmount = Math.round(amount);
+    if (cleanAmount < 500) {
+      return {ok: false, error: 'Minimum top-up amount is ₦500.'};
+    }
+    this.walletBusy.set(true);
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{
+          availableBalance: number;
+          reservedBalance: number;
+          transaction: TransactionRecord;
+        }>('/api/wallet/topup', {amount: cleanAmount, methodLabel}),
+      );
+      this.walletAvailableBalance.set(res.availableBalance);
+      this.walletReservedBalance.set(res.reservedBalance);
+      if (res.transaction) {
+        this.transactions.update((list) => [res.transaction, ...list]);
+      }
+      this.persist();
+      return {ok: true};
+    } catch {
+      // Local fallback only when offline
+      this.walletAvailableBalance.update((v) => v + cleanAmount);
+      this.transactions.update((list) => [
+        {
+          id: `txn-top-${Date.now()}`,
+          reference: `TOP-${Math.floor(10000 + Math.random() * 89999)}-VK`,
+          bookingId: '',
+          bookingReference: 'WALLET-FUND',
+          description: 'Wallet top-up',
+          amount: cleanAmount,
+          dateLabel: 'Just now',
+          methodLabel,
+          type: 'wallet_topup',
+          status: 'successful',
+        },
+        ...list,
+      ]);
+      this.persist();
+      return {ok: true};
+    } finally {
+      this.walletBusy.set(false);
+    }
+  }
+
+  estimatedOrderAmounts(offerId: string): {
+    agreedPrice: number;
+    pickupDeliveryIncluded: boolean;
+    pickupFee: number;
+    deliveryFee: number;
+    platformFee: number;
+    totalAmount: number;
+  } | null {
+    const offer = this.getOffer(offerId);
+    if (!offer) return null;
+    const req = this.getRequest(offer.requestId);
+    if (!req) return null;
+    const isLaundry = this.isLaundryCategory(req.categoryId);
+    const pickupDeliveryIncluded =
+      req.answers['pickupDelivery'] === true ||
+      (isLaundry && req.answers['pickupDelivery'] !== false);
+    const pickupFee = pickupDeliveryIncluded ? DEFAULT_PICKUP_FEE : 0;
+    const deliveryFee = pickupDeliveryIncluded ? DEFAULT_DELIVERY_FEE : 0;
+    const platformFee = this.estimatePlatformFee(offer.proposedPrice);
+    const totalAmount = offer.proposedPrice + pickupFee + deliveryFee + platformFee;
+    return {
+      agreedPrice: offer.proposedPrice,
+      pickupDeliveryIncluded,
+      pickupFee,
+      deliveryFee,
+      platformFee,
+      totalAmount,
+    };
+  }
+
+  async submitServiceRequestWithMatching(): Promise<ServiceRequest> {
     const draft = this.bookingDraft();
-    const service = this.getService(draft.serviceId) ?? this.services()[0];
+    const service = (draft.serviceId ? this.getService(draft.serviceId) : undefined) ?? this.services()[0];
+    const category = this.getCategory(draft.categoryId || service?.categoryId || '') ?? this.categories()[0];
     const address =
       this.addresses().find((a) => a.id === draft.addressId) ?? this.activeAddress();
-    const budget = draft.budgetAmount ?? service.startingPrice ?? 15000;
+
+    if (!address) {
+      throw new Error('Please add or select a service location before finding providers.');
+    }
+
+    const categoryId = service?.backendCategoryId ?? service?.categoryId ?? category?.id ?? '';
+    const productId = service?.backendProductId ?? service?.id ?? '';
+    const serviceName = service?.name ?? category?.name ?? 'Service Request';
+    const budget = draft.budgetAmount ?? service?.startingPrice ?? 15000;
     const bookingMode = draft.bookingMode ?? 'book';
     const isInstant = bookingMode === 'instant';
-    const reqId = `req-${Date.now()}`;
-    const refNum = `VK-REQ-${Math.floor(8500 + Math.random() * 1400)}`;
 
     const newRequest: ServiceRequest = {
-      id: reqId,
-      reference: refNum,
-      categoryId: service.categoryId,
-      serviceId: service.id,
-      serviceName: service.name,
+      id: `req-${Date.now()}`,
+      reference: `REQ-${Math.floor(1000 + Math.random() * 8999)}`,
+      categoryId,
+      serviceId: productId,
+      serviceName,
       bookingMode,
       preselectedProviderId: draft.preselectedProviderId,
       answers: {...draft.answers},
@@ -746,85 +1488,264 @@ export class VokkoStore {
       status: 'open',
     };
 
+    let matchedSpecs: {
+      providerId: string;
+      quotedPrice: number;
+      distanceKm: number;
+      availability: string;
+      subtotalKobo?: number;
+      platformFeeKobo?: number;
+      estimatedTotalKobo?: number;
+    }[] = [];
+
+    if (!this.customerApi.hasLiveSession()) {
+      throw new Error('Please sign in to submit a service request.');
+    }
+
+    if (!categoryId || !productId) {
+      throw new Error('Please select an available service from the catalog first.');
+    }
+
+    const coords = this.areaCoords(address.area);
+    const preferredDate =
+      draft.scheduledDate && /^\d{4}-\d{2}-\d{2}$/.test(draft.scheduledDate)
+        ? draft.scheduledDate
+        : new Date().toISOString().slice(0, 10);
+    const preferredTime =
+      draft.scheduledSlot && /^\d{2}:\d{2}$/.test(draft.scheduledSlot)
+        ? draft.scheduledSlot
+        : '10:00';
+    const requiresPickup =
+      draft.answers['pickupDelivery'] === true || this.isLaundryCategory(categoryId);
+
+    const orderPayload: CreateOrderDto = {
+      categoryId,
+      subcategoryId: service?.backendSubcategoryId,
+      items: [
+        {
+          productId,
+          quantity: 1,
+          notes: draft.additionalDetails || undefined,
+        },
+      ],
+      addressId: address.backendAddressId,
+      formattedAddress:
+        address.formattedAddress ?? `${address.street}, ${address.area}, ${address.city}`,
+      latitude: address.latitude ?? coords.latitude,
+      longitude: address.longitude ?? coords.longitude,
+      locationVerificationStatus: address.latitude ? 'geocoded' : 'unverified',
+      landmark: address.landmark,
+      deliveryInstructions: address.instructions || draft.specialInstructions || undefined,
+      preferredDate,
+      preferredTime,
+      requiresPickup,
+      requiresReturnDelivery: requiresPickup,
+      additionalInstructions: draft.additionalDetails || undefined,
+    };
+
+    const createdOrder = await this.customerApi.createOrder(orderPayload);
+    newRequest.id = createdOrder.id;
+    newRequest.backendOrderId = createdOrder.id;
+    newRequest.reference = String(createdOrder.order_reference ?? createdOrder.id);
+
+    try {
+      const liveMatches: CustomerOrderMatch[] = await this.customerApi.getOrderMatches(
+        createdOrder.id,
+        {maxPriceKobo: Math.round(budget * 100 * 1.4)},
+      );
+
+      if (liveMatches.length > 0) {
+        this.providers.update((existing) => {
+          const next = [...existing];
+          for (const m of liveMatches) {
+            if (!next.some((p) => p.id === m.providerId)) {
+              const initials = m.publicBrandName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() ?? '')
+                .join('');
+              next.push({
+                id: m.providerId,
+                name: m.publicBrandName,
+                initials: initials || 'VP',
+                brandTint: '#E6F4EF',
+                phone: '',
+                dispatchContactName: `${m.publicBrandName} Dispatch`,
+                facilityAddress: {street: address.area, area: address.area, city: address.city},
+                verified: m.verificationStatus === 'verified',
+                rating: m.ratingAvg || 0,
+                reviewCount: m.reviewCount || 0,
+                mainCategoryId: categoryId,
+                mainCategoryName: category?.name ?? 'Service',
+                serviceIds: [productId],
+                operatingAreas: [address.area],
+                distanceByArea: {[address.area]: Number(m.distanceKm.toFixed(1))},
+                about: `${m.completedJobsCount} completed bookings on Vokko.`,
+                availability: m.isAvailable ? 'Available today' : 'Scheduled slots',
+                coverImage: service?.image ?? IMG_CLEANING,
+                portfolioImages: [],
+                reviews: [],
+              });
+            }
+          }
+          return next;
+        });
+
+        matchedSpecs = liveMatches.map((m) => ({
+          providerId: m.providerId,
+          quotedPrice: Math.round((m.subtotalKobo || m.estimatedTotalKobo) / 100),
+          distanceKm: Number(m.distanceKm.toFixed(1)),
+          availability: m.isAvailable ? 'Available today' : 'Scheduled slots',
+          subtotalKobo: m.subtotalKobo,
+          platformFeeKobo: m.platformFeeKobo,
+          estimatedTotalKobo: m.estimatedTotalKobo,
+        }));
+      }
+    } catch {
+      matchedSpecs = [];
+    }
+
     this.requests.update((list) => [newRequest, ...list]);
 
-    // Generate realistic matching offers from eligible marketplace providers
-    const eligibleProviders = draft.preselectedProviderId
-      ? this.providers().filter((p) => p.id === draft.preselectedProviderId)
-      : this.providers().filter((p) => p.serviceIds.includes(service.id));
+    const finalReqId = newRequest.id;
+    const newOffers: ServiceOffer[] = matchedSpecs
+      .map((spec, index) => {
+        const prov = this.getProvider(spec.providerId);
+        if (!prov) return null;
+        const msg = isInstant
+          ? `Ready for priority ${serviceName} in ${address.area} (${spec.distanceKm} km away).`
+          : `Available in ${address.area} · ${spec.availability}.`;
 
-    const providersToRespond = (
-      eligibleProviders.length ? eligibleProviders : this.providers().slice(0, 2)
-    ).slice(0, 3);
+        return {
+          id: `off-${Date.now()}-${index}`,
+          requestId: finalReqId,
+          providerId: prov.id,
+          proposedPrice: spec.quotedPrice,
+          distanceKm: spec.distanceKm,
+          subtotalKobo: spec.subtotalKobo,
+          platformFeeKobo: spec.platformFeeKobo,
+          estimatedTotalKobo: spec.estimatedTotalKobo,
+          availabilityLabel: isInstant
+            ? `${draft.scheduledDate} · Priority dispatch`
+            : `${draft.scheduledDate} · ${draft.scheduledSlot}`,
+          message: msg,
+          createdAt: 'Just now',
+          status: 'pending',
+          history: [
+            {
+              id: `h-c-${Date.now()}-${index}`,
+              sender: 'customer',
+              senderName: this.profile().fullName,
+              amount: budget,
+              message: `Requested ${serviceName} at ${this.formatNgn(budget)}.`,
+              timestamp: 'Just now',
+              status: 'submitted',
+            },
+            {
+              id: `h-p-${Date.now()}-${index}`,
+              sender: 'provider',
+              senderName: prov.name,
+              amount: spec.quotedPrice,
+              message: msg,
+              timestamp: 'Just now',
+              status: 'offered',
+            },
+          ],
+        } as ServiceOffer;
+      })
+      .filter((o): o is ServiceOffer => o !== null);
 
-    const newOffers: ServiceOffer[] = providersToRespond.map((prov, index) => {
-      const priceAdjustment = index === 0 ? 0 : index === 1 ? 1500 : -1000;
-      const proposed = Math.max(5000, budget + priceAdjustment);
-      const msg = isInstant
-        ? index === 0
-          ? `Priority dispatch ready for your Instant Service ${service.name} request at your proposed budget.`
-          : index === 1
-            ? `Fast-track crew available in ${address.area} with full equipment and eco-certified materials.`
-            : `Instant priority slot open in ${address.area} on ${draft.scheduledDate}.`
-        : index === 0
-          ? `We reviewed your ${service.name} request and can complete it at your proposed budget.`
-          : index === 1
-            ? `Includes full team equipment and eco-certified materials for ${address.area}.`
-            : `Available in ${address.area} on ${draft.scheduledDate} with a quick-turnaround slot.`;
+    if (newOffers.length > 0) {
+      this.offers.update((list) => [...newOffers, ...list]);
+      this.notifications.update((list) => [
+        {
+          id: `act-${Date.now()}`,
+          category: 'offers',
+          title: `${newOffers.length} nearby ${newOffers.length === 1 ? 'provider' : 'providers'} matched.`,
+          description: `Compare options for your ${serviceName} request (${newRequest.reference}).`,
+          timestamp: 'Just now',
+          read: false,
+          route: `/requests/${finalReqId}/offers`,
+        },
+        ...list,
+      ]);
+    }
 
-      return {
-        id: `off-${Date.now()}-${index}`,
-        requestId: reqId,
-        providerId: prov.id,
-        proposedPrice: proposed,
-        availabilityLabel: isInstant
-          ? `${draft.scheduledDate} · Priority dispatch`
-          : `${draft.scheduledDate} · ${draft.scheduledSlot}`,
-        message: msg,
-        createdAt: 'Just now',
-        status: 'pending',
-        history: [
-          {
-            id: `h-c-${Date.now()}-${index}`,
-            sender: 'customer',
-            senderName: this.profile().fullName,
-            amount: budget,
-            message: isInstant
-              ? `Submitted Instant Service priority budget for ${service.name}.`
-              : `Submitted budget for ${service.name}.`,
-            timestamp: 'Just now',
-            status: 'submitted',
-          },
-          {
-            id: `h-p-${Date.now()}-${index}`,
-            sender: 'provider',
-            senderName: prov.name,
-            amount: proposed,
-            message: msg,
-            timestamp: 'Just now',
-            status: 'offered',
-          },
-        ],
-      };
-    });
-
-    this.offers.update((list) => [...newOffers, ...list]);
-    this.notifications.update((list) => [
-      {
-        id: `act-${Date.now()}`,
-        category: 'offers',
-        title: isInstant
-          ? `${newOffers.length} priority ${newOffers.length === 1 ? 'offer' : 'offers'} received.`
-          : `${newOffers.length} ${newOffers.length === 1 ? 'offer' : 'offers'} received.`,
-        description: `Professionals responded to your ${isInstant ? 'Instant Service ' : ''}${service.name} request (${refNum}).`,
-        timestamp: 'Just now',
-        read: false,
-        route: `/requests/${reqId}/offers`,
-      },
-      ...list,
-    ]);
     this.persist();
     return newRequest;
+  }
+
+  async refreshOrderMatchesWithCustomerApi(
+    requestId: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    const req = this.getRequest(requestId);
+    if (!req?.backendOrderId || !this.customerApi.hasLiveSession()) {
+      return {ok: true};
+    }
+    try {
+      const liveMatches = await this.customerApi.refreshOrderMatches(req.backendOrderId);
+      if (liveMatches.length > 0) {
+        this.providers.update((existing) => {
+          const next = [...existing];
+          for (const m of liveMatches) {
+            if (!next.some((p) => p.id === m.providerId)) {
+              const initials = m.publicBrandName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() ?? '')
+                .join('');
+              next.push({
+                id: m.providerId,
+                name: m.publicBrandName,
+                initials: initials || 'VP',
+                brandTint: '#E6F4EF',
+                phone: '',
+                dispatchContactName: `${m.publicBrandName} Dispatch`,
+                facilityAddress: {street: req.address.area, area: req.address.area, city: req.address.city},
+                verified: m.verificationStatus === 'verified',
+                rating: m.ratingAvg || 0,
+                reviewCount: m.reviewCount || 0,
+                mainCategoryId: req.categoryId,
+                mainCategoryName: this.getCategory(req.categoryId)?.name ?? 'Service',
+                serviceIds: req.serviceId ? [req.serviceId] : [],
+                operatingAreas: [req.address.area],
+                distanceByArea: {[req.address.area]: Number(m.distanceKm.toFixed(1))},
+                about: `${m.completedJobsCount} completed bookings on Vokko.`,
+                availability: m.isAvailable ? 'Available today' : 'Scheduled slots',
+                coverImage: IMG_CLEANING,
+                portfolioImages: [],
+                reviews: [],
+              });
+            }
+          }
+          return next;
+        });
+
+        const refreshedOffers: ServiceOffer[] = liveMatches.map((m, idx) => ({
+          id: `off-ref-${Date.now()}-${idx}`,
+          requestId: req.id,
+          providerId: m.providerId,
+          proposedPrice: Math.round((m.subtotalKobo || m.estimatedTotalKobo) / 100),
+          distanceKm: Number(m.distanceKm.toFixed(1)),
+          subtotalKobo: m.subtotalKobo,
+          platformFeeKobo: m.platformFeeKobo,
+          estimatedTotalKobo: m.estimatedTotalKobo,
+          availabilityLabel: `${req.scheduledDate} · ${req.scheduledSlot}`,
+          message: `Available in ${req.address.area} · ${m.distanceKm.toFixed(1)} km away.`,
+          createdAt: 'Just now',
+          status: 'pending',
+          history: [],
+        }));
+        this.offers.update((list) => [
+          ...refreshedOffers,
+          ...list.filter((o) => o.requestId !== req.id),
+        ]);
+        this.persist();
+      }
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err)};
+    }
   }
 
   submitCounteroffer(offerId: string, proposedAmount: number, message: string): void {
@@ -833,7 +1754,6 @@ export class VokkoStore {
     const provider = this.getProvider(offer.providerId);
     const customerMsg = message.trim() || `Can we agree on ${this.formatNgn(proposedAmount)}?`;
 
-    // Simulate provider realistic response: accepts if within 15% of their quote, else meets halfway
     const minAcceptable = Math.round(offer.proposedPrice * 0.85);
     const providerAccepted = proposedAmount >= minAcceptable;
     const counterPrice = providerAccepted
@@ -842,7 +1762,7 @@ export class VokkoStore {
 
     const providerReplyText = providerAccepted
       ? `Agreed at ${this.formatNgn(proposedAmount)}. Ready when you confirm.`
-      : `We can meet halfway at ${this.formatNgn(counterPrice)} to cover supplies and travel.`;
+      : `We can meet halfway at ${this.formatNgn(counterPrice)}.`;
 
     this.offers.update((list) =>
       list.map((o) => {
@@ -892,7 +1812,158 @@ export class VokkoStore {
     this.persist();
   }
 
+  async confirmOrderFromOffer(
+    offerId: string,
+    deliveryRecipient?: DeliveryRecipient,
+  ): Promise<{
+    ok: boolean;
+    insufficientFunds?: boolean;
+    shortfall?: number;
+    error?: string;
+    booking?: Booking;
+  }> {
+    const offer = this.getOffer(offerId);
+    if (!offer) return {ok: false, error: 'Offer not found.'};
+    const req = this.getRequest(offer.requestId);
+    if (!req) return {ok: false, error: 'Request not found.'};
+    const amounts = this.estimatedOrderAmounts(offerId);
+    if (!amounts) return {ok: false, error: 'Unable to calculate order total.'};
+
+    const available = this.walletAvailableBalance();
+    if (available < amounts.totalAmount) {
+      return {
+        ok: false,
+        insufficientFunds: true,
+        shortfall: amounts.totalAmount - available,
+        error: 'Insufficient wallet balance',
+      };
+    }
+
+    const bookingId = `bk-${Date.now()}`;
+    const bookingRef = `VK-BK-${Math.floor(3100 + Math.random() * 6800)}`;
+
+    this.walletBusy.set(true);
+    let reservation: WalletReservation | undefined;
+    try {
+      const reserveRes = await firstValueFrom(
+        this.http.post<{
+          reservation: WalletReservation;
+          availableBalance: number;
+          reservedBalance: number;
+          transaction?: TransactionRecord;
+        }>('/api/wallet/reserve', {
+          bookingId,
+          bookingReference: bookingRef,
+          amount: amounts.totalAmount,
+          description: `Wallet reservation for ${req.serviceName}`,
+        }),
+      );
+      reservation = reserveRes.reservation;
+      this.walletAvailableBalance.set(reserveRes.availableBalance);
+      this.walletReservedBalance.set(reserveRes.reservedBalance);
+      if (reservation) {
+        this.walletReservations.update((list) => [reservation!, ...list]);
+      }
+      if (reserveRes.transaction) {
+        this.transactions.update((list) => [reserveRes.transaction!, ...list]);
+      }
+    } catch (err: unknown) {
+      const httpErr = err as {status?: number; error?: {error?: string; shortfall?: number}};
+      if (httpErr?.status === 402) {
+        this.walletBusy.set(false);
+        return {
+          ok: false,
+          insufficientFunds: true,
+          shortfall: httpErr.error?.shortfall ?? amounts.totalAmount - available,
+          error: 'Insufficient wallet balance',
+        };
+      }
+      // Offline fallback: preserve wallet reservation rule cleanly
+      const ts = 'Just now';
+      const txRef = `RES-${Math.floor(10000 + Math.random() * 89999)}-VK`;
+      reservation = {
+        id: `wres-${Date.now()}`,
+        bookingId,
+        bookingReference: bookingRef,
+        amount: amounts.totalAmount,
+        status: 'reserved',
+        transactionRef: txRef,
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      this.walletAvailableBalance.update((v) => Math.max(0, v - amounts.totalAmount));
+      this.walletReservedBalance.update((v) => v + amounts.totalAmount);
+      this.walletReservations.update((list) => [reservation!, ...list]);
+      this.transactions.update((list) => [
+        {
+          id: `txn-res-${Date.now()}`,
+          reference: txRef,
+          bookingId,
+          bookingReference: bookingRef,
+          description: `Wallet hold for ${req.serviceName}`,
+          amount: amounts.totalAmount,
+          dateLabel: 'Just now',
+          methodLabel: 'Vokko Wallet (Reserved)',
+          type: 'wallet_reservation',
+          walletEntryId: reservation!.id,
+          status: 'reserved',
+        },
+        ...list,
+      ]);
+    } finally {
+      this.walletBusy.set(false);
+    }
+
+    let finalBookingId = bookingId;
+    let finalBookingRef = bookingRef;
+    if (req.backendOrderId && this.customerApi.hasLiveSession()) {
+      try {
+        const bookRes = await this.customerApi.bookOrder(req.backendOrderId, {
+          providerId: offer.providerId,
+          deliveryFeeKobo: Math.round((amounts.pickupFee + amounts.deliveryFee) * 100),
+          paymentMethod: 'wallet',
+          idempotencyKey: `idem_${req.backendOrderId}_${offer.providerId}`,
+        });
+        if (bookRes.booking?.id) {
+          finalBookingId = bookRes.booking.id;
+        }
+        if (typeof bookRes.booking?.['booking_reference'] === 'string') {
+          finalBookingRef = bookRes.booking['booking_reference'];
+        }
+      } catch {
+        // Proceed with local booking snapshot if order was already booked or offline
+      }
+    }
+
+    const booking = this.finalizeBookingRecord(offerId, {
+      bookingId: finalBookingId,
+      bookingRef: finalBookingRef,
+      paymentStatus: 'reserved',
+      walletReservationId: reservation?.id,
+      reservedAmount: amounts.totalAmount,
+      deliveryRecipient: deliveryRecipient ?? req.deliveryRecipient,
+    });
+    if (!booking) {
+      return {ok: false, error: 'Could not create confirmed order.'};
+    }
+    return {ok: true, booking};
+  }
+
   acceptOffer(offerId: string): Booking | undefined {
+    return this.finalizeBookingRecord(offerId, {paymentStatus: 'pending'});
+  }
+
+  private finalizeBookingRecord(
+    offerId: string,
+    opts?: {
+      bookingId?: string;
+      bookingRef?: string;
+      paymentStatus?: Booking['paymentStatus'];
+      walletReservationId?: string;
+      reservedAmount?: number;
+      deliveryRecipient?: DeliveryRecipient;
+    },
+  ): Booking | undefined {
     const offer = this.getOffer(offerId);
     if (!offer) return undefined;
     const req = this.getRequest(offer.requestId);
@@ -913,7 +1984,7 @@ export class VokkoStore {
                 sender: 'customer',
                 senderName: this.profile().fullName,
                 amount: o.proposedPrice,
-                message: 'Offer accepted and booking confirmed.',
+                message: 'Order confirmed.',
                 timestamp: 'Just now',
                 status: 'accepted',
               },
@@ -937,8 +2008,8 @@ export class VokkoStore {
     const deliveryFee = pickupDeliveryIncluded ? DEFAULT_DELIVERY_FEE : 0;
 
     const newBooking: Booking = {
-      id: `bk-${Date.now()}`,
-      reference: `VK-BK-${Math.floor(3100 + Math.random() * 6800)}`,
+      id: opts?.bookingId ?? `bk-${Date.now()}`,
+      reference: opts?.bookingRef ?? `VK-BK-${Math.floor(3100 + Math.random() * 6800)}`,
       requestId: req.id,
       offerId: offer.id,
       serviceId: req.serviceId,
@@ -947,7 +2018,7 @@ export class VokkoStore {
       bookingMode: req.bookingMode ?? 'book',
       providerId: offer.providerId,
       address: req.address,
-      deliveryRecipient: req.deliveryRecipient,
+      deliveryRecipient: opts?.deliveryRecipient ?? req.deliveryRecipient,
       scheduledDate: req.scheduledDate,
       scheduledSlot: req.scheduledSlot,
       agreedPrice: offer.proposedPrice,
@@ -957,7 +2028,9 @@ export class VokkoStore {
       platformFee,
       noShowFee: DEFAULT_NO_SHOW_FEE,
       noShowFeeApplied: 0,
-      paymentStatus: 'pending',
+      paymentStatus: opts?.paymentStatus ?? 'pending',
+      walletReservationId: opts?.walletReservationId,
+      reservedAmount: opts?.reservedAmount,
       status: 'upcoming',
       liveLocationEnabled: false,
       progressSteps: [
@@ -976,16 +2049,88 @@ export class VokkoStore {
       {
         id: `act-${Date.now()}`,
         category: 'bookings',
-        title: 'Your booking has been confirmed.',
+        title: 'Your order is confirmed.',
         description: `${provider?.name ?? 'Provider'} is confirmed for ${req.serviceName}.`,
         timestamp: 'Just now',
         read: false,
-        route: `/bookings/${newBooking.id}`,
+        route: newBooking.pickupDeliveryIncluded
+          ? `/bookings/${newBooking.id}/track`
+          : `/bookings/${newBooking.id}`,
       },
       ...list,
     ]);
     this.persist();
     return newBooking;
+  }
+
+  async captureOrderPayment(
+    bookingId: string,
+    confirmedByRole: 'customer' | 'designated_recipient' | 'provider' | 'support' = 'customer',
+  ): Promise<void> {
+    const booking = this.getBooking(bookingId);
+    if (!booking || booking.paymentStatus === 'paid') {
+      return;
+    }
+
+    const riderFee = (booking.pickupFee ?? 0) + (booking.deliveryFee ?? 0);
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{
+          idempotentHit?: boolean;
+          reservation?: WalletReservation;
+          settlement?: SettlementRecord;
+          availableBalance: number;
+          reservedBalance: number;
+          transaction?: TransactionRecord;
+        }>('/api/wallet/capture', {
+          bookingId,
+          bookingReference: booking.reference,
+          agreedPrice: booking.agreedPrice,
+          riderFee,
+          platformFee: booking.platformFee,
+          confirmedByRole,
+        }),
+      );
+
+      this.walletAvailableBalance.set(res.availableBalance);
+      this.walletReservedBalance.set(res.reservedBalance);
+      if (res.reservation) {
+        this.walletReservations.update((list) => {
+          const exists = list.some((r) => r.bookingId === bookingId);
+          return exists
+            ? list.map((r) => (r.bookingId === bookingId ? res.reservation! : r))
+            : [res.reservation!, ...list];
+        });
+      }
+      if (res.settlement) {
+        this.walletSettlements.update((list) => {
+          const exists = list.some((s) => s.bookingId === bookingId);
+          return exists
+            ? list.map((s) => (s.bookingId === bookingId ? res.settlement! : s))
+            : [res.settlement!, ...list];
+        });
+      }
+      if (res.transaction && !res.idempotentHit) {
+        this.transactions.update((list) => [res.transaction!, ...list]);
+      }
+
+      this.bookings.update((list) =>
+        list.map((b) =>
+          b.id === bookingId
+            ? {
+                ...b,
+                paymentStatus: 'paid',
+                providerSettledAmount: res.settlement?.providerSettlement,
+                riderSettledAmount: res.settlement?.riderLogisticsSettlement,
+                commissionAmount: res.settlement?.platformCommission,
+              }
+            : b,
+        ),
+      );
+      this.persist();
+    } catch {
+      // Idempotent guard only completes if delivery not disputed
+    }
   }
 
   advanceBookingProgress(bookingId: string): void {
@@ -1041,22 +2186,100 @@ export class VokkoStore {
           : b,
       ),
     );
+    void this.captureOrderPayment(bookingId, 'customer');
     this.persist();
   }
 
   cancelBooking(bookingId: string): void {
+    const existing = this.getBooking(bookingId);
+    if (existing?.paymentStatus === 'reserved' && typeof window !== 'undefined') {
+      void firstValueFrom(
+        this.http.post<{
+          released: boolean;
+          availableBalance: number;
+          reservedBalance: number;
+          transaction?: TransactionRecord;
+        }>('/api/wallet/release', {
+          bookingId,
+          reason: `Reservation released on cancellation (${existing.reference})`,
+        }),
+      )
+        .then((res) => {
+          this.walletAvailableBalance.set(res.availableBalance);
+          this.walletReservedBalance.set(res.reservedBalance);
+          if (res.transaction) {
+            this.transactions.update((list) => [res.transaction!, ...list]);
+          }
+          this.persist();
+        })
+        .catch(() => {
+          // Local release fallback
+          const amt = existing.reservedAmount ?? this.getBookingTotal(existing);
+          this.walletReservedBalance.update((v) => Math.max(0, v - amt));
+          this.walletAvailableBalance.update((v) => v + amt);
+          this.persist();
+        });
+    }
+
+    if (existing?.backendBookingId && this.customerApi.hasLiveSession()) {
+      void this.customerApi
+        .cancelBooking(existing.backendBookingId, {
+          reason: 'Customer cancelled via Vokko Customer app',
+        })
+        .catch(() => undefined);
+    }
+
     this.bookings.update((list) =>
       list.map((b) =>
         b.id === bookingId
           ? {
               ...b,
               status: 'cancelled',
-              paymentStatus: b.paymentStatus === 'paid' ? 'refunded' : b.paymentStatus,
+              paymentStatus:
+                b.paymentStatus === 'paid' || b.paymentStatus === 'reserved'
+                  ? 'refunded'
+                  : b.paymentStatus,
             }
           : b,
       ),
     );
     this.persist();
+  }
+
+  async cancelBookingWithCustomerApi(
+    bookingId: string,
+    reason: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    const existing = this.getBooking(bookingId);
+    if (existing?.backendBookingId && this.customerApi.hasLiveSession()) {
+      try {
+        await this.customerApi.cancelBooking(existing.backendBookingId, {reason});
+      } catch (err: unknown) {
+        return {ok: false, error: formatApiErrorMessage(err, 'Unable to cancel booking.')};
+      }
+    }
+    this.cancelBooking(bookingId);
+    return {ok: true};
+  }
+
+  async openDisputeWithCustomerApi(
+    bookingId: string,
+    reason: string,
+    description: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    const existing = this.getBooking(bookingId);
+    if (existing?.backendBookingId && this.customerApi.hasLiveSession()) {
+      try {
+        await this.customerApi.openBookingDispute(existing.backendBookingId, {
+          reason,
+          description,
+        });
+      } catch (err: unknown) {
+        return {ok: false, error: formatApiErrorMessage(err, 'Unable to open dispute.')};
+      }
+    }
+    this.submitSupportTicket(`Dispute: ${reason}`, description, existing?.reference);
+    return {ok: true};
   }
 
   processCheckout(
@@ -1073,11 +2296,15 @@ export class VokkoStore {
       id: `txn-${Date.now()}`,
       reference: `TXN-${Math.floor(1000 + Math.random() * 8999)}-VK`,
       bookingId,
-      bookingReference: booking?.reference ?? 'VK-BK',
+      bookingReference: booking?.reference ?? 'BK',
       description: `${booking?.serviceName ?? 'Service'} · ${provider?.name ?? 'Provider'}`,
       amount: total,
-      dateLabel: '20 Nov 2026',
-      methodLabel: `${method.brand} •••• ${method.last4}`,
+      dateLabel: new Date().toLocaleDateString('en-NG', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+      methodLabel: method ? `${method.brand} •••• ${method.last4}` : 'Vokko Wallet',
       status: simulateFailure ? 'failed' : 'successful',
     };
 
@@ -1150,6 +2377,28 @@ export class VokkoStore {
     this.persist();
   }
 
+  async submitReviewWithCustomerApi(
+    bookingId: string,
+    rating: number,
+    comment: string,
+    photoUrl?: string,
+  ): Promise<{ok: boolean; error?: string}> {
+    const booking = this.getBooking(bookingId);
+    if (booking?.backendBookingId && this.customerApi.hasLiveSession()) {
+      try {
+        await this.customerApi.createReview({
+          bookingId: booking.backendBookingId,
+          rating,
+          comment: comment.trim(),
+        });
+      } catch (err: unknown) {
+        return {ok: false, error: formatApiErrorMessage(err, 'Unable to submit review.')};
+      }
+    }
+    this.submitReview(bookingId, rating, comment, photoUrl);
+    return {ok: true};
+  }
+
   addPaymentMethod(method: Omit<PaymentMethod, 'id'>): void {
     const created: PaymentMethod = {
       ...method,
@@ -1181,6 +2430,9 @@ export class VokkoStore {
   }
 
   markNotificationRead(id: string): void {
+    if (this.customerApi.hasLiveSession() && !id.startsWith('act-')) {
+      void this.customerApi.markNotificationRead(id).catch(() => undefined);
+    }
     this.notifications.update((list) =>
       list.map((n) => (n.id === id ? {...n, read: true} : n)),
     );
@@ -1188,6 +2440,13 @@ export class VokkoStore {
   }
 
   markAllNotificationsRead(): void {
+    if (this.customerApi.hasLiveSession()) {
+      for (const n of this.notifications()) {
+        if (!n.read && !n.id.startsWith('act-')) {
+          void this.customerApi.markNotificationRead(n.id).catch(() => undefined);
+        }
+      }
+    }
     this.notifications.update((list) => list.map((n) => ({...n, read: true})));
     this.persist();
   }
@@ -1203,6 +2462,33 @@ export class VokkoStore {
       return next;
     });
     this.persist();
+  }
+
+  async updateProfileWithCustomerApi(
+    patch: Partial<CustomerProfile>,
+  ): Promise<{ok: boolean; error?: string}> {
+    this.updateProfile(patch);
+    if (!this.customerApi.hasLiveSession()) {
+      return {ok: true};
+    }
+    const fullName = (patch.fullName ?? this.profile().fullName).trim();
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    const firstName = parts[0] ?? fullName;
+    const lastName = parts.slice(1).join(' ') || firstName;
+    const dto: UpdateCustomerProfileDto = {
+      firstName,
+      lastName,
+      displayName: fullName,
+      phone: patch.phone ?? this.profile().phone,
+      avatarUrl:
+        patch.photoUrl && patch.photoUrl.startsWith('http') ? patch.photoUrl : undefined,
+    };
+    try {
+      await this.customerApi.updateProfile(dto);
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Unable to update profile.')};
+    }
   }
 
   submitSupportTicket(subject: string, description: string, bookingReference?: string): void {

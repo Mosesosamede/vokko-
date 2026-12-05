@@ -475,10 +475,11 @@ export class LogisticsTrackingService {
           legType,
           res.leg.deliveryVerification.confirmedAt,
         );
+        await this.store.captureOrderPayment(booking.id, actor.role);
         this.store.pushLogisticsNotification(
           'Delivery confirmed',
           `Items confirmed received by ${actor.name} (${res.leg.deliveryVerification.deliveryReference ?? 'Verified'}).`,
-          `/bookings/${booking.id}`,
+          `/bookings/${booking.id}/track`,
         );
       } else {
         this.store.submitSupportTicket(
@@ -590,6 +591,46 @@ export class LogisticsTrackingService {
       pickupContact: updatedContacts.pickupContact,
       deliveryContact: updatedContacts.deliveryContact,
     });
+  }
+
+  async syncProviderIncomingDeliveries(): Promise<LogisticsDispatchLeg[]> {
+    const localLegs: LogisticsDispatchLeg[] = [];
+    for (const map of Object.values(this.legsByBooking())) {
+      if (map.customer_to_provider) localLegs.push(map.customer_to_provider);
+      if (map.provider_to_customer) localLegs.push(map.provider_to_customer);
+    }
+    if (typeof window === 'undefined') return localLegs;
+
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{deliveries: LogisticsDispatchLeg[]}>('/api/logistics/provider/incoming'),
+      );
+      if (res.deliveries?.length) {
+        for (const d of res.deliveries) {
+          this.upsertLeg(d.bookingId, d);
+        }
+        return res.deliveries;
+      }
+    } catch {
+      // Fallback to local legs snapshot
+    }
+    return localLegs;
+  }
+
+  async triggerCustomerTimeoutFallback(
+    booking: Booking,
+    legType: LogisticsLegType,
+  ): Promise<void> {
+    await this.simulateDispatchEvent(
+      booking,
+      legType,
+      'customer_confirmation_timeout_fallback',
+    );
+    this.store.pushLogisticsNotification(
+      'Confirmation reminder sent',
+      `We notified you before asking ${this.store.getProvider(booking.providerId)?.name ?? 'the provider'} to confirm goods received for ${booking.reference}.`,
+      `/bookings/${booking.id}/track`,
+    );
   }
 
   getNextLogicalSimulatedEvent(leg: LogisticsDispatchLeg): LogisticsDispatchEventType | null {
@@ -704,36 +745,38 @@ export class LogisticsTrackingService {
   }
 
   private notifyForStateChange(booking: Booking, leg: LogisticsDispatchLeg): void {
-    const route = `/bookings/${booking.id}`;
+    const route = `/bookings/${booking.id}/track`;
     switch (leg.state) {
       case 'rider_on_the_way':
         this.store.pushLogisticsNotification(
-          'Your rider is on the way',
-          leg.liveLocationSupported && leg.rider?.distanceFromPickupKm !== undefined
-            ? `Rider ${leg.rider.name} is ${leg.rider.distanceFromPickupKm} km away from your pickup location.`
-            : `Rider ${leg.rider?.name ?? ''} is heading to your pickup location.`,
+          leg.rider?.etaMinutes
+            ? `Your rider will arrive in ${leg.rider.etaMinutes} minutes`
+            : 'Your rider is on the way',
+          leg.rider?.name
+            ? `Rider: ${leg.rider.name}`
+            : `Heading to ${leg.pickupContact.area}.`,
           route,
         );
         break;
       case 'awaiting_pickup_confirmation':
         this.store.pushLogisticsNotification(
           'Has the rider picked up your items?',
-          `Rider ${leg.rider?.name ?? ''} has arrived. Please confirm pickup in the app.`,
+          `Rider ${leg.rider?.name ?? ''} arrived. Tap to confirm pickup.`,
           route,
         );
         break;
       case 'awaiting_delivery_confirmation':
         this.store.pushLogisticsNotification(
-          'Have you received your items?',
-          `Confirm delivery for ${booking.reference} before rider payment is released.`,
+          'Has your order been delivered?',
+          `Tap to confirm delivery for ${booking.reference}.`,
           route,
         );
         break;
       case 'exception_review':
         this.store.pushLogisticsNotification(
-          'Dispatch update needs attention',
+          'Order needs review',
           leg.activeException?.summary || `Support review opened for ${booking.reference}.`,
-          route,
+          `/bookings/${booking.id}`,
         );
         break;
       default:

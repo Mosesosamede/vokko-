@@ -93,53 +93,66 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
           @if (filteredBookings().length > 0) {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               @for (bk of filteredBookings(); track bk.id) {
-                <a
-                  [routerLink]="['/bookings', bk.id]"
+                <article
                   class="bg-white border border-[#E8EEEB] hover:border-[#B7E4D4] rounded-[18px] p-4 shadow-[0_3px_12px_rgba(23,33,29,0.04)] hover:shadow-[0_6px_20px_rgba(23,33,29,0.07)] transition-all flex flex-col justify-between gap-3"
                 >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3 min-w-0">
-                      <div class="w-10 h-10 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0 mt-0.5">
-                        <mat-icon class="!text-[20px] !w-5 !h-5">{{ statusIcon(bk.status) }}</mat-icon>
+                  <a [routerLink]="['/bookings', bk.id]" class="block space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0 mt-0.5">
+                          <mat-icon class="!text-[20px] !w-5 !h-5">{{ statusIcon(bk.status) }}</mat-icon>
+                        </div>
+                        <div class="min-w-0">
+                          <p class="text-[12px] text-[#75827C] tabular-nums">
+                            {{ bk.reference }}
+                            @if (bk.bookingMode === 'instant') {
+                              <span class="font-semibold text-[#C78316]"> · Instant Service</span>
+                            }
+                          </p>
+                          <h3 class="text-[16px] font-semibold text-[#17211D] truncate mt-0.5">
+                            {{ bk.serviceName }}
+                          </h3>
+                          <p class="text-[13px] text-[#75827C] truncate mt-0.5">
+                            {{ store.getProvider(bk.providerId)?.name }}
+                            @if (logisticsSummary(bk); as logLabel) {
+                              <span class="text-[#087F5B] font-medium"> · {{ logLabel }}</span>
+                            }
+                          </p>
+                        </div>
                       </div>
-                      <div class="min-w-0">
-                        <p class="text-[12px] text-[#75827C] tabular-nums">
-                          {{ bk.reference }}
-                          @if (bk.bookingMode === 'instant') {
-                            <span class="font-semibold text-[#C78316]"> · Instant Service</span>
-                          }
-                        </p>
-                        <h3 class="text-[16px] font-semibold text-[#17211D] truncate mt-0.5">
-                          {{ bk.serviceName }}
-                        </h3>
-                        <p class="text-[13px] text-[#75827C] truncate mt-0.5">
-                          {{ store.getProvider(bk.providerId)?.name }}
-                          @if (logisticsSummary(bk); as logLabel) {
-                            <span class="text-[#087F5B] font-medium"> · {{ logLabel }}</span>
-                          }
-                        </p>
-                      </div>
+                      <p class="text-[16px] font-bold text-[#17211D] tabular-nums shrink-0">
+                        {{ store.formatNgn(store.getBookingTotal(bk)) }}
+                      </p>
                     </div>
-                    <p class="text-[16px] font-bold text-[#17211D] tabular-nums shrink-0">
-                      {{ store.formatNgn(store.getBookingTotal(bk)) }}
-                    </p>
-                  </div>
 
-                  <div class="pt-2.5 border-t border-[#E8EEEB] flex items-center justify-between gap-2 text-[13px]">
-                    <span class="text-[#75827C] tabular-nums inline-flex items-center gap-1.5">
-                      <mat-icon class="!text-[16px] !w-4 !h-4">calendar_today</mat-icon>
-                      {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
-                    </span>
+                    <div class="pt-2.5 border-t border-[#E8EEEB] flex items-center justify-between gap-2 text-[13px]">
+                      <span class="text-[#75827C] tabular-nums inline-flex items-center gap-1.5">
+                        <mat-icon class="!text-[16px] !w-4 !h-4">calendar_today</mat-icon>
+                        {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
+                      </span>
 
-                    <span
-                      class="font-semibold inline-flex items-center gap-1"
-                      [class]="statusColorClass(bk.status)"
-                    >
-                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">{{ statusIcon(bk.status) }}</mat-icon>
-                      {{ statusLabel(bk.status) }}
-                    </span>
-                  </div>
-                </a>
+                      <span
+                        class="font-semibold inline-flex items-center gap-1"
+                        [class]="statusColorClass(bk.status)"
+                      >
+                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">{{ statusIcon(bk.status) }}</mat-icon>
+                        {{ statusLabel(bk.status) }}
+                      </span>
+                    </div>
+                  </a>
+
+                  @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                      <a
+                        [routerLink]="['/bookings', bk.id, 'track']"
+                        class="min-h-[38px] px-3.5 rounded-[11px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/70 text-[#087F5B] text-[12px] font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <mat-icon class="!text-[16px] !w-4 !h-4">two_wheeler</mat-icon>
+                        <span>Track rider</span>
+                      </a>
+                    </div>
+                  }
+                </article>
               }
             </div>
           } @else {

@@ -1,6 +1,8 @@
 @import url('https://fonts.googleapis.com/icon?family=Material+Icons');
 @import "tailwindcss";
 
+@custom-variant dark (&:is(.dark, .dark *));
+
 @theme {
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-vokko-primary: #087F5B;
@@ -24,6 +26,43 @@
     -webkit-tap-highlight-color: transparent;
     -ms-overflow-style: none;
     scrollbar-width: none;
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    background-color: #0A110E;
+    color: #ECF3EF;
+  }
+
+  html.dark body {
+    background-color: #0A110E;
+    color: #ECF3EF;
+  }
+
+  html.dark ::selection {
+    background-color: #103526;
+    color: #6EE7B7;
+  }
+
+  html.dark input,
+  html.dark textarea,
+  html.dark select {
+    background-color: #16221D;
+    color: #ECF3EF;
+    border-color: #2A3D35;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #799086;
+  }
+
+  html.dark input:focus,
+  html.dark textarea:focus,
+  html.dark select:focus {
+    border-color: #34D399;
+    outline-color: #34D399;
   }
 
   * {
@@ -41,6 +80,329 @@
   [role="button"]:not([aria-disabled="true"]),
   a[href] {
     cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* Vokko Global Emerald-Charcoal Dark Mode Surface & Ink Palette */
+  :where(html.dark) .bg-\[\#F8FAF9\] {
+    background-color: #0A110E;
+  }
+
+  :where(html.dark) :where(.bg-white, .bg-white\/95, .bg-white\/92) .bg-\[\#F8FAF9\] {
+    background-color: #182520;
+  }
+
+  :where(html.dark) .bg-\[\#F8FAF9\]\/95 {
+    background-color: rgba(10, 17, 14, 0.94);
+  }
+
+  :where(html.dark) .bg-white {
+    background-color: #121C18;
+  }
+
+  :where(html.dark) .bg-white\/95 {
+    background-color: rgba(18, 28, 24, 0.94);
+  }
+
+  :where(html.dark) .bg-white\/92 {
+    background-color: rgba(18, 28, 24, 0.92);
+  }
+
+  :where(html.dark) .bg-\[\#F4F6F5\] {
+    background-color: #182520;
+  }
+
+  :where(html.dark) .bg-\[\#EEF3F0\] {
+    background-color: #1A2823;
+  }
+
+  :where(html.dark) .bg-\[\#E8EEEB\] {
+    background-color: #1E2E28;
+  }
+
+  :where(html.dark) .bg-\[\#DCE8E2\] {
+    background-color: #21342C;
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\] {
+    background-color: #103227;
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/80 {
+    background-color: rgba(16, 50, 39, 0.8);
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/75 {
+    background-color: rgba(16, 50, 39, 0.75);
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/70 {
+    background-color: rgba(16, 50, 39, 0.7);
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/65 {
+    background-color: rgba(16, 50, 39, 0.65);
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/60 {
+    background-color: rgba(16, 50, 39, 0.6);
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/55 {
+    background-color: rgba(16, 50, 39, 0.55);
+  }
+
+  :where(html.dark) .bg-\[\#E6F4EF\]\/40 {
+    background-color: rgba(16, 50, 39, 0.4);
+  }
+
+  :where(html.dark) .bg-\[\#E9F7EF\] {
+    background-color: #103526;
+  }
+
+  :where(html.dark) .bg-\[\#B7E4D4\] {
+    background-color: #1D4D3D;
+  }
+
+  :where(html.dark) .bg-\[\#B7E4D4\]\/70 {
+    background-color: rgba(29, 77, 61, 0.7);
+  }
+
+  :where(html.dark) .bg-\[\#B7E4D4\]\/60 {
+    background-color: rgba(29, 77, 61, 0.6);
+  }
+
+  :where(html.dark) .bg-\[\#B7E4D4\]\/50 {
+    background-color: rgba(29, 77, 61, 0.5);
+  }
+
+  :where(html.dark) .bg-\[\#FFF5DF\] {
+    background-color: #2B220F;
+  }
+
+  :where(html.dark) .bg-\[\#FFF5DF\]\/80 {
+    background-color: rgba(43, 34, 15, 0.8);
+  }
+
+  :where(html.dark) .bg-\[\#FFF5DF\]\/70 {
+    background-color: rgba(43, 34, 15, 0.7);
+  }
+
+  :where(html.dark) .bg-\[\#FDECEC\] {
+    background-color: #301719;
+  }
+
+  :where(html.dark) .bg-\[\#FDECEC\]\/60 {
+    background-color: rgba(48, 23, 25, 0.65);
+  }
+
+  :where(html.dark) .bg-\[\#FDECEC\]\/50 {
+    background-color: rgba(48, 23, 25, 0.55);
+  }
+
+  :where(html.dark) .bg-\[\#EAF3FD\] {
+    background-color: #132539;
+  }
+
+  :where(html.dark) .bg-\[\#F3EEFF\] {
+    background-color: #241A3B;
+  }
+
+  :where(html.dark) .bg-\[\#E8F4F8\] {
+    background-color: #122830;
+  }
+
+  :where(html.dark) .hover\:bg-white:hover {
+    background-color: #192722;
+  }
+
+  :where(html.dark) .focus\:bg-white:focus {
+    background-color: #192722;
+  }
+
+  :where(html.dark) .hover\:bg-\[\#F8FAF9\]:hover {
+    background-color: #1A2822;
+  }
+
+  :where(html.dark) .hover\:bg-\[\#E6F4EF\]:hover {
+    background-color: #164033;
+  }
+
+  :where(html.dark) .hover\:bg-\[\#E6F4EF\]\/60:hover {
+    background-color: rgba(22, 64, 51, 0.75);
+  }
+
+  :where(html.dark) .hover\:bg-\[\#FDECEC\]:hover {
+    background-color: #421E21;
+  }
+
+  /* Gradients */
+  :where(html.dark) .from-white {
+    --tw-gradient-from: #121C18;
+  }
+
+  :where(html.dark) .via-white {
+    --tw-gradient-via: #121C18;
+  }
+
+  :where(html.dark) .from-\[\#E6F4EF\] {
+    --tw-gradient-from: #103227;
+  }
+
+  :where(html.dark) .via-\[\#E6F4EF\] {
+    --tw-gradient-via: #103227;
+  }
+
+  :where(html.dark) .to-\[\#F3FBF8\] {
+    --tw-gradient-to: #0E231C;
+  }
+
+  :where(html.dark) .to-\[\#E6F4EF\]\/85 {
+    --tw-gradient-to: rgba(16, 50, 39, 0.85);
+  }
+
+  :where(html.dark) .to-\[\#E6F4EF\]\/55 {
+    --tw-gradient-to: rgba(16, 50, 39, 0.55);
+  }
+
+  :where(html.dark) .from-\[\#B7E4D4\] {
+    --tw-gradient-from: #1F5744;
+  }
+
+  /* Borders & Dividers */
+  :where(html.dark) .border-\[\#E8EEEB\] {
+    border-color: #21312B;
+  }
+
+  :where(html.dark) .divide-\[\#E8EEEB\] > :not(:last-child) {
+    border-color: #21312B;
+  }
+
+  :where(html.dark) .border-\[\#E1E9E5\],
+  :where(html.dark) .border-\[\#DCE5E0\] {
+    border-color: #273932;
+  }
+
+  :where(html.dark) .border-\[\#DCE8E2\] {
+    border-color: #243C33;
+  }
+
+  :where(html.dark) .border-\[\#B7E4D4\] {
+    border-color: #1F5442;
+  }
+
+  :where(html.dark) .border-\[\#B7E4D4\]\/70 {
+    border-color: rgba(31, 84, 66, 0.7);
+  }
+
+  :where(html.dark) .border-\[\#EED9A5\],
+  :where(html.dark) .border-\[\#E8D4A8\] {
+    border-color: #533F17;
+  }
+
+  :where(html.dark) .border-\[\#F5C2C2\],
+  :where(html.dark) .border-\[\#FDECEC\] {
+    border-color: #5E282C;
+  }
+
+  :where(html.dark) .border-white {
+    border-color: #121C18;
+  }
+
+  :where(html.dark) .hover\:border-\[\#087F5B\]:hover {
+    border-color: #34D399;
+  }
+
+  :where(html.dark) .hover\:border-\[\#B7E4D4\]:hover {
+    border-color: #266953;
+  }
+
+  /* Rings */
+  :where(html.dark) .ring-white {
+    --tw-ring-color: #121C18;
+  }
+
+  :where(html.dark) .ring-\[\#E6F4EF\] {
+    --tw-ring-color: #143D30;
+  }
+
+  :where(html.dark) .ring-offset-\[\#E6F4EF\] {
+    --tw-ring-offset-color: #103227;
+  }
+
+  /* Typography */
+  :where(html.dark) .text-\[\#17211D\] {
+    color: #ECF3EF;
+  }
+
+  :where(html.dark) .hover\:text-\[\#17211D\]:hover {
+    color: #FFFFFF;
+  }
+
+  :where(html.dark) .text-\[\#75827C\] {
+    color: #97ADA4;
+  }
+
+  :where(html.dark) .text-\[\#5B6862\],
+  :where(html.dark) .text-\[\#5C6A64\] {
+    color: #B0C4BB;
+  }
+
+  :where(html.dark) .text-\[\#8E9A94\] {
+    color: #8CA198;
+  }
+
+  :where(html.dark) .text-\[\#A0AAA5\] {
+    color: #748A81;
+  }
+
+  :where(html.dark) .text-\[\#087F5B\] {
+    color: #34D399;
+  }
+
+  :where(html.dark) .text-\[\#066447\] {
+    color: #6EE7B7;
+  }
+
+  :where(html.dark) .text-\[\#16834A\] {
+    color: #4ADE80;
+  }
+
+  :where(html.dark) .text-\[\#C78316\],
+  :where(html.dark) .text-\[\#9A630A\] {
+    color: #FBBF24;
+  }
+
+  :where(html.dark) .text-\[\#D64545\] {
+    color: #F87171;
+  }
+
+  :where(html.dark) .text-\[\#2877C7\] {
+    color: #60A5FA;
+  }
+
+  :where(html.dark) .text-\[\#1D6F8A\] {
+    color: #38BDF8;
+  }
+
+  :where(html.dark) .text-\[\#6D48C5\] {
+    color: #C084FC;
+  }
+
+  :where(html.dark) .text-\[\#DCE8E2\] {
+    color: #B7CBC2;
+  }
+
+  /* Keep dark forest initials crisp inside inline pastel provider brandTint avatars */
+  :where(html.dark) [style*="background-color"].text-\[\#087F5B\] {
+    color: #065F46;
+  }
+
+  /* Keep dark override buttons distinct on dark surfaces */
+  :where(html.dark) .bg-\[\#17211D\] {
+    background-color: #1F322B;
+    border: 1px solid #2E4A40;
   }
 }
 
@@ -72,6 +434,87 @@
 
 .ig-nav-item:active .ig-icon-wrap {
   transform: scale(0.82);
+}
+
+/* Global smooth accordion & surface transitions */
+.vokko-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vokko-accordion.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.vokko-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@keyframes vokkoCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vokko-pop-in {
+  animation: vokkoCardPop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle tactile micro-interaction across buttons and interactive cards */
+button,
+a[href] {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 220ms ease,
+    opacity 180ms ease;
+}
+
+button:not(:disabled):active,
+a[href]:active {
+  transform: scale(0.985);
+}
+
+/* Native View Transitions subtle cross-fade & lift */
+::view-transition-old(root) {
+  animation: 180ms cubic-bezier(0.4, 0, 1, 1) both vokkoFadeOut;
+}
+
+::view-transition-new(root) {
+  animation: 280ms cubic-bezier(0.22, 1, 0.36, 1) both vokkoFadeSlideIn;
+}
+
+@keyframes vokkoFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vokkoFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

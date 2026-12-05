@@ -221,7 +221,11 @@ export class ProviderProfilePage {
 
   constructor() {
     this.route.paramMap.subscribe((params) => {
-      this.providerId.set(params.get('providerId') ?? '');
+      const id = params.get('providerId') ?? '';
+      this.providerId.set(id);
+      if (id) {
+        void this.store.hydratePublicProvider(id);
+      }
     });
   }
 

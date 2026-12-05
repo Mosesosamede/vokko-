@@ -1,5 +1,7 @@
 @if (showSplash()) {
   <app-splash (completed)="onSplashCompleted()" />
 } @else {
-  <router-outlet />
+  <div #routeStage class="min-h-screen">
+    <router-outlet />
+  </div>
 }

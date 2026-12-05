@@ -31,6 +31,168 @@ const angularApp = new AngularNodeAppEngine();
 
 app.use(express.json({limit: '1mb'}));
 
+// ============================================================================
+// Vokko Customer Backend Proxy (/api/v1/* -> VOKKO_API_BASE_URL)
+// Strictly scoped to Customer endpoints (excluding wallet & logistics per user).
+// ============================================================================
+const VOKKO_API_BASE_URL = (
+  process.env['VOKKO_API_BASE_URL'] || 'https://vokko-api-staging.onrender.com'
+).replace(/\/+$/, '');
+
+const CUSTOMER_ALLOWED_V1_PATTERNS: RegExp[] = [
+  /^\/api\/v1\/health$/,
+  /^\/api\/v1\/notifications\/firebase-config$/,
+  /^\/api\/v1\/customer\/auth\/(register|login|refresh|verify-email|verify-phone|forgot-password|reset-password|logout|me)$/,
+  /^\/api\/v1\/customer\/profile(\/booking-history)?$/,
+  /^\/api\/v1\/customer\/addresses(\/[A-Za-z0-9._-]+)?$/,
+  /^\/api\/v1\/customer\/locations\/(search|reverse|map-config)$/,
+  /^\/api\/v1\/customer\/providers\/[A-Za-z0-9._-]+$/,
+  /^\/api\/v1\/customer\/storage\/signed-(upload|download)$/,
+  /^\/api\/v1\/customer\/categories$/,
+  /^\/api\/v1\/customer\/products(\/[A-Za-z0-9._-]+)?$/,
+  /^\/api\/v1\/customer\/services$/,
+  /^\/api\/v1\/customer\/orders$/,
+  /^\/api\/v1\/customer\/orders\/[A-Za-z0-9._-]+(\/(cancel|book|matches(\/refresh)?))?$/,
+  /^\/api\/v1\/customer\/bookings$/,
+  /^\/api\/v1\/customer\/bookings\/[A-Za-z0-9._-]+(\/(cancel|disputes))?$/,
+  /^\/api\/v1\/customer\/notifications$/,
+  /^\/api\/v1\/customer\/notifications\/devices$/,
+  /^\/api\/v1\/customer\/notifications\/test-push$/,
+  /^\/api\/v1\/customer\/notifications\/[A-Za-z0-9._-]+\/read$/,
+  /^\/api\/v1\/customer\/reviews(\/[A-Za-z0-9._-]+\/report)?$/,
+];
+
+function isAllowedCustomerV1Path(pathname: string): boolean {
+  if (pathname.includes('..') || pathname.includes('//') || pathname.includes('@')) {
+    return false;
+  }
+  return CUSTOMER_ALLOWED_V1_PATTERNS.some((pattern) => pattern.test(pathname));
+}
+
+function makeApiError(
+  statusCode: number,
+  errorCode: string,
+  message: string | string[],
+  path: string,
+) {
+  return {
+    success: false as const,
+    statusCode,
+    errorCode,
+    message,
+    path,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+app.use('/api/v1', async (req, res) => {
+  const fullPath = `/api/v1${req.path === '/' ? '' : req.path}`;
+  if (!isAllowedCustomerV1Path(fullPath)) {
+    res
+      .status(403)
+      .json(
+        makeApiError(
+          403,
+          'Forbidden',
+          'Endpoint is not enabled in the Customer API client.',
+          req.originalUrl,
+        ),
+      );
+    return;
+  }
+
+  let upstreamBase: URL;
+  let targetUrl: URL;
+  try {
+    upstreamBase = new URL(VOKKO_API_BASE_URL);
+    const queryIndex = req.originalUrl.indexOf('?');
+    const search = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+    targetUrl = new URL(`${fullPath}${search}`, upstreamBase);
+    if (targetUrl.origin !== upstreamBase.origin) {
+      throw new Error('Origin mismatch');
+    }
+  } catch {
+    res
+      .status(400)
+      .json(makeApiError(400, 'Bad Request', 'Invalid upstream API target.', req.originalUrl));
+    return;
+  }
+
+  const method = req.method.toUpperCase();
+  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) {
+    res
+      .status(405)
+      .json(makeApiError(405, 'Method Not Allowed', `Method ${method} is not allowed.`, req.originalUrl));
+    return;
+  }
+
+  const forwardHeaders: Record<string, string> = {
+    Accept: 'application/json',
+  };
+  const authHeader = req.header('authorization');
+  if (authHeader) {
+    forwardHeaders['Authorization'] = authHeader;
+  }
+  const hasBody = method === 'POST' || method === 'PATCH' || (method === 'DELETE' && req.body && Object.keys(req.body).length > 0);
+  if (hasBody) {
+    forwardHeaders['Content-Type'] = 'application/json';
+  }
+
+  try {
+    const upstreamRes = await fetch(targetUrl.toString(), {
+      method,
+      headers: forwardHeaders,
+      body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+      signal: AbortSignal.timeout(25000),
+    });
+
+    const rawText = await upstreamRes.text();
+    let parsed: unknown = null;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (parsed !== null) {
+      res.status(upstreamRes.status).json(parsed);
+      return;
+    }
+
+    if (upstreamRes.ok) {
+      res.status(upstreamRes.status).json({ok: true});
+      return;
+    }
+
+    res
+      .status(upstreamRes.status)
+      .json(
+        makeApiError(
+          upstreamRes.status,
+          upstreamRes.statusText || 'UpstreamError',
+          rawText || 'Upstream backend returned an empty error response.',
+          req.originalUrl,
+        ),
+      );
+  } catch (err: unknown) {
+    const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+    res
+      .status(isTimeout ? 504 : 502)
+      .json(
+        makeApiError(
+          isTimeout ? 504 : 502,
+          isTimeout ? 'Gateway Timeout' : 'Bad Gateway',
+          isTimeout
+            ? 'Staging API took too long to respond (service may be waking up). Please try again.'
+            : 'Unable to reach Vokko Customer API server.',
+          req.originalUrl,
+        ),
+      );
+  }
+});
+
 // Server-only gateway configs (never exposed to browser)
 const LOGISTICS_GATEWAY_CONFIG = {
   apiUrl: process.env['LOGISTICS_API_URL'] || '',
@@ -55,15 +217,89 @@ const ACTIVE_TERMINAL_STATES: ReadonlySet<CustomerLogisticsState> = new Set([
 const serverBookingLegs = new Map<string, Partial<Record<LogisticsLegType, LogisticsDispatchLeg>>>();
 const sseClientsByBooking = new Map<string, Set<Response>>();
 
-// Simulated external API rider directory (returns ONLY real API-equivalent name + distance)
+interface ServerWalletReservation {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  amount: number;
+  status: 'reserved' | 'captured' | 'released';
+  transactionRef: string;
+  captureTransactionRef?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ServerSettlementRecord {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  grossAmount: number;
+  platformCommission: number;
+  providerSettlement: number;
+  riderLogisticsSettlement: number;
+  status: 'pending_verification' | 'settled' | 'paused_dispute';
+  transactionRef?: string;
+  settledAt?: string;
+}
+
+interface ServerWalletTransaction {
+  id: string;
+  reference: string;
+  bookingId: string;
+  bookingReference: string;
+  description: string;
+  amount: number;
+  dateLabel: string;
+  methodLabel: string;
+  type:
+    | 'wallet_topup'
+    | 'wallet_reservation'
+    | 'order_capture'
+    | 'provider_settlement'
+    | 'rider_settlement'
+    | 'reservation_release';
+  walletEntryId: string;
+  status: 'successful' | 'reserved' | 'captured' | 'released' | 'pending' | 'failed';
+}
+
+const serverWallet = {
+  availableBalance: 45000,
+  reservedBalance: 0,
+  reservations: new Map<string, ServerWalletReservation>(),
+  settlements: new Map<string, ServerSettlementRecord>(),
+  transactions: [] as ServerWalletTransaction[],
+};
+
+const AREA_MAP_COORDS: Record<string, {x: number; y: number}> = {
+  'Victoria Island': {x: 56, y: 64},
+  Ikoyi: {x: 64, y: 42},
+  'Lekki Phase 1': {x: 78, y: 68},
+  Yaba: {x: 34, y: 34},
+  Surulere: {x: 24, y: 46},
+  Ikeja: {x: 28, y: 18},
+  'Oniru Estate': {x: 68, y: 74},
+};
+
+function coordsForArea(area?: string): {x: number; y: number} {
+  if (!area) return {x: 52, y: 56};
+  return AREA_MAP_COORDS[area] ?? {x: 52, y: 56};
+}
+
+// Simulated external API rider directory (only surfaced when external logistics API confirms)
 const SIMULATED_RIDERS: AssignedRiderInfo[] = [
   {
     riderId: 'rdr-ext-408',
-    name: 'Michael Adeyinka',
+    name: 'Michael Rutherford',
+    phone: '+234 809 331 4408',
+    phoneAuthorized: true,
+    chatSupported: true,
   },
   {
     riderId: 'rdr-ext-719',
     name: 'Sadiq Abdullahi',
+    phone: '+234 805 712 8819',
+    phoneAuthorized: true,
+    chatSupported: true,
   },
 ];
 
@@ -207,49 +443,91 @@ function applyLogisticsApiEvent(
         nextRider && nextRider.riderId === SIMULATED_RIDERS[0].riderId
           ? SIMULATED_RIDERS[1]
           : SIMULATED_RIDERS[0];
+      const liveSupported = options?.liveLocationSupported ?? true;
+      const pickup = leg.pickupCoords ?? coordsForArea(leg.pickupContact.area);
       nextState = 'rider_assigned';
       nextRider = {
         riderId: candidate.riderId,
         name: candidate.name,
+        etaMinutes: liveSupported ? 6 : undefined,
         distanceFromPickupKm: undefined,
+        phone: candidate.phone,
+        phoneAuthorized: candidate.phoneAuthorized,
+        chatSupported: candidate.chatSupported,
+        liveCoords: liveSupported
+          ? {
+              x: Math.max(12, Math.min(88, pickup.x - 14)),
+              y: Math.max(12, Math.min(88, pickup.y - 10)),
+            }
+          : undefined,
       };
-      liveLocationSupported = false;
+      liveLocationSupported = liveSupported;
       activeException = undefined;
       label = 'Rider assigned';
       detail = `Rider ${candidate.name} confirmed.`;
       break;
     }
     case 'rider_heading_to_pickup': {
+      const baseCandidate = SIMULATED_RIDERS[0];
       if (!nextRider) {
-        nextRider = {riderId: SIMULATED_RIDERS[0].riderId, name: SIMULATED_RIDERS[0].name};
+        nextRider = {
+          riderId: baseCandidate.riderId,
+          name: baseCandidate.name,
+          phone: baseCandidate.phone,
+          phoneAuthorized: baseCandidate.phoneAuthorized,
+          chatSupported: baseCandidate.chatSupported,
+        };
       }
       const liveSupported = options?.liveLocationSupported ?? true;
+      const pickup = leg.pickupCoords ?? coordsForArea(leg.pickupContact.area);
+      const distKm = options?.distanceFromPickupKm ?? 1.8;
       liveLocationSupported = liveSupported;
       nextRider = {
         riderId: nextRider.riderId,
         name: nextRider.name,
-        distanceFromPickupKm: liveSupported
-          ? options?.distanceFromPickupKm ?? 2.4
+        phone: nextRider.phone ?? baseCandidate.phone,
+        phoneAuthorized: nextRider.phoneAuthorized ?? baseCandidate.phoneAuthorized,
+        chatSupported: nextRider.chatSupported ?? baseCandidate.chatSupported,
+        etaMinutes: liveSupported ? Math.max(2, Math.round(distKm * 2.4)) : undefined,
+        distanceFromPickupKm: liveSupported ? distKm : undefined,
+        liveCoords: liveSupported
+          ? {
+              x: Math.max(12, Math.min(88, pickup.x - 8)),
+              y: Math.max(12, Math.min(88, pickup.y - 6)),
+            }
           : undefined,
       };
       nextState = 'rider_on_the_way';
       activeException = undefined;
       label = 'Your rider is on the way';
       detail = liveSupported
-        ? `Rider ${nextRider.name} is ${nextRider.distanceFromPickupKm} km away from your pickup location.`
+        ? `Your rider will arrive in ${nextRider.etaMinutes} minutes.`
         : `Rider ${nextRider.name} is heading to your pickup location.`;
       break;
     }
     case 'rider_arrived':
     case 'pickup_requested': {
+      const baseCandidate = SIMULATED_RIDERS[0];
       if (!nextRider) {
-        nextRider = {riderId: SIMULATED_RIDERS[0].riderId, name: SIMULATED_RIDERS[0].name};
+        nextRider = {
+          riderId: baseCandidate.riderId,
+          name: baseCandidate.name,
+          phone: baseCandidate.phone,
+          phoneAuthorized: baseCandidate.phoneAuthorized,
+          chatSupported: baseCandidate.chatSupported,
+        };
       }
+      const pickup = leg.pickupCoords ?? coordsForArea(leg.pickupContact.area);
       liveLocationSupported = options?.liveLocationSupported ?? leg.liveLocationSupported;
       nextRider = {
         riderId: nextRider.riderId,
         name: nextRider.name,
+        phone: nextRider.phone ?? baseCandidate.phone,
+        phoneAuthorized: nextRider.phoneAuthorized ?? baseCandidate.phoneAuthorized,
+        chatSupported: nextRider.chatSupported ?? baseCandidate.chatSupported,
+        etaMinutes: liveLocationSupported ? 1 : undefined,
         distanceFromPickupKm: liveLocationSupported ? 0.1 : undefined,
+        liveCoords: liveLocationSupported ? pickup : undefined,
       };
       nextState = 'awaiting_pickup_confirmation';
       pickupVerification = {
@@ -285,14 +563,23 @@ function applyLogisticsApiEvent(
     }
     case 'in_transit': {
       nextState = 'items_in_transit';
+      const liveSupported = options?.liveLocationSupported ?? true;
+      const pickup = leg.pickupCoords ?? coordsForArea(leg.pickupContact.area);
+      const dest = leg.destinationCoords ?? coordsForArea(leg.deliveryContact.area);
+      liveLocationSupported = liveSupported;
       if (nextRider) {
         nextRider = {
-          riderId: nextRider.riderId,
-          name: nextRider.name,
+          ...nextRider,
+          etaMinutes: liveSupported ? 8 : undefined,
           distanceFromPickupKm: undefined,
+          liveCoords: liveSupported
+            ? {
+                x: Math.round((pickup.x + dest.x) / 2),
+                y: Math.round((pickup.y + dest.y) / 2),
+              }
+            : undefined,
         };
       }
-      liveLocationSupported = false;
       activeException = undefined;
       label = 'Items in transit';
       detail = `Rider ${nextRider?.name ?? ''} is heading to ${leg.deliveryContact.name}.`;
@@ -300,14 +587,17 @@ function applyLogisticsApiEvent(
     }
     case 'arrived_at_destination':
     case 'delivered': {
-      // IMPORTANT: Never release payout or finalize delivery merely because rider marks delivered!
+      // IMPORTANT: Never release payout or capture payment merely because rider marks delivered!
       nextState = 'awaiting_delivery_confirmation';
-      liveLocationSupported = false;
+      const dest = leg.destinationCoords ?? coordsForArea(leg.deliveryContact.area);
+      const liveSupported = options?.liveLocationSupported ?? leg.liveLocationSupported;
+      liveLocationSupported = liveSupported;
       if (nextRider) {
         nextRider = {
-          riderId: nextRider.riderId,
-          name: nextRider.name,
+          ...nextRider,
+          etaMinutes: liveSupported ? 0 : undefined,
           distanceFromPickupKm: undefined,
+          liveCoords: liveSupported ? dest : undefined,
         };
       }
       deliveryVerification = {
@@ -315,6 +605,7 @@ function applyLogisticsApiEvent(
         status: 'pending',
         riderMarkedDeliveredAt: ts,
         requestedAt: deliveryVerification.requestedAt ?? ts,
+        confirmationTimeoutMinutes: 15,
         responseDeadlineLabel: '15 mins confirmation window',
       };
       payout = {
@@ -324,7 +615,36 @@ function applyLogisticsApiEvent(
       activeException = undefined;
       label = 'Delivery verification requested';
       detail =
-        'Rider reached destination. Waiting for recipient confirmation before releasing rider payout.';
+        'Rider reached destination. Waiting for customer or provider fallback confirmation before payment capture.';
+      break;
+    }
+    case 'customer_confirmation_timeout_fallback': {
+      nextState = 'awaiting_delivery_confirmation';
+      deliveryVerification = {
+        ...deliveryVerification,
+        status: 'pending',
+        confirmationTimeoutMinutes: deliveryVerification.confirmationTimeoutMinutes ?? 15,
+        fallbackNotifiedCustomerAt: ts,
+        fallbackTriggeredAt: ts,
+        responseDeadlineLabel: 'Provider fallback active',
+      };
+      auditTrail = [
+        ...auditTrail,
+        {
+          id: `aud-fb-${Date.now()}`,
+          action: 'Customer confirmation timeout · Provider fallback notified',
+          actorName: 'Vokko Confirmation Guard',
+          actorRole: 'system_timeout',
+          reason:
+            'Customer confirmation window elapsed; customer notified and provider prompted to confirm goods received.',
+          exceptionType: 'delivery_non_response',
+          supportTicketRef: makeSupportTicketRef(),
+          timestamp: ts,
+        },
+      ];
+      label = 'Provider confirmation fallback active';
+      detail =
+        'Customer notified before fallback. Waiting for provider to confirm goods received.';
       break;
     }
     case 'rider_reassigned': {
@@ -647,12 +967,15 @@ app.post('/api/logistics/dispatches', (req, res) => {
     deliveryContact: input.deliveryContact,
     rider: null,
     liveLocationSupported: false,
+    pickupCoords: coordsForArea(input.pickupContact.area),
+    destinationCoords: coordsForArea(input.deliveryContact.area),
     pickupVerification: {
       status: 'not_requested',
       riderLockedFromDeparture: true,
     },
     deliveryVerification: {
       status: 'not_requested',
+      confirmationTimeoutMinutes: 15,
     },
     payout: {
       agreedRiderFee,
@@ -1155,6 +1478,353 @@ app.post('/api/logistics/dispatches/:dispatchId/support-override', (req, res) =>
   broadcastBookingUpdate(body.bookingId, updated);
 
   res.json({leg: updated, auditRecord});
+});
+
+// GET provider incoming deliveries for simple Provider Receiving Experience
+app.get('/api/logistics/provider/incoming', (_req, res) => {
+  const deliveries: LogisticsDispatchLeg[] = [];
+  for (const map of serverBookingLegs.values()) {
+    if (map.customer_to_provider) {
+      deliveries.push(map.customer_to_provider);
+    }
+    if (map.provider_to_customer) {
+      deliveries.push(map.provider_to_customer);
+    }
+  }
+  res.json({deliveries});
+});
+
+// POST Backend Provider Matching Engine (evaluates eligibility, distance, budget fit, availability, rating)
+app.post('/api/matching/providers', (req, res) => {
+  const body = req.body as {
+    serviceId?: string;
+    area?: string;
+    budgetAmount?: number;
+    preselectedProviderId?: string;
+    providers?: {
+      id: string;
+      serviceIds: string[];
+      operatingAreas: string[];
+      distanceByArea: Record<string, number>;
+      rating: number;
+      reviewCount: number;
+      availability: string;
+    }[];
+  };
+
+  const candidates = body.providers ?? [];
+  const serviceId = body.serviceId ?? 'standard-home-clean';
+  const area = body.area ?? 'Victoria Island';
+  const budget = Math.max(5000, body.budgetAmount ?? 15000);
+
+  const scored = candidates
+    .filter((p) =>
+      body.preselectedProviderId
+        ? p.id === body.preselectedProviderId
+        : p.serviceIds.includes(serviceId),
+    )
+    .map((p, idx) => {
+      const distanceKm = p.distanceByArea?.[area] ?? 4.8 + idx * 0.6;
+      const inArea = p.operatingAreas?.includes(area) ?? false;
+      const priceDelta = idx === 0 ? 0 : idx === 1 ? 1500 : -1000;
+      const quotedPrice = Math.max(5000, budget + priceDelta);
+      const budgetRatio = quotedPrice / budget;
+      // Internal ranking score (never exposed to customer UI)
+      const budgetScore =
+        budgetRatio <= 1 ? 40 : budgetRatio <= 1.18 ? 30 : Math.max(5, 25 - (budgetRatio - 1) * 40);
+      const distanceScore = Math.max(0, 25 - distanceKm * 3) + (inArea ? 8 : 0);
+      const ratingScore = p.rating * 5 + Math.min(10, p.reviewCount / 15);
+      const availabilityScore = p.availability?.toLowerCase().includes('today') ? 10 : 6;
+      const internalRank = budgetScore + distanceScore + ratingScore + availabilityScore;
+      return {
+        providerId: p.id,
+        quotedPrice,
+        distanceKm: Number(distanceKm.toFixed(1)),
+        availability: p.availability || 'Available today',
+        internalRank,
+      };
+    })
+    .sort((a, b) => b.internalRank - a.internalRank)
+    .slice(0, 4)
+    .map(({providerId, quotedPrice, distanceKm, availability}) => ({
+      providerId,
+      quotedPrice,
+      distanceKm,
+      availability,
+    }));
+
+  res.json({
+    matchedProviders: scored,
+  });
+});
+
+// GET Wallet Balance, Active Reservations, Settlements & Transactions
+app.get('/api/wallet', (_req, res) => {
+  res.json({
+    availableBalance: serverWallet.availableBalance,
+    reservedBalance: serverWallet.reservedBalance,
+    reservations: Array.from(serverWallet.reservations.values()),
+    settlements: Array.from(serverWallet.settlements.values()),
+    transactions: serverWallet.transactions,
+  });
+});
+
+// POST Top up Wallet
+app.post('/api/wallet/topup', (req, res) => {
+  const body = req.body as {amount?: number; methodLabel?: string};
+  const amount = typeof body?.amount === 'number' ? Math.round(body.amount) : 0;
+  if (amount < 500) {
+    res.status(400).json({error: 'Minimum wallet top-up amount is ₦500.'});
+    return;
+  }
+
+  const ts = nowTimeLabel();
+  const ref = `TOP-${Math.floor(10000 + Math.random() * 89999)}-VK`;
+  serverWallet.availableBalance += amount;
+
+  const txn: ServerWalletTransaction = {
+    id: `txn-top-${Date.now()}`,
+    reference: ref,
+    bookingId: '',
+    bookingReference: 'WALLET-FUND',
+    description: 'Wallet top-up',
+    amount,
+    dateLabel: `Today · ${ts}`,
+    methodLabel: body.methodLabel?.trim() || 'Vokko Wallet Top-up',
+    type: 'wallet_topup',
+    walletEntryId: `WLT-${Date.now()}`,
+    status: 'successful',
+  };
+  serverWallet.transactions.unshift(txn);
+
+  res.json({
+    availableBalance: serverWallet.availableBalance,
+    reservedBalance: serverWallet.reservedBalance,
+    transaction: txn,
+  });
+});
+
+// POST Reserve Wallet Funds for an Active Order (Does NOT permanently deduct until delivery verified)
+app.post('/api/wallet/reserve', (req, res) => {
+  const body = req.body as {
+    bookingId?: string;
+    bookingReference?: string;
+    amount?: number;
+    description?: string;
+  };
+  if (!body?.bookingId || typeof body.amount !== 'number' || body.amount <= 0) {
+    res.status(400).json({error: 'Valid bookingId and amount are required.'});
+    return;
+  }
+
+  const existing = serverWallet.reservations.get(body.bookingId);
+  if (existing && (existing.status === 'reserved' || existing.status === 'captured')) {
+    res.json({
+      reservation: existing,
+      availableBalance: serverWallet.availableBalance,
+      reservedBalance: serverWallet.reservedBalance,
+    });
+    return;
+  }
+
+  const amount = Math.round(body.amount);
+  if (serverWallet.availableBalance < amount) {
+    res.status(402).json({
+      error: 'Insufficient wallet balance',
+      availableBalance: serverWallet.availableBalance,
+      requiredAmount: amount,
+      shortfall: amount - serverWallet.availableBalance,
+    });
+    return;
+  }
+
+  const ts = nowTimeLabel();
+  const ref = `RES-${Math.floor(10000 + Math.random() * 89999)}-VK`;
+  serverWallet.availableBalance -= amount;
+  serverWallet.reservedBalance += amount;
+
+  const reservation: ServerWalletReservation = {
+    id: `wres-${Date.now()}`,
+    bookingId: body.bookingId,
+    bookingReference: body.bookingReference || body.bookingId.toUpperCase(),
+    amount,
+    status: 'reserved',
+    transactionRef: ref,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  serverWallet.reservations.set(body.bookingId, reservation);
+
+  const txn: ServerWalletTransaction = {
+    id: `txn-res-${Date.now()}`,
+    reference: ref,
+    bookingId: body.bookingId,
+    bookingReference: reservation.bookingReference,
+    description: body.description || `Wallet hold for ${reservation.bookingReference}`,
+    amount,
+    dateLabel: `Today · ${ts}`,
+    methodLabel: 'Vokko Wallet (Reserved)',
+    type: 'wallet_reservation',
+    walletEntryId: reservation.id,
+    status: 'reserved',
+  };
+  serverWallet.transactions.unshift(txn);
+
+  res.status(201).json({
+    reservation,
+    availableBalance: serverWallet.availableBalance,
+    reservedBalance: serverWallet.reservedBalance,
+    transaction: txn,
+  });
+});
+
+// POST Idempotent Order Capture & Separate Provider/Rider Settlements (Only after delivery confirmation)
+app.post('/api/wallet/capture', (req, res) => {
+  const body = req.body as {
+    bookingId?: string;
+    bookingReference?: string;
+    agreedPrice?: number;
+    riderFee?: number;
+    platformFee?: number;
+    confirmedByRole?: 'customer' | 'designated_recipient' | 'provider' | 'support';
+  };
+  if (!body?.bookingId) {
+    res.status(400).json({error: 'bookingId is required.'});
+    return;
+  }
+
+  const existing = serverWallet.reservations.get(body.bookingId);
+  const existingSettlement = serverWallet.settlements.get(body.bookingId);
+
+  // Idempotent guard: never capture twice if both customer and provider confirm
+  if (existing?.status === 'captured') {
+    res.json({
+      idempotentHit: true,
+      reservation: existing,
+      settlement: existingSettlement,
+      availableBalance: serverWallet.availableBalance,
+      reservedBalance: serverWallet.reservedBalance,
+    });
+    return;
+  }
+
+  const bookingLegs = serverBookingLegs.get(body.bookingId);
+  const leg1 = bookingLegs?.customer_to_provider;
+  const leg2 = bookingLegs?.provider_to_customer;
+  const anyLegDisputed =
+    leg1?.deliveryVerification.status === 'disputed' ||
+    leg2?.deliveryVerification.status === 'disputed';
+  if (anyLegDisputed) {
+    res.status(409).json({
+      error: 'Delivery is disputed. Payment capture is paused pending resolution.',
+    });
+    return;
+  }
+
+  const captureAmount = existing?.amount ?? Math.round((body.agreedPrice ?? 0) + (body.riderFee ?? 0) + (body.platformFee ?? 0));
+  const ts = nowTimeLabel();
+  const capRef = `CAP-${Math.floor(10000 + Math.random() * 89999)}-VK`;
+
+  if (existing && existing.status === 'reserved') {
+    serverWallet.reservedBalance = Math.max(0, serverWallet.reservedBalance - existing.amount);
+    existing.status = 'captured';
+    existing.captureTransactionRef = capRef;
+    existing.updatedAt = ts;
+    serverWallet.reservations.set(body.bookingId, existing);
+  }
+
+  const agreedServicePrice = Math.round(body.agreedPrice ?? Math.max(0, captureAmount - (body.riderFee ?? 0) - (body.platformFee ?? 0)));
+  const riderLogisticsSettlement = Math.round(body.riderFee ?? 0);
+  const platformCommission = Math.round(agreedServicePrice * 0.1) + Math.round(body.platformFee ?? 0);
+  const providerSettlement = Math.max(0, agreedServicePrice - Math.round(agreedServicePrice * 0.1));
+
+  const settlement: ServerSettlementRecord = {
+    id: `stl-${Date.now()}`,
+    bookingId: body.bookingId,
+    bookingReference: body.bookingReference || existing?.bookingReference || body.bookingId.toUpperCase(),
+    grossAmount: captureAmount,
+    platformCommission,
+    providerSettlement,
+    riderLogisticsSettlement,
+    status: 'settled',
+    transactionRef: capRef,
+    settledAt: ts,
+  };
+  serverWallet.settlements.set(body.bookingId, settlement);
+
+  const txn: ServerWalletTransaction = {
+    id: `txn-cap-${Date.now()}`,
+    reference: capRef,
+    bookingId: body.bookingId,
+    bookingReference: settlement.bookingReference,
+    description: `Order captured (${body.confirmedByRole ?? 'customer'} confirmed)`,
+    amount: captureAmount,
+    dateLabel: `Today · ${ts}`,
+    methodLabel: 'Vokko Wallet (Captured)',
+    type: 'order_capture',
+    walletEntryId: existing?.id ?? settlement.id,
+    status: 'captured',
+  };
+  serverWallet.transactions.unshift(txn);
+
+  res.json({
+    idempotentHit: false,
+    reservation: existing,
+    settlement,
+    availableBalance: serverWallet.availableBalance,
+    reservedBalance: serverWallet.reservedBalance,
+    transaction: txn,
+  });
+});
+
+// POST Release Wallet Reservation on Eligible Cancellation
+app.post('/api/wallet/release', (req, res) => {
+  const body = req.body as {bookingId?: string; reason?: string};
+  if (!body?.bookingId) {
+    res.status(400).json({error: 'bookingId is required.'});
+    return;
+  }
+
+  const existing = serverWallet.reservations.get(body.bookingId);
+  if (!existing || existing.status !== 'reserved') {
+    res.json({
+      released: false,
+      availableBalance: serverWallet.availableBalance,
+      reservedBalance: serverWallet.reservedBalance,
+    });
+    return;
+  }
+
+  const ts = nowTimeLabel();
+  const relRef = `REL-${Math.floor(10000 + Math.random() * 89999)}-VK`;
+  serverWallet.reservedBalance = Math.max(0, serverWallet.reservedBalance - existing.amount);
+  serverWallet.availableBalance += existing.amount;
+  existing.status = 'released';
+  existing.updatedAt = ts;
+  serverWallet.reservations.set(body.bookingId, existing);
+
+  const txn: ServerWalletTransaction = {
+    id: `txn-rel-${Date.now()}`,
+    reference: relRef,
+    bookingId: body.bookingId,
+    bookingReference: existing.bookingReference,
+    description: body.reason || `Reservation released for ${existing.bookingReference}`,
+    amount: existing.amount,
+    dateLabel: `Today · ${ts}`,
+    methodLabel: 'Vokko Wallet (Released)',
+    type: 'reservation_release',
+    walletEntryId: existing.id,
+    status: 'released',
+  };
+  serverWallet.transactions.unshift(txn);
+
+  res.json({
+    released: true,
+    reservation: existing,
+    availableBalance: serverWallet.availableBalance,
+    reservedBalance: serverWallet.reservedBalance,
+    transaction: txn,
+  });
 });
 
 /**

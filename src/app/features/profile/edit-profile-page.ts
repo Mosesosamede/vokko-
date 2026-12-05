@@ -30,7 +30,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
           <label class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#DCE8E2] text-[#087F5B] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
             <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">photo_camera</mat-icon>
-            <span>Change profile photo</span>
+            <span>{{ uploadingPhoto() ? 'Uploading photo...' : 'Change profile photo' }}</span>
             <input type="file" accept="image/*" class="hidden" (change)="onPhoto($event)" />
           </label>
         </div>
@@ -72,6 +72,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
             />
           </div>
 
+          @if (errorMessage()) {
+            <div class="p-3.5 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px] flex items-center gap-2">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">error_outline</mat-icon>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
           <div class="flex gap-3 pt-2">
             <a
               routerLink="/profile"
@@ -81,9 +88,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
             </a>
             <button
               type="submit"
-              class="flex-[1.5] h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors"
+              [disabled]="saving() || uploadingPhoto()"
+              class="flex-[1.5] h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              Save changes
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">save</mat-icon>
+              <span>{{ saving() ? 'Saving...' : 'Save changes' }}</span>
             </button>
           </div>
         </form>
@@ -96,6 +105,10 @@ export class EditProfilePage {
   private readonly router = inject(Router);
 
   readonly photoPreview = signal<string | undefined>(this.store.profile().photoUrl);
+  readonly uploadedAvatarUrl = signal<string | undefined>(undefined);
+  readonly uploadingPhoto = signal(false);
+  readonly saving = signal(false);
+  readonly errorMessage = signal<string | null>(null);
 
   readonly form = new FormGroup({
     fullName: new FormControl(this.store.profile().fullName, [Validators.required]),
@@ -114,20 +127,47 @@ export class EditProfilePage {
       }
     };
     reader.readAsDataURL(file);
+
+    if (this.store.customerApi.hasLiveSession()) {
+      this.uploadingPhoto.set(true);
+      void this.store.customerApi
+        .uploadFileToBucket('profile-images', file)
+        .then((res) => {
+          if (res.publicUrl) {
+            this.uploadedAvatarUrl.set(res.publicUrl);
+          }
+        })
+        .catch(() => {
+          // Keep local data URL preview if storage upload fails
+        })
+        .finally(() => {
+          this.uploadingPhoto.set(false);
+        });
+    }
   }
 
-  save(): void {
+  async save(): Promise<void> {
+    this.errorMessage.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
-    this.store.updateProfile({
-      fullName: v.fullName ?? '',
-      email: v.email ?? '',
-      phone: v.phone ?? '',
-      photoUrl: this.photoPreview(),
-    });
-    this.router.navigateByUrl('/profile');
+    this.saving.set(true);
+    try {
+      const res = await this.store.updateProfileWithCustomerApi({
+        fullName: v.fullName ?? '',
+        email: v.email ?? '',
+        phone: v.phone ?? '',
+        photoUrl: this.uploadedAvatarUrl() ?? this.photoPreview(),
+      });
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Unable to update profile.');
+        return;
+      }
+      await this.router.navigateByUrl('/profile');
+    } finally {
+      this.saving.set(false);
+    }
   }
 }

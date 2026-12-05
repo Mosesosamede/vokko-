@@ -40,6 +40,9 @@ export interface ServiceItem {
   image: string;
   popular?: boolean;
   questions: ServiceQuestion[];
+  backendCategoryId?: string;
+  backendProductId?: string;
+  backendSubcategoryId?: string;
 }
 
 export interface ProviderReview {
@@ -50,6 +53,7 @@ export interface ProviderReview {
   dateLabel: string;
   serviceName: string;
   photoUrl?: string;
+  backendReviewId?: string;
 }
 
 export interface ProviderFacilityAddress {
@@ -90,6 +94,11 @@ export interface SavedAddress {
   city: string;
   instructions: string;
   isDefault: boolean;
+  formattedAddress?: string;
+  latitude?: number;
+  longitude?: number;
+  landmark?: string;
+  backendAddressId?: string;
 }
 
 export interface NegotiationMessage {
@@ -112,6 +121,10 @@ export interface ServiceOffer {
   createdAt: string;
   status: 'pending' | 'countered' | 'accepted' | 'declined';
   history: NegotiationMessage[];
+  distanceKm?: number;
+  subtotalKobo?: number;
+  platformFeeKobo?: number;
+  estimatedTotalKobo?: number;
 }
 
 export type BookingMode = 'book' | 'instant';
@@ -142,6 +155,7 @@ export interface ServiceRequest {
   budgetAmount: number;
   createdAt: string;
   status: 'open' | 'accepted' | 'cancelled';
+  backendOrderId?: string;
 }
 
 export type BookingStatus =
@@ -194,7 +208,12 @@ export interface Booking {
   platformFee: number;
   noShowFee: number;
   noShowFeeApplied: number;
-  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  paymentStatus: 'pending' | 'reserved' | 'paid' | 'failed' | 'refunded';
+  walletReservationId?: string;
+  reservedAmount?: number;
+  providerSettledAmount?: number;
+  riderSettledAmount?: number;
+  commissionAmount?: number;
   status: BookingStatus;
   liveLocationEnabled: boolean;
   liveLocationNote?: string;
@@ -203,6 +222,8 @@ export interface Booking {
   customerConfirmed?: boolean;
   reviewed?: boolean;
   createdAt: string;
+  backendBookingId?: string;
+  backendOrderId?: string;
 }
 
 export interface PaymentMethod {
@@ -215,6 +236,46 @@ export interface PaymentMethod {
   isDefault: boolean;
 }
 
+export type WalletTransactionType =
+  | 'wallet_topup'
+  | 'wallet_reservation'
+  | 'order_capture'
+  | 'provider_settlement'
+  | 'rider_settlement'
+  | 'reservation_release';
+
+export interface WalletReservation {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  amount: number;
+  status: 'reserved' | 'captured' | 'released';
+  transactionRef: string;
+  captureTransactionRef?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SettlementRecord {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  grossAmount: number;
+  platformCommission: number;
+  providerSettlement: number;
+  riderLogisticsSettlement: number;
+  status: 'pending_verification' | 'settled' | 'paused_dispute';
+  transactionRef?: string;
+  settledAt?: string;
+}
+
+export interface WalletState {
+  availableBalance: number;
+  reservedBalance: number;
+  reservations: WalletReservation[];
+  settlements: SettlementRecord[];
+}
+
 export interface TransactionRecord {
   id: string;
   reference: string;
@@ -224,7 +285,9 @@ export interface TransactionRecord {
   amount: number;
   dateLabel: string;
   methodLabel: string;
-  status: 'successful' | 'pending' | 'failed';
+  type?: WalletTransactionType;
+  walletEntryId?: string;
+  status: 'successful' | 'reserved' | 'captured' | 'released' | 'pending' | 'failed';
 }
 
 export type ActivityCategory = 'bookings' | 'offers' | 'payments' | 'updates';

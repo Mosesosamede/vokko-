@@ -10,7 +10,7 @@ import {
 import {MatIconModule} from '@angular/material/icon';
 import {Router, RouterLink} from '@angular/router';
 import {Booking, BookingMode, ServiceItem} from '../../core/models';
-import {IMG_HERO} from '../../core/seed-data';
+import {IMG_HERO} from '../../core/media-assets';
 import {VokkoStore} from '../../core/vokko-store';
 import {BottomNav} from '../../shared/bottom-nav';
 import {DesktopTopbar} from '../../shared/desktop-topbar';
@@ -26,7 +26,7 @@ import {ServiceCard} from '../../shared/service-card';
       <app-desktop-topbar />
 
       <main class="max-w-6xl mx-auto px-4 sm:px-5 lg:px-8 pt-3.5 lg:pt-6 space-y-4 lg:space-y-5">
-        <!-- 1. Top Header Card with Curved Signature Line ("Tolu Adeyemi" ~> "TA") + Location + Search -->
+        <!-- 1. Top Header Card with Curved Signature Line + Location + Search -->
         <section class="relative overflow-hidden bg-white border border-[#E8EEEB] rounded-[22px] p-4 shadow-[0_6px_22px_rgba(23,33,29,0.04)] space-y-2.5">
           <!-- Soft ambient mint decorative glow -->
           <div
@@ -39,23 +39,37 @@ import {ServiceCard} from '../../shared/service-card';
             <div class="min-w-0 shrink flex flex-col">
               <p class="text-[12px] font-medium text-[#75827C] leading-tight">{{ greeting() }}</p>
               <h1 class="text-[20px] lg:text-[24px] font-bold text-[#17211D] truncate leading-tight mt-0.5 pr-1">
-                {{ store.profile().fullName }}
+                {{ store.profile().fullName || 'Welcome' }}
               </h1>
-              <!-- Straight line under Tolu Adeyemi (aligned at y=2 inside 12px track) -->
+              <!-- Straight line under customer name (aligned at y=2 inside 12px track) -->
               <div class="h-[12px] w-full relative">
                 <div
-                  class="absolute left-0 right-0 top-[1px] h-[2px] rounded-l-full bg-gradient-to-r from-[#B7E4D4] via-[#087F5B] to-[#087F5B]"
+                  class="absolute left-0 right-0 top-[1px] h-[2px] rounded-l-full bg-gradient-to-r from-[#B7E4D4] via-[#087F5B] to-[#087F5B] dark:via-[#34D399] dark:to-[#34D399]"
                 ></div>
               </div>
             </div>
 
-            <!-- Middle: Curved drop from end of Tolu Adeyemi -> Straight horizontal line -> Bell above -->
+            <!-- Middle: Curved drop -> Straight horizontal line -> Dark Mode Toggle + Bell above -->
             <div class="flex-1 min-w-[28px] flex flex-col justify-end">
-              <div class="flex justify-end pr-2 pb-1">
+              <div class="flex items-center justify-end gap-1.5 pr-1.5 pb-1">
+                <button
+                  type="button"
+                  (click)="store.toggleDarkMode()"
+                  [attr.aria-label]="store.darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
+                  [attr.aria-pressed]="store.darkMode()"
+                  [attr.title]="store.darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
+                  class="w-8 h-8 rounded-full bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-center hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 active:scale-90 transition-all shrink-0"
+                  [class]="store.darkMode() ? 'text-[#FBBF24]' : 'text-[#17211D]'"
+                >
+                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">
+                    {{ store.darkMode() ? 'light_mode' : 'dark_mode' }}
+                  </mat-icon>
+                </button>
+
                 <a
                   routerLink="/activity"
                   aria-label="Notifications"
-                  class="relative w-10 h-10 rounded-full bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-center text-[#17211D] hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 transition-colors"
+                  class="relative w-10 h-10 rounded-full bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-center text-[#17211D] hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 transition-colors shrink-0"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">notifications_none</mat-icon>
                   @if (store.unreadNotificationCount() > 0) {
@@ -78,12 +92,12 @@ import {ServiceCard} from '../../shared/service-card';
                 >
                   <path
                     d="M 0 2 C 10 2, 14 10, 28 10"
-                    stroke="#087F5B"
+                    [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
                     stroke-width="2"
                     stroke-linecap="round"
                   />
                 </svg>
-                <div class="flex-1 h-[2px] mt-[9px] bg-[#087F5B]"></div>
+                <div class="flex-1 h-[2px] mt-[9px] bg-[#087F5B] dark:bg-[#34D399]"></div>
               </div>
             </div>
 
@@ -119,11 +133,11 @@ import {ServiceCard} from '../../shared/service-card';
               >
                 <path
                   d="M 0 10 L 34 10 C 40 10, 43 8, 44 3.5"
-                  stroke="#087F5B"
+                  [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
                   stroke-width="2"
                   stroke-linecap="round"
                 />
-                <circle cx="44" cy="3" r="2" fill="#087F5B" />
+                <circle cx="44" cy="3" r="2" [attr.fill]="store.darkMode() ? '#34D399' : '#087F5B'" />
               </svg>
             </div>
           </div>
@@ -139,7 +153,11 @@ import {ServiceCard} from '../../shared/service-card';
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">location_on</mat-icon>
               </span>
               <span class="text-[13px] font-semibold text-[#17211D] truncate">
-                {{ store.activeAddress().area }}, {{ store.activeAddress().city }}
+                @if (store.activeAddress(); as addr) {
+                  {{ addr.area }}, {{ addr.city }}
+                } @else {
+                  Set service location
+                }
               </span>
               <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#75827C] shrink-0">
                 keyboard_arrow_down
@@ -183,12 +201,18 @@ import {ServiceCard} from '../../shared/service-card';
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
                 <div class="flex -space-x-2 shrink-0">
-                  <span class="w-8 h-8 rounded-full bg-white border border-[#B7E4D4] text-[#087F5B] text-[11px] font-extrabold flex items-center justify-center">
-                    VH
-                  </span>
-                  <span class="w-8 h-8 rounded-full bg-[#087F5B] border-2 border-white text-white text-[11px] font-extrabold flex items-center justify-center">
-                    SP
-                  </span>
+                  @for (ini of summary.initials; track $index) {
+                    <span
+                      class="w-8 h-8 rounded-full text-[11px] font-extrabold flex items-center justify-center"
+                      [class]="
+                        $index === 0
+                          ? 'bg-white border border-[#B7E4D4] text-[#087F5B]'
+                          : 'bg-[#087F5B] border-2 border-white text-white'
+                      "
+                    >
+                      {{ ini }}
+                    </span>
+                  }
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
@@ -261,75 +285,90 @@ import {ServiceCard} from '../../shared/service-card';
             </a>
           </div>
 
-          <div>
-            <!-- Primary Row: Home Cleaning, Laundry, Dry Cleaning, Sofa Cleaning -->
-            <div class="grid grid-cols-4 gap-2.5 lg:gap-3">
-              @for (cat of primaryCategories(); track cat.id) {
-                <a
-                  [routerLink]="['/categories', cat.id]"
-                  class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
-                >
-                  <div
-                    class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                    [class]="categoryTintClass(cat.id)"
+          @if (store.categories().length > 0) {
+            <div>
+              <!-- Primary Row -->
+              <div class="grid grid-cols-4 gap-2.5 lg:gap-3">
+                @for (cat of primaryCategories(); track cat.id) {
+                  <a
+                    [routerLink]="['/categories', cat.id]"
+                    class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
                   >
-                    <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
+                    <div
+                      class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="categoryTintClass(cat.id)"
+                    >
+                      <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
+                    </div>
+                    <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
+                      {{ cat.name }}
+                    </span>
+                  </a>
+                }
+              </div>
+
+              @if (secondaryCategories().length > 0) {
+                <!-- Collapsible Secondary Row -->
+                <div
+                  class="grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out"
+                  [class]="
+                    showMoreCategories()
+                      ? 'grid-rows-[1fr] opacity-100 mt-2.5'
+                      : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'
+                  "
+                >
+                  <div class="overflow-hidden">
+                    <div class="grid grid-cols-4 gap-2.5 lg:gap-3">
+                      @for (cat of secondaryCategories(); track cat.id) {
+                        <a
+                          [routerLink]="['/categories', cat.id]"
+                          [attr.tabindex]="showMoreCategories() ? 0 : -1"
+                          class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
+                        >
+                          <div
+                            class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                            [class]="categoryTintClass(cat.id)"
+                          >
+                            <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
+                          </div>
+                          <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
+                            {{ cat.name }}
+                          </span>
+                        </a>
+                      }
+                    </div>
                   </div>
-                  <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
-                    {{ cat.name }}
-                  </span>
-                </a>
+                </div>
+
+                @if (hasAutoCollapsedOnce() || !showMoreCategories()) {
+                  <div class="mt-2.5 flex justify-center">
+                    <button
+                      type="button"
+                      (click)="toggleMoreCategories()"
+                      class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#DCE8E2] hover:border-[#087F5B] text-[13px] font-semibold text-[#087F5B] inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(23,33,29,0.03)] transition-all"
+                    >
+                      <span>{{ showMoreCategories() ? 'Show less services' : 'Show more services' }}</span>
+                      <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">
+                        {{ showMoreCategories() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}
+                      </mat-icon>
+                    </button>
+                  </div>
+                }
               }
             </div>
-
-            <!-- Collapsible Secondary Row: Carpet, Mattress, Office, Property Care -->
-            <div
-              class="grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out"
-              [class]="
-                showMoreCategories()
-                  ? 'grid-rows-[1fr] opacity-100 mt-2.5'
-                  : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'
-              "
-            >
-              <div class="overflow-hidden">
-                <div class="grid grid-cols-4 gap-2.5 lg:gap-3">
-                  @for (cat of secondaryCategories(); track cat.id) {
-                    <a
-                      [routerLink]="['/categories', cat.id]"
-                      [attr.tabindex]="showMoreCategories() ? 0 : -1"
-                      class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
-                    >
-                      <div
-                        class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                        [class]="categoryTintClass(cat.id)"
-                      >
-                        <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
-                      </div>
-                      <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
-                        {{ cat.name }}
-                      </span>
-                    </a>
-                  }
-                </div>
-              </div>
+          } @else {
+            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#75827C]">
+                Service categories are loading from your Vokko catalog.
+              </p>
+              <a
+                routerLink="/book"
+                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] text-[12px] font-semibold inline-flex items-center shrink-0"
+              >
+                Request service
+              </a>
             </div>
-
-            <!-- Show More / Show Less Toggle (appears once secondary row disappears or is manually toggled) -->
-            @if (hasAutoCollapsedOnce() || !showMoreCategories()) {
-              <div class="mt-2.5 flex justify-center">
-                <button
-                  type="button"
-                  (click)="toggleMoreCategories()"
-                  class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#DCE8E2] hover:border-[#087F5B] text-[13px] font-semibold text-[#087F5B] inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(23,33,29,0.03)] transition-all"
-                >
-                  <span>{{ showMoreCategories() ? 'Show less services' : 'Show more services' }}</span>
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">
-                    {{ showMoreCategories() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}
-                  </mat-icon>
-                </button>
-              </div>
-            }
-          </div>
+          }
         </section>
 
         <!-- 5. Popular Services (pushes up smoothly when secondary categories collapse) -->
@@ -345,13 +384,28 @@ import {ServiceCard} from '../../shared/service-card';
             </button>
           </div>
 
-          <div class="-mx-4 px-4 sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0 flex lg:grid lg:grid-cols-3 gap-3.5 overflow-x-auto no-scrollbar pb-1">
-            @for (service of popularServices(); track service.id) {
-              <div class="w-[244px] shrink-0 lg:w-auto">
-                <app-service-card [service]="service" (book)="bookService($event)" />
-              </div>
-            }
-          </div>
+          @if (popularServices().length > 0) {
+            <div class="-mx-4 px-4 sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0 flex lg:grid lg:grid-cols-3 gap-3.5 overflow-x-auto no-scrollbar pb-1">
+              @for (service of popularServices(); track service.id) {
+                <div class="w-[244px] shrink-0 lg:w-auto">
+                  <app-service-card [service]="service" (book)="bookService($event)" />
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#75827C]">
+                Browse categories or describe what you need to start a request.
+              </p>
+              <button
+                type="button"
+                (click)="openSmartPopup()"
+                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#087F5B] text-white text-[12px] font-semibold shrink-0"
+              >
+                Describe request
+              </button>
+            </div>
+          }
         </section>
 
         <!-- 6. Top Rated Professionals -->
@@ -366,14 +420,22 @@ import {ServiceCard} from '../../shared/service-card';
             </a>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            @for (provider of featuredProviders(); track provider.id) {
-              <app-provider-card
-                [provider]="provider"
-                (selectProvider)="openProvider($event)"
-              />
-            }
-          </div>
+          @if (featuredProviders().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              @for (provider of featuredProviders(); track provider.id) {
+                <app-provider-card
+                  [provider]="provider"
+                  (selectProvider)="openProvider($event)"
+                />
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4">
+              <p class="text-[13px] text-[#75827C]">
+                Verified professionals appear here once you submit or view a service request.
+              </p>
+            </div>
+          }
         </section>
 
         <!-- 7. Nearby Providers -->
@@ -382,7 +444,11 @@ import {ServiceCard} from '../../shared/service-card';
             <div>
               <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Near you</h2>
               <p class="text-[13px] text-[#75827C]">
-                Serving {{ store.activeAddress().area }}
+                @if (store.activeAddress(); as addr) {
+                  Serving {{ addr.area }}
+                } @else {
+                  Set your address to see nearby professionals
+                }
               </p>
             </div>
             <a
@@ -398,7 +464,7 @@ import {ServiceCard} from '../../shared/service-card';
               @for (provider of store.nearbyProviders().slice(0, 3); track provider.id) {
                 <app-provider-card
                   [provider]="provider"
-                  [activeArea]="store.activeAddress().area"
+                  [activeArea]="store.activeAddress()?.area ?? ''"
                   (selectProvider)="openProvider($event)"
                 />
               }
@@ -406,7 +472,7 @@ import {ServiceCard} from '../../shared/service-card';
           } @else {
             <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-5 flex items-center justify-between gap-4">
               <p class="text-[14px] text-[#75827C]">
-                Submit a request in {{ store.activeAddress().area }} to receive offers from available professionals.
+                Submit a request {{ store.activeAddress()?.area ? 'in ' + store.activeAddress()!.area : '' }} to receive offers from available professionals.
               </p>
               <button
                 type="button"
@@ -517,7 +583,7 @@ import {ServiceCard} from '../../shared/service-card';
                   (click)="chooseAddress(addr.id)"
                   class="w-full text-left p-3.5 rounded-[14px] border flex items-start gap-3 transition-colors"
                   [class]="
-                    addr.id === store.activeAddress().id
+                    addr.id === store.activeAddress()?.id
                       ? 'bg-[#E6F4EF] border-[1.5px] border-[#087F5B]'
                       : 'bg-white border-[#E8EEEB]'
                   "
@@ -530,6 +596,10 @@ import {ServiceCard} from '../../shared/service-card';
                     <p class="text-[13px] text-[#75827C] truncate">{{ addr.street }}</p>
                   </div>
                 </button>
+              } @empty {
+                <p class="text-[13px] text-[#75827C] bg-[#F8FAF9] border border-[#E8EEEB] rounded-[14px] p-4">
+                  No saved addresses yet. Add your location below to get started.
+                </p>
               }
             </div>
 
@@ -814,11 +884,16 @@ export class HomePage implements OnInit, OnDestroy {
     const req = open[0];
     const offers = this.store.getOffersForRequest(req.id);
     if (!offers.length) return null;
+    const initials = offers.slice(0, 2).map((o) => {
+      const prov = this.store.getProvider(o.providerId);
+      return prov?.initials || 'PR';
+    });
     return {
       requestId: req.id,
       serviceName: req.serviceName,
       budget: req.budgetAmount,
       offerCount: offers.length,
+      initials,
     };
   });
 
@@ -941,7 +1016,7 @@ export class HomePage implements OnInit, OnDestroy {
       categoryId: service.categoryId,
       serviceId: service.id,
     });
-    this.router.navigateByUrl('/book?step=2');
+    this.router.navigateByUrl('/book');
   }
 
   startCustomBooking(): void {
@@ -951,11 +1026,9 @@ export class HomePage implements OnInit, OnDestroy {
 
   bookRecurring(): void {
     this.store.initBookingDraft({
-      categoryId: 'home-cleaning',
-      serviceId: 'standard-home-clean',
       recurring: true,
     });
-    this.router.navigateByUrl('/book?step=2');
+    this.router.navigateByUrl('/book');
   }
 
   rebook(bk: Booking): void {
@@ -964,7 +1037,7 @@ export class HomePage implements OnInit, OnDestroy {
       serviceId: bk.serviceId,
       providerId: bk.providerId,
     });
-    this.router.navigateByUrl('/book?step=2');
+    this.router.navigateByUrl('/book');
   }
 
   openProvider(providerId: string): void {
@@ -1008,6 +1081,6 @@ export class HomePage implements OnInit, OnDestroy {
       additionalDetails: description,
     });
 
-    this.router.navigateByUrl(description.length > 0 ? '/book?step=2' : '/book');
+    this.router.navigateByUrl('/book');
   }
 }

@@ -3,12 +3,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  inject,
   input,
   OnDestroy,
   output,
   viewChild,
 } from '@angular/core';
 import {animate} from 'motion';
+import {VokkoStore} from '../core/vokko-store';
 
 @Component({
   selector: 'app-splash',
@@ -66,11 +68,11 @@ import {animate} from 'motion';
         >
           <path
             d="M 4 5.5 L 68 5.5 C 76 5.5, 81 4.2, 84 2"
-            stroke="#087F5B"
+            [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
             stroke-width="2"
             stroke-linecap="round"
           />
-          <circle cx="84" cy="2" r="2" fill="#087F5B" />
+          <circle cx="84" cy="2" r="2" [attr.fill]="store.darkMode() ? '#34D399' : '#087F5B'" />
         </svg>
 
         <p class="text-[15px] font-medium text-[#75827C] mt-2">
@@ -111,6 +113,7 @@ import {animate} from 'motion';
   `,
 })
 export class SplashComponent implements OnDestroy {
+  readonly store = inject(VokkoStore);
   readonly durationMs = input<number>(1800);
   readonly completed = output<void>();
 

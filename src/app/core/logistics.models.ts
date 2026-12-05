@@ -18,7 +18,8 @@ export type LogisticsDispatchEventType =
   | 'pickup_timeout'
   | 'recipient_refused'
   | 'recipient_unreachable'
-  | 'delivery_timeout';
+  | 'delivery_timeout'
+  | 'customer_confirmation_timeout_fallback';
 
 export type CustomerLogisticsState =
   | 'pickup_scheduled'
@@ -81,6 +82,11 @@ export interface AssignedRiderInfo {
   riderId: string;
   name: string;
   distanceFromPickupKm?: number;
+  etaMinutes?: number;
+  phone?: string;
+  phoneAuthorized?: boolean;
+  chatSupported?: boolean;
+  liveCoords?: {x: number; y: number};
 }
 
 export interface PickupVerificationRecord {
@@ -104,6 +110,9 @@ export interface DeliveryVerificationRecord {
   proofOfDeliveryRef?: string;
   disputeReason?: string;
   responseDeadlineLabel?: string;
+  confirmationTimeoutMinutes?: number;
+  fallbackNotifiedCustomerAt?: string;
+  fallbackTriggeredAt?: string;
 }
 
 export interface RiderPayoutRecord {
@@ -178,6 +187,8 @@ export interface LogisticsDispatchLeg {
   deliveryContact: LogisticsContactEndpoint;
   rider: AssignedRiderInfo | null;
   liveLocationSupported: boolean;
+  pickupCoords?: {x: number; y: number};
+  destinationCoords?: {x: number; y: number};
   pickupVerification: PickupVerificationRecord;
   deliveryVerification: DeliveryVerificationRecord;
   payout: RiderPayoutRecord;
