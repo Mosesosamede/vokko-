@@ -11,37 +11,37 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-14">
+    <div class="min-h-screen bg-[#FAFAF7] pb-14">
       <app-vokko-header title="Saved addresses" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-5">
         <div class="space-y-3">
           @for (addr of store.addresses(); track addr.id) {
-            <article class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-3">
+            <article class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-start gap-3 min-w-0">
-                  <mat-icon class="text-[#087F5B] mt-0.5">location_on</mat-icon>
+                  <mat-icon class="text-[#8A5E00] mt-0.5">location_on</mat-icon>
                   <div class="min-w-0">
-                    <p class="text-[15px] font-semibold text-[#17211D]">
+                    <p class="text-[15px] font-semibold text-[#111113]">
                       {{ addr.label }} · {{ addr.area }}
                       @if (addr.isDefault) {
-                        <span class="text-[#087F5B] text-[12px] font-semibold ml-1">Default</span>
+                        <span class="text-[#8A5E00] text-[12px] font-semibold ml-1">Default</span>
                       }
                     </p>
-                    <p class="text-[13px] text-[#75827C] mt-0.5">{{ addr.street }}, {{ addr.city }}</p>
+                    <p class="text-[13px] text-[#5E5E64] mt-0.5">{{ addr.street }}, {{ addr.city }}</p>
                     @if (addr.instructions) {
-                      <p class="text-[12px] text-[#75827C] mt-1">{{ addr.instructions }}</p>
+                      <p class="text-[12px] text-[#5E5E64] mt-1">{{ addr.instructions }}</p>
                     }
                   </div>
                 </div>
               </div>
 
-              <div class="pt-2 border-t border-[#E8EEEB] flex items-center justify-end gap-2">
+              <div class="pt-2 border-t border-[#E6E6DF] flex items-center justify-end gap-2">
                 @if (!addr.isDefault) {
                   <button
                     type="button"
                     (click)="store.setDefaultAddress(addr.id)"
-                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#087F5B] hover:bg-[#E6F4EF] rounded-lg"
+                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] rounded-lg"
                   >
                     Set default
                   </button>
@@ -49,7 +49,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="startEdit(addr)"
-                  class="min-h-[40px] px-3 text-[12px] font-semibold text-[#17211D] hover:bg-[#F8FAF9] rounded-lg"
+                  class="min-h-[40px] px-3 text-[12px] font-semibold text-[#111113] hover:bg-[#FAFAF7] rounded-lg"
                 >
                   Edit
                 </button>
@@ -67,11 +67,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
           }
         </div>
 
-        <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-4">
+        <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-4">
           <button
             type="button"
             (click)="toggleForm()"
-            class="w-full min-h-[44px] flex items-center justify-between text-[15px] font-semibold text-[#087F5B]"
+            class="w-full min-h-[44px] flex items-center justify-between text-[15px] font-semibold text-[#8A5E00]"
           >
             <span class="inline-flex items-center gap-2">
               <mat-icon>{{ editingId() ? 'edit' : 'add' }}</mat-icon>
@@ -81,10 +81,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
           </button>
 
           @if (showForm()) {
-            <form [formGroup]="form" (ngSubmit)="saveAddress()" class="space-y-3 pt-2 border-t border-[#E8EEEB]">
+            <form [formGroup]="form" (ngSubmit)="saveAddress()" class="space-y-3 pt-2 border-t border-[#E6E6DF]">
               @if (store.customerApi.hasLiveSession()) {
                 <div class="space-y-2">
-                  <label for="addr-search" class="block text-[12px] font-semibold text-[#17211D]">
+                  <label for="addr-search" class="block text-[12px] font-semibold text-[#111113]">
                     Search address (optional)
                   </label>
                   <input
@@ -92,18 +92,18 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     type="text"
                     [formControl]="locationSearchControl"
                     placeholder="Type street or estate to autofill"
-                    class="w-full h-[44px] px-3.5 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px]"
+                    class="w-full h-[44px] px-3.5 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px]"
                   />
                   @if (locationSuggestions().length > 0) {
-                    <div class="border border-[#E8EEEB] rounded-[12px] divide-y divide-[#E8EEEB] max-h-44 overflow-y-auto">
+                    <div class="border border-[#E6E6DF] rounded-[12px] divide-y divide-[#E6E6DF] max-h-44 overflow-y-auto">
                       @for (loc of locationSuggestions(); track loc.placeId) {
                         <button
                           type="button"
                           (click)="applySuggestion(loc)"
-                          class="w-full text-left px-3 py-2.5 text-[12px] hover:bg-[#E6F4EF]/50 transition-colors"
+                          class="w-full text-left px-3 py-2.5 text-[12px] hover:bg-[#FEF6D8]/50 transition-colors"
                         >
-                          <p class="font-semibold text-[#17211D] truncate">{{ loc.street || loc.formattedAddress }}</p>
-                          <p class="text-[#75827C] truncate">{{ loc.formattedAddress }}</p>
+                          <p class="font-semibold text-[#111113] truncate">{{ loc.street || loc.formattedAddress }}</p>
+                          <p class="text-[#5E5E64] truncate">{{ loc.formattedAddress }}</p>
                         </button>
                       }
                     </div>
@@ -112,11 +112,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
               }
 
               <div>
-                <label for="addr-label" class="block text-[12px] font-semibold text-[#17211D] mb-1">Label</label>
+                <label for="addr-label" class="block text-[12px] font-semibold text-[#111113] mb-1">Label</label>
                 <select
                   id="addr-label"
                   formControlName="label"
-                  class="w-full h-[48px] px-3 rounded-[12px] border border-[#E1E9E5] bg-white text-[14px]"
+                  class="w-full h-[48px] px-3 rounded-[12px] border border-[#DDDCD4] bg-white text-[14px]"
                 >
                   <option value="Home">Home</option>
                   <option value="Work">Work</option>
@@ -124,45 +124,45 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </select>
               </div>
               <div>
-                <label for="addr-street" class="block text-[12px] font-semibold text-[#17211D] mb-1">Street</label>
+                <label for="addr-street" class="block text-[12px] font-semibold text-[#111113] mb-1">Street</label>
                 <input
                   id="addr-street"
                   type="text"
                   formControlName="street"
                   placeholder="House & street name"
-                  class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
+                  class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
                 />
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label for="addr-area" class="block text-[12px] font-semibold text-[#17211D] mb-1">Area</label>
+                  <label for="addr-area" class="block text-[12px] font-semibold text-[#111113] mb-1">Area</label>
                   <input
                     id="addr-area"
                     type="text"
                     formControlName="area"
                     placeholder="Victoria Island"
-                    class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
+                    class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
                   />
                 </div>
                 <div>
-                  <label for="addr-city" class="block text-[12px] font-semibold text-[#17211D] mb-1">City</label>
+                  <label for="addr-city" class="block text-[12px] font-semibold text-[#111113] mb-1">City</label>
                   <input
                     id="addr-city"
                     type="text"
                     formControlName="city"
                     placeholder="Lagos"
-                    class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
+                    class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
                   />
                 </div>
               </div>
               <div>
-                <label for="addr-notes" class="block text-[12px] font-semibold text-[#17211D] mb-1">Instructions</label>
+                <label for="addr-notes" class="block text-[12px] font-semibold text-[#111113] mb-1">Instructions</label>
                 <input
                   id="addr-notes"
                   type="text"
                   formControlName="instructions"
                   placeholder="Gate code or landmarks"
-                  class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
+                  class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
                 />
               </div>
 
@@ -175,7 +175,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               <button
                 type="submit"
                 [disabled]="saving()"
-                class="w-full h-[48px] rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+                class="w-full h-[48px] rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">save</mat-icon>
                 <span>{{ saving() ? 'Saving...' : editingId() ? 'Update address' : 'Save address' }}</span>

@@ -12,28 +12,28 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoHeader, DesktopTopbar, ProviderCard],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-12">
+    <div class="min-h-screen bg-[#FAFAF7] pb-12">
       <app-desktop-topbar />
       <app-vokko-header title="Professionals" subtitle="Verified companies and specialists" backRoute="/" />
 
       <main class="max-w-6xl mx-auto px-5 lg:px-8 py-5 space-y-5">
         <div class="flex flex-col sm:flex-row gap-3">
           <div class="relative flex-1">
-            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#75827C] absolute left-3.5 top-3.5">
+            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#5E5E64] absolute left-3.5 top-3.5">
               search
             </mat-icon>
             <input
               type="search"
               [formControl]="searchControl"
               placeholder="Search provider name, category, or area"
-              class="w-full h-[48px] pl-10 pr-4 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+              class="w-full h-[48px] pl-10 pr-4 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
             />
           </div>
 
           <select
             [formControl]="sortControl"
             aria-label="Sort professionals"
-            class="h-[48px] px-3.5 rounded-[12px] bg-white border border-[#E1E9E5] text-[14px] font-medium text-[#17211D]"
+            class="h-[48px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] text-[14px] font-medium text-[#111113]"
           >
             <option value="recommended">Sort: Recommended</option>
             <option value="rating">Sort: Highest rated</option>
@@ -48,8 +48,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
             class="h-9 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0"
             [class]="
               selectedCategory() === 'all'
-                ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
             "
           >
             All services
@@ -60,8 +60,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
             class="h-9 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0"
             [class]="
               verifiedOnly()
-                ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
             "
           >
             Verified only
@@ -73,8 +73,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
               class="h-9 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0"
               [class]="
                 selectedCategory() === cat.id
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               {{ cat.name }}

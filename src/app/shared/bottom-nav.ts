@@ -17,27 +17,27 @@ import {NavMotion, NavTabKey} from './nav-motion';
   template: `
     <nav
       aria-label="Primary navigation"
-      class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E8EEEB] rounded-t-[22px] shadow-[0_-6px_24px_rgba(23,33,29,0.06)] pb-safe"
+      class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E6E6DF] rounded-t-[22px] shadow-[0_-6px_24px_rgba(17,17,19,0.06)] pb-safe"
     >
       <div class="grid grid-cols-5 h-[72px] max-w-lg mx-auto px-1.5">
         <!-- Home -->
         <a
           routerLink="/"
-          routerLinkActive="text-[#087F5B]"
+          routerLinkActive="text-[#8A5E00]"
           [routerLinkActiveOptions]="{exact: true}"
           #rlaHome="routerLinkActive"
           data-nav-tab="home"
           (click)="animateNav('home', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaHome.isActive ? 'text-[#087F5B]' : 'text-[#8E9A94] hover:text-[#17211D]'"
+          [class]="rlaHome.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaHome.isActive ? 'bg-[#E6F4EF]' : 'bg-transparent'"
+            [class]="rlaHome.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
-              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#087F5B]/20 opacity-0"
+              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
@@ -48,13 +48,13 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaHome.isActive ? 'font-bold text-[#087F5B]' : 'font-semibold'"
+            [class]="rlaHome.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Home
           </span>
           <span
             aria-hidden="true"
-            class="ig-indicator h-[3px] rounded-full bg-[#087F5B] transition-all duration-300"
+            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
             [class]="rlaHome.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
@@ -62,20 +62,20 @@ import {NavMotion, NavTabKey} from './nav-motion';
         <!-- Bookings -->
         <a
           routerLink="/bookings"
-          routerLinkActive="text-[#087F5B]"
+          routerLinkActive="text-[#8A5E00]"
           #rlaBookings="routerLinkActive"
           data-nav-tab="bookings"
           (click)="animateNav('bookings', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaBookings.isActive ? 'text-[#087F5B]' : 'text-[#8E9A94] hover:text-[#17211D]'"
+          [class]="rlaBookings.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaBookings.isActive ? 'bg-[#E6F4EF]' : 'bg-transparent'"
+            [class]="rlaBookings.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
-              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#087F5B]/20 opacity-0"
+              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
@@ -86,13 +86,13 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaBookings.isActive ? 'font-bold text-[#087F5B]' : 'font-semibold'"
+            [class]="rlaBookings.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Bookings
           </span>
           <span
             aria-hidden="true"
-            class="ig-indicator h-[3px] rounded-full bg-[#087F5B] transition-all duration-300"
+            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
             [class]="rlaBookings.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
@@ -100,20 +100,20 @@ import {NavMotion, NavTabKey} from './nav-motion';
         <!-- Activity -->
         <a
           routerLink="/activity"
-          routerLinkActive="text-[#087F5B]"
+          routerLinkActive="text-[#8A5E00]"
           #rlaActivity="routerLinkActive"
           data-nav-tab="activity"
           (click)="animateNav('activity', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaActivity.isActive ? 'text-[#087F5B]' : 'text-[#8E9A94] hover:text-[#17211D]'"
+          [class]="rlaActivity.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaActivity.isActive ? 'bg-[#E6F4EF]' : 'bg-transparent'"
+            [class]="rlaActivity.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
-              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#087F5B]/20 opacity-0"
+              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
@@ -123,7 +123,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
             </mat-icon>
             @if (store.unreadNotificationCount() > 0) {
               <span
-                class="ig-badge absolute -top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#087F5B] text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white z-20"
+                class="ig-badge absolute -top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#F5B800] text-black text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white z-20"
               >
                 {{ store.unreadNotificationCount() }}
               </span>
@@ -131,13 +131,13 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaActivity.isActive ? 'font-bold text-[#087F5B]' : 'font-semibold'"
+            [class]="rlaActivity.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Activity
           </span>
           <span
             aria-hidden="true"
-            class="ig-indicator h-[3px] rounded-full bg-[#087F5B] transition-all duration-300"
+            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
             [class]="rlaActivity.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
@@ -145,20 +145,20 @@ import {NavMotion, NavTabKey} from './nav-motion';
         <!-- Payments -->
         <a
           routerLink="/wallet"
-          routerLinkActive="text-[#087F5B]"
+          routerLinkActive="text-[#8A5E00]"
           #rlaWallet="routerLinkActive"
           data-nav-tab="wallet"
           (click)="animateNav('wallet', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaWallet.isActive ? 'text-[#087F5B]' : 'text-[#8E9A94] hover:text-[#17211D]'"
+          [class]="rlaWallet.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaWallet.isActive ? 'bg-[#E6F4EF]' : 'bg-transparent'"
+            [class]="rlaWallet.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
-              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#087F5B]/20 opacity-0"
+              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
@@ -169,41 +169,41 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaWallet.isActive ? 'font-bold text-[#087F5B]' : 'font-semibold'"
+            [class]="rlaWallet.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Payments
           </span>
           <span
             aria-hidden="true"
-            class="ig-indicator h-[3px] rounded-full bg-[#087F5B] transition-all duration-300"
+            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
             [class]="rlaWallet.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
 
-        <!-- Profile (Instagram-style mini circular user avatar ring) -->
+        <!-- Profile (mini circular user avatar ring) -->
         <a
           routerLink="/profile"
-          routerLinkActive="text-[#087F5B]"
+          routerLinkActive="text-[#8A5E00]"
           #rlaProfile="routerLinkActive"
           data-nav-tab="profile"
           (click)="animateNav('profile', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaProfile.isActive ? 'text-[#087F5B]' : 'text-[#8E9A94] hover:text-[#17211D]'"
+          [class]="rlaProfile.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaProfile.isActive ? 'bg-[#E6F4EF]' : 'bg-transparent'"
+            [class]="rlaProfile.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
-              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#087F5B]/20 opacity-0"
+              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
             ></span>
             <span
               class="relative z-10 w-[23px] h-[23px] rounded-full flex items-center justify-center text-[10px] font-extrabold transition-all duration-200 overflow-hidden"
               [class]="
                 rlaProfile.isActive
-                  ? 'bg-[#087F5B] text-white ring-2 ring-[#087F5B] ring-offset-2 ring-offset-[#E6F4EF]'
-                  : 'bg-[#EEF3F0] text-[#5C6A64] border border-[#DCE5E0]'
+                  ? 'bg-[#F5B800] text-black ring-2 ring-[#F5B800] ring-offset-2 ring-offset-[#FEF6D8]'
+                  : 'bg-[#ECECE5] text-[#47474D] border border-[#DFDFD7]'
               "
             >
               @if (store.profile().photoUrl) {
@@ -220,13 +220,13 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaProfile.isActive ? 'font-bold text-[#087F5B]' : 'font-semibold'"
+            [class]="rlaProfile.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Profile
           </span>
           <span
             aria-hidden="true"
-            class="ig-indicator h-[3px] rounded-full bg-[#087F5B] transition-all duration-300"
+            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
             [class]="rlaProfile.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>

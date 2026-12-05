@@ -33,26 +33,26 @@ import {
             </div>
 
             <div class="min-w-0 flex-1 space-y-1">
-              <h4 class="text-[19px] font-bold text-[#17211D] leading-snug">
+              <h4 class="text-[19px] font-bold text-[#111113] leading-snug">
                 {{ headline(currentLeg) }}
               </h4>
 
               <!-- Rider Assignment: ONLY rider's name + distance when live location is available -->
               @if (currentLeg.rider; as rider) {
-                <p class="text-[15px] font-semibold text-[#17211D]">
+                <p class="text-[15px] font-semibold text-[#111113]">
                   Rider: {{ rider.name }}
                 </p>
                 @if (currentLeg.liveLocationSupported && rider.distanceFromPickupKm !== undefined) {
-                  <p class="text-[14px] text-[#087F5B] font-medium tabular-nums">
+                  <p class="text-[14px] text-[#8A5E00] font-medium tabular-nums">
                     {{ rider.distanceFromPickupKm }} km away from your pickup location.
                   </p>
                 }
               } @else if (isPendingFinder(currentLeg.state)) {
-                <p class="text-[14px] text-[#5B6862]">
+                <p class="text-[14px] text-[#47474D]">
                   Waiting for a rider to confirm your pickup.
                 </p>
               } @else if (currentLeg.state === 'pickup_scheduled') {
-                <p class="text-[14px] text-[#5B6862]">
+                <p class="text-[14px] text-[#47474D]">
                   Pickup window: {{ currentLeg.scheduledWindowLabel }}
                 </p>
               }
@@ -65,7 +65,7 @@ import {
               type="button"
               [disabled]="!canRequestDispatch() || busy()"
               (click)="requestDispatch.emit()"
-              class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] disabled:bg-[#DCE8E2] disabled:text-[#75827C] text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] disabled:bg-[#E4DFC8] disabled:text-[#5E5E64] text-black text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <mat-icon class="!text-[20px] !w-5 !h-5">local_shipping</mat-icon>
               <span>
@@ -77,22 +77,22 @@ import {
               </span>
             </button>
             @if (!canRequestDispatch() && blockedReason()) {
-              <p class="text-[12px] text-[#75827C] text-center">{{ blockedReason() }}</p>
+              <p class="text-[12px] text-[#5E5E64] text-center">{{ blockedReason() }}</p>
             }
           }
         </div>
 
         <!-- PICKUP VERIFICATION PROMPT -->
         @if (showPickupPrompt(currentLeg)) {
-          <div class="rounded-[18px] bg-white border-2 border-[#087F5B] p-5 space-y-4">
+          <div class="rounded-[18px] bg-white border-2 border-[#F5B800] p-5 space-y-4">
             <div class="space-y-1">
-              <p class="text-[12px] font-bold uppercase tracking-[0.06em] text-[#087F5B]">
+              <p class="text-[12px] font-bold uppercase tracking-[0.06em] text-[#8A5E00]">
                 Pickup confirmation required
               </p>
-              <h4 class="text-[20px] font-bold text-[#17211D] leading-snug">
+              <h4 class="text-[20px] font-bold text-[#111113] leading-snug">
                 Has the rider picked up your items?
               </h4>
-              <p class="text-[13px] text-[#5B6862]">
+              <p class="text-[13px] text-[#47474D]">
                 Confirm only after handing over your items to {{ currentLeg.rider?.name }}. The rider cannot proceed with delivery until you confirm.
               </p>
             </div>
@@ -102,7 +102,7 @@ import {
                 type="button"
                 [disabled]="busy()"
                 (click)="verifyPickup.emit({confirmed: true})"
-                class="w-full min-h-[54px] px-4 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] disabled:opacity-60 text-white text-[15px] font-bold flex items-center justify-center gap-2 transition-colors"
+                class="w-full min-h-[54px] px-4 rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] disabled:opacity-60 text-black text-[15px] font-bold flex items-center justify-center gap-2 transition-colors"
               >
                 <mat-icon class="!text-[20px] !w-5 !h-5">check_circle</mat-icon>
                 <span>Yes, items picked up.</span>
@@ -123,22 +123,22 @@ import {
 
         <!-- DELIVERY VERIFICATION PROMPT -->
         @if (showDeliveryPrompt(currentLeg)) {
-          <div class="rounded-[18px] bg-white border-2 border-[#087F5B] p-5 space-y-4">
+          <div class="rounded-[18px] bg-white border-2 border-[#F5B800] p-5 space-y-4">
             <div class="space-y-1">
-              <p class="text-[12px] font-bold uppercase tracking-[0.06em] text-[#087F5B]">
+              <p class="text-[12px] font-bold uppercase tracking-[0.06em] text-[#8A5E00]">
                 Delivery confirmation required
               </p>
-              <h4 class="text-[20px] font-bold text-[#17211D] leading-snug">
+              <h4 class="text-[20px] font-bold text-[#111113] leading-snug">
                 Have you received your items?
               </h4>
-              <p class="text-[13px] text-[#5B6862]">
+              <p class="text-[13px] text-[#47474D]">
                 Confirming delivery verifies handover to {{ currentLeg.deliveryContact.name }} and authorizes rider payment release.
               </p>
             </div>
 
             @if (currentLeg.deliveryContact.isAlternateRecipient || currentLeg.legType === 'customer_to_provider') {
-              <div class="rounded-[12px] bg-[#F8FAF9] border border-[#E8EEEB] p-3 space-y-2">
-                <p class="text-[12px] font-semibold text-[#75827C]">Confirming as</p>
+              <div class="rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF] p-3 space-y-2">
+                <p class="text-[12px] font-semibold text-[#5E5E64]">Confirming as</p>
                 <div class="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -146,8 +146,8 @@ import {
                     class="min-h-[42px] px-3 rounded-[10px] border text-[12px] font-semibold truncate transition-colors"
                     [class]="
                       !confirmAsAlternate()
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-white border-[#E8EEEB] text-[#17211D]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#111113]'
                     "
                   >
                     {{ customerName() }}
@@ -158,8 +158,8 @@ import {
                     class="min-h-[42px] px-3 rounded-[10px] border text-[12px] font-semibold truncate transition-colors"
                     [class]="
                       confirmAsAlternate()
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-white border-[#E8EEEB] text-[#17211D]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#111113]'
                     "
                   >
                     {{ currentLeg.deliveryContact.name }}
@@ -173,7 +173,7 @@ import {
                 type="button"
                 [disabled]="busy()"
                 (click)="submitDeliveryConfirm(currentLeg, true)"
-                class="w-full min-h-[54px] px-4 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] disabled:opacity-60 text-white text-[15px] font-bold flex items-center justify-center gap-2 transition-colors"
+                class="w-full min-h-[54px] px-4 rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] disabled:opacity-60 text-black text-[15px] font-bold flex items-center justify-center gap-2 transition-colors"
               >
                 <mat-icon class="!text-[20px] !w-5 !h-5">task_alt</mat-icon>
                 <span>Yes, I have received my items.</span>
@@ -195,8 +195,8 @@ import {
         <!-- Honest Exception / Failure / Cancelled Message -->
         @if (currentLeg.state === 'dispatch_failed') {
           <div class="rounded-[16px] bg-[#FDECEC] border border-[#F5C2C2] p-4 space-y-3">
-            <p class="text-[15px] font-bold text-[#17211D]">Could not assign a rider</p>
-            <p class="text-[13px] text-[#5B6862]">
+            <p class="text-[15px] font-bold text-[#111113]">Could not assign a rider</p>
+            <p class="text-[13px] text-[#47474D]">
               {{ currentLeg.failureReason || 'The logistics partner could not confirm a rider.' }}
             </p>
             @if (canRequestDispatch()) {
@@ -213,9 +213,9 @@ import {
         }
 
         @if (currentLeg.state === 'dispatch_cancelled') {
-          <div class="rounded-[16px] bg-[#F8FAF9] border border-[#E8EEEB] p-4 space-y-3">
-            <p class="text-[15px] font-bold text-[#17211D]">Dispatch cancelled</p>
-            <p class="text-[13px] text-[#5B6862]">
+          <div class="rounded-[16px] bg-[#FAFAF7] border border-[#E6E6DF] p-4 space-y-3">
+            <p class="text-[15px] font-bold text-[#111113]">Dispatch cancelled</p>
+            <p class="text-[13px] text-[#47474D]">
               {{ currentLeg.cancellationReason || 'This dispatch was cancelled.' }}
             </p>
             @if (canRequestDispatch()) {
@@ -223,7 +223,7 @@ import {
                 type="button"
                 [disabled]="busy()"
                 (click)="requestDispatch.emit()"
-                class="w-full h-[48px] rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold"
+                class="w-full h-[48px] rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold"
               >
                 Request a new rider
               </button>
@@ -234,15 +234,15 @@ import {
         @if (currentLeg.activeException; as ex) {
           <div class="rounded-[16px] bg-[#FFF5DF] border border-[#EED9A5] p-4 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <p class="text-[14px] font-bold text-[#17211D]">Support resolution active</p>
+              <p class="text-[14px] font-bold text-[#111113]">Support resolution active</p>
               @if (ex.supportTicketRef) {
                 <span class="text-[12px] font-bold text-[#C78316] tabular-nums">
                   {{ ex.supportTicketRef }}
                 </span>
               }
             </div>
-            <p class="text-[13px] text-[#5B6862]">{{ ex.summary }}</p>
-            <p class="text-[12px] font-semibold text-[#17211D]">
+            <p class="text-[13px] text-[#47474D]">{{ ex.summary }}</p>
+            <p class="text-[12px] font-semibold text-[#111113]">
               Payout status: {{ payoutLabel(currentLeg.payout.payoutStatus) }}
             </p>
           </div>
@@ -255,14 +255,14 @@ import {
           currentLeg.deliveryVerification.status === 'verified' ||
           currentLeg.deliveryVerification.status === 'support_override'
         ) {
-          <div class="rounded-[16px] bg-[#F8FAF9] border border-[#E8EEEB] p-4 space-y-2 text-[13px]">
+          <div class="rounded-[16px] bg-[#FAFAF7] border border-[#E6E6DF] p-4 space-y-2 text-[13px]">
             @if (
               currentLeg.pickupVerification.status === 'verified' ||
               currentLeg.pickupVerification.status === 'support_override'
             ) {
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[#5B6862] inline-flex items-center gap-1.5">
-                  <mat-icon class="!text-[16px] !w-4 !h-4 text-[#087F5B]">check_circle</mat-icon>
+                <span class="text-[#47474D] inline-flex items-center gap-1.5">
+                  <mat-icon class="!text-[16px] !w-4 !h-4 text-[#8A5E00]">check_circle</mat-icon>
                   <span>
                     Pickup {{
                       currentLeg.pickupVerification.status === 'support_override'
@@ -271,7 +271,7 @@ import {
                     }}
                   </span>
                 </span>
-                <span class="font-semibold text-[#17211D] tabular-nums">
+                <span class="font-semibold text-[#111113] tabular-nums">
                   {{ currentLeg.pickupVerification.confirmedAt }}
                 </span>
               </div>
@@ -282,26 +282,26 @@ import {
               currentLeg.deliveryVerification.status === 'support_override'
             ) {
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[#5B6862] inline-flex items-center gap-1.5">
-                  <mat-icon class="!text-[16px] !w-4 !h-4 text-[#087F5B]">verified</mat-icon>
+                <span class="text-[#47474D] inline-flex items-center gap-1.5">
+                  <mat-icon class="!text-[16px] !w-4 !h-4 text-[#8A5E00]">verified</mat-icon>
                   <span>
                     Received by {{ currentLeg.deliveryVerification.confirmedByName }}
                   </span>
                 </span>
-                <span class="font-semibold text-[#17211D] tabular-nums">
+                <span class="font-semibold text-[#111113] tabular-nums">
                   {{ currentLeg.deliveryVerification.deliveryReference }}
                 </span>
               </div>
 
-              <div class="pt-2 border-t border-[#E8EEEB] flex items-center justify-between gap-2">
+              <div class="pt-2 border-t border-[#E6E6DF] flex items-center justify-between gap-2">
                 <div>
-                  <p class="text-[12px] font-semibold text-[#17211D]">
+                  <p class="text-[12px] font-semibold text-[#111113]">
                     Rider fee: ₦{{ currentLeg.payout.agreedRiderFee.toLocaleString('en-NG') }}
                   </p>
-                  <p class="text-[12px] text-[#5B6862]">
+                  <p class="text-[12px] text-[#47474D]">
                     {{ payoutLabel(currentLeg.payout.payoutStatus) }}
                     @if (currentLeg.payout.transactionReference) {
-                      <span class="tabular-nums font-semibold text-[#087F5B]">
+                      <span class="tabular-nums font-semibold text-[#8A5E00]">
                         · {{ currentLeg.payout.transactionReference }}
                       </span>
                     }
@@ -313,7 +313,7 @@ import {
                     type="button"
                     [disabled]="busy()"
                     (click)="releasePayout.emit()"
-                    class="min-h-[40px] px-3.5 rounded-[10px] bg-[#087F5B] hover:bg-[#066447] text-white text-[12px] font-semibold shrink-0"
+                    class="min-h-[40px] px-3.5 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[12px] font-semibold shrink-0"
                   >
                     Release payout
                   </button>
@@ -329,7 +329,7 @@ import {
             <button
               type="button"
               (click)="showControls.set(!showControls())"
-              class="text-[12px] font-semibold text-[#75827C] hover:text-[#087F5B] inline-flex items-center gap-1"
+              class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00] inline-flex items-center gap-1"
             >
               <mat-icon class="!text-[16px] !w-4 !h-4">
                 {{ showControls() ? 'expand_less' : 'tune' }}
@@ -338,9 +338,9 @@ import {
             </button>
 
             @if (showControls()) {
-              <div class="mt-2.5 rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] p-3.5 space-y-3">
+              <div class="mt-2.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] p-3.5 space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[12px] font-semibold text-[#17211D]">
+                  <span class="text-[12px] font-semibold text-[#111113]">
                     Logistics API & Payout Gate ({{ currentLeg.dispatchId }})
                   </span>
                   <button
@@ -349,8 +349,8 @@ import {
                     class="text-[11px] font-semibold px-2.5 py-1 rounded-[8px] border"
                     [class]="
                       preferLiveDistance()
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                     "
                   >
                     Live distance: {{ preferLiveDistance() ? 'On' : 'Off' }}
@@ -364,7 +364,7 @@ import {
                         type="button"
                         [disabled]="busy()"
                         (click)="emitSimulated(nextEvt)"
-                        class="min-h-[38px] px-3 rounded-[10px] bg-[#087F5B] text-white text-[12px] font-semibold"
+                        class="min-h-[38px] px-3 rounded-[10px] bg-[#F5B800] text-black text-[12px] font-semibold"
                       >
                         {{ nextEventLabel(nextEvt) }}
                       </button>
@@ -373,7 +373,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="emitSimulated('in_transit')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#17211D] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#111113] text-[12px] font-semibold"
                     >
                       Attempt departure
                     </button>
@@ -381,7 +381,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="releasePayout.emit()"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#17211D] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#111113] text-[12px] font-semibold"
                     >
                       Attempt payout
                     </button>
@@ -389,7 +389,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="emitSimulated('customer_unavailable')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#75827C] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
                     >
                       Customer unavailable
                     </button>
@@ -397,7 +397,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="emitSimulated('pickup_timeout')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#75827C] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
                     >
                       Pickup timeout
                     </button>
@@ -405,7 +405,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="emitSimulated('recipient_refused')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#75827C] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
                     >
                       Recipient refused
                     </button>
@@ -413,7 +413,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="emitSimulated('recipient_unreachable')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#75827C] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
                     >
                       Recipient unreachable
                     </button>
@@ -421,7 +421,7 @@ import {
                       type="button"
                       [disabled]="busy()"
                       (click)="emitSimulated('delivery_timeout')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#75827C] text-[12px] font-semibold"
+                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
                     >
                       Delivery timeout
                     </button>
@@ -438,8 +438,8 @@ import {
 
                 <!-- Authorized Support Override with mandatory audit record -->
                 @if (currentLeg.activeException || currentLeg.state === 'awaiting_pickup_confirmation' || currentLeg.state === 'awaiting_delivery_confirmation') {
-                  <div class="pt-2.5 border-t border-[#E8EEEB] space-y-2">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#75827C]">
+                  <div class="pt-2.5 border-t border-[#E6E6DF] space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5E5E64]">
                       Authorized support override (logged to audit record)
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -449,7 +449,7 @@ import {
                         [value]="overrideAgentName()"
                         (input)="onAgentInput($event)"
                         placeholder="Support agent name"
-                        class="h-[40px] px-3 rounded-[10px] bg-white border border-[#E1E9E5] text-[12px]"
+                        class="h-[40px] px-3 rounded-[10px] bg-white border border-[#DDDCD4] text-[12px]"
                       />
                       <input
                         type="text"
@@ -457,7 +457,7 @@ import {
                         [value]="overrideReason()"
                         (input)="onReasonInput($event)"
                         placeholder="Audit reason (min 8 chars)"
-                        class="h-[40px] px-3 rounded-[10px] bg-white border border-[#E1E9E5] text-[12px]"
+                        class="h-[40px] px-3 rounded-[10px] bg-white border border-[#DDDCD4] text-[12px]"
                       />
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -466,7 +466,7 @@ import {
                           type="button"
                           [disabled]="busy()"
                           (click)="emitSupportOverride('pickup_override')"
-                          class="min-h-[38px] px-3 rounded-[10px] bg-[#17211D] text-white text-[12px] font-semibold"
+                          class="min-h-[38px] px-3 rounded-[10px] bg-[#111113] text-white text-[12px] font-semibold"
                         >
                           Record pickup override
                         </button>
@@ -476,7 +476,7 @@ import {
                           type="button"
                           [disabled]="busy()"
                           (click)="emitSupportOverride('delivery_override')"
-                          class="min-h-[38px] px-3 rounded-[10px] bg-[#17211D] text-white text-[12px] font-semibold"
+                          class="min-h-[38px] px-3 rounded-[10px] bg-[#111113] text-white text-[12px] font-semibold"
                         >
                           Record delivery override
                         </button>
@@ -486,10 +486,10 @@ import {
                 }
 
                 @if (currentLeg.auditTrail.length > 0) {
-                  <div class="pt-2 border-t border-[#E8EEEB] space-y-1">
-                    <p class="text-[11px] font-semibold text-[#75827C]">Support audit records</p>
+                  <div class="pt-2 border-t border-[#E6E6DF] space-y-1">
+                    <p class="text-[11px] font-semibold text-[#5E5E64]">Support audit records</p>
                     @for (aud of currentLeg.auditTrail; track aud.id) {
-                      <p class="text-[11px] text-[#17211D]">
+                      <p class="text-[11px] text-[#111113]">
                         {{ aud.timestamp }} · {{ aud.supportTicketRef }} · {{ aud.actorName }}: {{ aud.reason }}
                       </p>
                     }
@@ -711,18 +711,18 @@ export class LogisticsLegCard {
 
   statusCardClass(state: CustomerLogisticsState): string {
     if (state === 'dispatch_failed') return 'bg-[#FDECEC]/60 border-[#F5C2C2]';
-    if (state === 'dispatch_cancelled') return 'bg-[#F8FAF9] border-[#E8EEEB]';
+    if (state === 'dispatch_cancelled') return 'bg-[#FAFAF7] border-[#E6E6DF]';
     if (state === 'exception_review') return 'bg-[#FFF5DF]/70 border-[#EED9A5]';
     if (state === 'items_delivered_to_provider' || state === 'items_delivered_to_recipient') {
-      return 'bg-[#E9F7EF] border-[#B7E4D4]';
+      return 'bg-[#FEF9E2] border-[#FDE68A]';
     }
-    return 'bg-[#E6F4EF]/60 border-[#B7E4D4]';
+    return 'bg-[#FEF6D8]/60 border-[#FDE68A]';
   }
 
   statusIconBoxClass(state: CustomerLogisticsState): string {
     if (state === 'dispatch_failed') return 'bg-white text-[#D64545]';
-    if (state === 'dispatch_cancelled') return 'bg-white text-[#75827C]';
+    if (state === 'dispatch_cancelled') return 'bg-white text-[#5E5E64]';
     if (state === 'exception_review' || state === 'finding_rider') return 'bg-white text-[#C78316]';
-    return 'bg-white text-[#087F5B]';
+    return 'bg-white text-[#8A5E00]';
   }
 }

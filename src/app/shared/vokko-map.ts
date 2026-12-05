@@ -58,7 +58,7 @@ export function coordsForArea(area: string): MapCoordinate {
   imports: [MatIconModule],
   template: `
     <div
-      class="relative w-full overflow-hidden select-none border border-[#E8EEEB]"
+      class="relative w-full overflow-hidden select-none border border-[#E6E6DF]"
       [class]="containerClass()"
     >
       <!-- Vector Map Canvas (Gokada-inspired Lagos grid + lagoon) -->
@@ -74,18 +74,18 @@ export function coordsForArea(area: string): MapCoordinate {
           y="0"
           width="100"
           height="100"
-          [attr.fill]="store.darkMode() ? '#0F1A15' : '#EEF4F1'"
+          [attr.fill]="store.darkMode() ? '#111114' : '#F3F3EE'"
         />
 
         <!-- Lagoon / Waterway -->
         <path
           d="M -5 54 Q 25 50 48 56 T 105 50 L 105 60 Q 74 64 46 61 T -5 62 Z"
-          [attr.fill]="store.darkMode() ? '#09242C' : '#D5E9F0'"
+          [attr.fill]="store.darkMode() ? '#0E1924' : '#DCEBF2'"
         />
         <!-- Atlantic Coast Bottom -->
         <path
           d="M -5 82 Q 35 76 70 80 T 105 78 L 105 105 L -5 105 Z"
-          [attr.fill]="store.darkMode() ? '#09242C' : '#D5E9F0'"
+          [attr.fill]="store.darkMode() ? '#0E1924' : '#DCEBF2'"
         />
 
         <!-- Urban Land Parcels / Parks -->
@@ -95,7 +95,7 @@ export function coordsForArea(area: string): MapCoordinate {
           width="24"
           height="18"
           rx="2.5"
-          [attr.fill]="store.darkMode() ? '#13241D' : '#E3ECE7'"
+          [attr.fill]="store.darkMode() ? '#1A1A20' : '#EAEAE2'"
         />
         <rect
           x="48"
@@ -103,7 +103,7 @@ export function coordsForArea(area: string): MapCoordinate {
           width="26"
           height="16"
           rx="3"
-          [attr.fill]="store.darkMode() ? '#13241D' : '#E2ECE6'"
+          [attr.fill]="store.darkMode() ? '#1A1A20' : '#EAEAE2'"
         />
         <rect
           x="46"
@@ -111,12 +111,12 @@ export function coordsForArea(area: string): MapCoordinate {
           width="42"
           height="14"
           rx="3"
-          [attr.fill]="store.darkMode() ? '#13241D' : '#E2ECE6'"
+          [attr.fill]="store.darkMode() ? '#1A1A20' : '#EAEAE2'"
         />
 
         <!-- Secondary Streets -->
         <g
-          [attr.stroke]="store.darkMode() ? '#1B2D25' : '#DCE6E1'"
+          [attr.stroke]="store.darkMode() ? '#23232A' : '#DFDFD6'"
           stroke-width="0.7"
           fill="none"
         >
@@ -135,7 +135,7 @@ export function coordsForArea(area: string): MapCoordinate {
 
         <!-- Primary Expressways & Bridges -->
         <g
-          [attr.stroke]="store.darkMode() ? '#243D33' : '#FFFFFF'"
+          [attr.stroke]="store.darkMode() ? '#32323A' : '#FFFFFF'"
           stroke-width="1.6"
           stroke-linecap="round"
           fill="none"
@@ -147,8 +147,8 @@ export function coordsForArea(area: string): MapCoordinate {
 
         <!-- Bridge Overlays -->
         <g
-          [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
-          stroke-opacity="0.24"
+          [attr.stroke]="store.darkMode() ? '#FACC15' : '#F5B800'"
+          stroke-opacity="0.32"
           stroke-width="1.2"
           stroke-dasharray="1.5 1.5"
           fill="none"
@@ -162,7 +162,7 @@ export function coordsForArea(area: string): MapCoordinate {
           <path
             [attr.d]="pathD"
             fill="none"
-            [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
+            [attr.stroke]="store.darkMode() ? '#FACC15' : '#F5B800'"
             stroke-width="1.8"
             stroke-linecap="round"
             stroke-dasharray="2.4 1.6"
@@ -172,7 +172,7 @@ export function coordsForArea(area: string): MapCoordinate {
         <!-- Subtle Area Labels -->
         <g
           class="text-[2.6px] font-semibold"
-          [attr.fill]="store.darkMode() ? '#688277' : '#7A8C84'"
+          [attr.fill]="store.darkMode() ? '#7A7A85' : '#6E6E75'"
         >
           <text x="22" y="16">Ikeja</text>
           <text x="41" y="33">Yaba</text>
@@ -195,8 +195,8 @@ export function coordsForArea(area: string): MapCoordinate {
             [style.top.%]="spot.y"
             [class]="
               pickupPin().area === spot.area
-                ? 'bg-[#087F5B] text-white border-[#087F5B] z-20 scale-105'
-                : 'bg-white/95 text-[#17211D] border-[#DCE8E2] hover:border-[#087F5B] z-10'
+                ? 'bg-[#F5B800] text-black border-[#F5B800] z-20 scale-105 font-bold'
+                : 'bg-white/95 text-[#111113] border-[#E4DFC8] hover:border-[#F5B800] z-10'
             "
           >
             {{ spot.short }}
@@ -210,10 +210,10 @@ export function coordsForArea(area: string): MapCoordinate {
         [style.left.%]="pickupPin().x"
         [style.top.%]="pickupPin().y"
       >
-        <div class="px-2 py-0.5 rounded-md bg-[#17211D] text-white text-[10px] font-bold shadow-sm whitespace-nowrap mb-1">
+        <div class="px-2 py-0.5 rounded-md bg-[#111113] text-[#FACC15] text-[10px] font-bold shadow-sm whitespace-nowrap mb-1 border border-[#F5B800]/30">
           {{ pickupPin().label }}
         </div>
-        <div class="w-4 h-4 rounded-full bg-[#087F5B] ring-4 ring-[#087F5B]/25 border-2 border-white shadow-md"></div>
+        <div class="w-4 h-4 rounded-full bg-[#F5B800] ring-4 ring-[#F5B800]/25 border-2 border-[#111113] shadow-md"></div>
       </div>
 
       <!-- Destination Pin (Tracking Mode when live route or destination known) -->
@@ -223,10 +223,10 @@ export function coordsForArea(area: string): MapCoordinate {
           [style.left.%]="dest.x"
           [style.top.%]="dest.y"
         >
-          <div class="px-2 py-0.5 rounded-md bg-white border border-[#DCE8E2] text-[#17211D] text-[10px] font-bold shadow-sm whitespace-nowrap mb-1">
+          <div class="px-2 py-0.5 rounded-md bg-white border border-[#E4DFC8] text-[#111113] text-[10px] font-bold shadow-sm whitespace-nowrap mb-1">
             {{ dest.label }}
           </div>
-          <div class="w-3.5 h-3.5 rounded-[4px] bg-[#17211D] border-2 border-white shadow-md"></div>
+          <div class="w-3.5 h-3.5 rounded-[4px] bg-[#111113] border-2 border-[#F5B800] shadow-md"></div>
         </div>
       }
 
@@ -246,15 +246,15 @@ export function coordsForArea(area: string): MapCoordinate {
               class="px-2.5 py-1 rounded-[10px] text-[11px] font-extrabold tabular-nums shadow-md border whitespace-nowrap"
               [class]="
                 prov.selected
-                  ? 'bg-[#087F5B] text-white border-white'
-                  : 'bg-white text-[#17211D] border-[#DCE8E2]'
+                  ? 'bg-[#F5B800] text-black border-[#111113]'
+                  : 'bg-white text-[#111113] border-[#E4DFC8]'
               "
             >
               {{ prov.priceLabel }}
             </span>
             <span
               class="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-extrabold border-2 border-white shadow"
-              [class]="prov.selected ? 'bg-[#17211D] text-white' : 'bg-[#087F5B] text-white'"
+              [class]="prov.selected ? 'bg-[#111113] text-[#FACC15]' : 'bg-[#F5B800] text-black'"
             >
               {{ prov.initials }}
             </span>
@@ -270,14 +270,14 @@ export function coordsForArea(area: string): MapCoordinate {
           [style.top.%]="rider.y"
         >
           @if (rider.etaMinutes) {
-            <span class="px-2 py-0.5 rounded-md bg-[#087F5B] text-white text-[10px] font-bold shadow mb-1 whitespace-nowrap tabular-nums">
+            <span class="px-2 py-0.5 rounded-md bg-[#F5B800] text-black text-[10px] font-bold shadow mb-1 whitespace-nowrap tabular-nums">
               {{ rider.etaMinutes }} min
             </span>
           }
-          <div class="w-9 h-9 rounded-full bg-[#087F5B] text-white border-2 border-white shadow-lg flex items-center justify-center">
+          <div class="w-9 h-9 rounded-full bg-[#F5B800] text-black border-2 border-[#111113] shadow-lg flex items-center justify-center">
             <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">two_wheeler</mat-icon>
           </div>
-          <span class="mt-0.5 px-1.5 py-0.2 rounded bg-white/95 text-[#17211D] text-[10px] font-bold shadow-sm border border-[#E8EEEB] whitespace-nowrap">
+          <span class="mt-0.5 px-1.5 py-0.2 rounded bg-white/95 text-[#111113] text-[10px] font-bold shadow-sm border border-[#E6E6DF] whitespace-nowrap">
             {{ rider.name }}
           </span>
         </div>
@@ -286,7 +286,7 @@ export function coordsForArea(area: string): MapCoordinate {
       <!-- Optional Unavailable Live Tracking Overlay Badge (honest fallback) -->
       @if (unavailableMessage(); as msg) {
         <div class="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none z-20">
-          <div class="px-3 py-1.5 rounded-[10px] bg-white/92 backdrop-blur-sm border border-[#E8EEEB] text-[12px] font-semibold text-[#75827C] shadow-sm">
+          <div class="px-3 py-1.5 rounded-[10px] bg-white/92 backdrop-blur-sm border border-[#E6E6DF] text-[12px] font-semibold text-[#5E5E64] shadow-sm">
             {{ msg }}
           </div>
         </div>

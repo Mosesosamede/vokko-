@@ -12,26 +12,26 @@ import {ServiceCard} from '../../shared/service-card';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, RouterLink, ServiceCard, ProviderCard],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9]">
-      <header class="sticky top-0 z-30 bg-white border-b border-[#E8EEEB]">
+    <div class="min-h-screen bg-[#FAFAF7]">
+      <header class="sticky top-0 z-30 bg-white border-b border-[#E6E6DF]">
         <div class="max-w-5xl mx-auto px-5 py-3 flex items-center gap-2.5">
           <a
             routerLink="/"
             aria-label="Back to home"
-            class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#17211D] hover:bg-[#E6F4EF]"
+            class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#111113] hover:bg-[#FEF6D8]"
           >
             <mat-icon>arrow_back</mat-icon>
           </a>
 
           <div class="relative flex-1">
-            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#75827C] absolute left-3.5 top-3.5">
+            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#5E5E64] absolute left-3.5 top-3.5">
               search
             </mat-icon>
             <input
               type="search"
               [formControl]="searchControl"
               placeholder="Search services or providers"
-              class="w-full h-[48px] pl-10 pr-4 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[14px]"
+              class="w-full h-[48px] pl-10 pr-4 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[14px]"
             />
           </div>
 
@@ -39,8 +39,8 @@ import {ServiceCard} from '../../shared/service-card';
             type="button"
             (click)="showFilters.set(!showFilters())"
             aria-label="Toggle search filters"
-            class="min-h-[48px] min-w-[48px] rounded-[12px] border border-[#E8EEEB] flex items-center justify-center transition-colors"
-            [class]="showFilters() ? 'bg-[#E6F4EF] text-[#087F5B] border-[#087F5B]' : 'bg-white text-[#17211D]'"
+            class="min-h-[48px] min-w-[48px] rounded-[12px] border border-[#E6E6DF] flex items-center justify-center transition-colors"
+            [class]="showFilters() ? 'bg-[#FEF6D8] text-[#8A5E00] border-[#F5B800]' : 'bg-white text-[#111113]'"
           >
             <mat-icon>tune</mat-icon>
           </button>
@@ -54,8 +54,8 @@ import {ServiceCard} from '../../shared/service-card';
               class="h-9 px-3.5 rounded-full text-[12px] font-semibold border transition-colors"
               [class]="
                 verifiedOnly()
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               Verified providers only
@@ -66,8 +66,8 @@ import {ServiceCard} from '../../shared/service-card';
               class="h-9 px-3.5 rounded-full text-[12px] font-semibold border transition-colors"
               [class]="
                 highRatedOnly()
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               Rating 4.8+
@@ -81,11 +81,11 @@ import {ServiceCard} from '../../shared/service-card';
           @if (store.recentSearches().length > 0) {
             <section class="space-y-3">
               <div class="flex items-center justify-between">
-                <h2 class="text-[16px] font-semibold text-[#17211D]">Recent searches</h2>
+                <h2 class="text-[16px] font-semibold text-[#111113]">Recent searches</h2>
                 <button
                   type="button"
                   (click)="store.clearRecentSearches()"
-                  class="min-h-[44px] px-2 text-[13px] font-semibold text-[#75827C] hover:text-[#17211D]"
+                  class="min-h-[44px] px-2 text-[13px] font-semibold text-[#5E5E64] hover:text-[#111113]"
                 >
                   Clear
                 </button>
@@ -95,9 +95,9 @@ import {ServiceCard} from '../../shared/service-card';
                   <button
                     type="button"
                     (click)="applyTerm(term)"
-                    class="h-10 px-3.5 rounded-full bg-white border border-[#E8EEEB] text-[13px] text-[#17211D] hover:border-[#087F5B] inline-flex items-center gap-1.5"
+                    class="h-10 px-3.5 rounded-full bg-white border border-[#E6E6DF] text-[13px] text-[#111113] hover:border-[#F5B800] inline-flex items-center gap-1.5"
                   >
-                    <mat-icon class="!text-[16px] !w-4 !h-4 text-[#75827C]">history</mat-icon>
+                    <mat-icon class="!text-[16px] !w-4 !h-4 text-[#5E5E64]">history</mat-icon>
                     <span>{{ term }}</span>
                   </button>
                 }
@@ -106,13 +106,13 @@ import {ServiceCard} from '../../shared/service-card';
           }
 
           <section class="space-y-3">
-            <h2 class="text-[16px] font-semibold text-[#17211D]">Popular searches</h2>
+            <h2 class="text-[16px] font-semibold text-[#111113]">Popular searches</h2>
             <div class="flex flex-wrap gap-2">
               @for (term of store.popularSearches(); track term) {
                 <button
                   type="button"
                   (click)="applyTerm(term)"
-                  class="h-10 px-3.5 rounded-full bg-white border border-[#E8EEEB] text-[13px] text-[#17211D] hover:border-[#087F5B]"
+                  class="h-10 px-3.5 rounded-full bg-white border border-[#E6E6DF] text-[13px] text-[#111113] hover:border-[#F5B800]"
                 >
                   {{ term }}
                 </button>
@@ -121,17 +121,17 @@ import {ServiceCard} from '../../shared/service-card';
           </section>
 
           <section class="space-y-3">
-            <h2 class="text-[16px] font-semibold text-[#17211D]">Suggested categories</h2>
+            <h2 class="text-[16px] font-semibold text-[#111113]">Suggested categories</h2>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               @for (cat of store.categories(); track cat.id) {
                 <a
                   [routerLink]="['/categories', cat.id]"
-                  class="bg-white border border-[#E8EEEB] hover:border-[#087F5B] rounded-[14px] p-3.5 flex items-center gap-3"
+                  class="bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[14px] p-3.5 flex items-center gap-3"
                 >
-                  <div class="w-10 h-10 rounded-[10px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                  <div class="w-10 h-10 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                     <mat-icon class="!text-[20px] !w-5 !h-5">{{ cat.icon }}</mat-icon>
                   </div>
-                  <span class="text-[13px] font-semibold text-[#17211D]">{{ cat.name }}</span>
+                  <span class="text-[13px] font-semibold text-[#111113]">{{ cat.name }}</span>
                 </a>
               }
             </div>
@@ -140,14 +140,14 @@ import {ServiceCard} from '../../shared/service-card';
           <!-- Matching Categories -->
           @if (matchingCategories().length > 0) {
             <section class="space-y-3">
-              <h2 class="text-[16px] font-semibold text-[#17211D]">Categories</h2>
+              <h2 class="text-[16px] font-semibold text-[#111113]">Categories</h2>
               <div class="flex flex-wrap gap-2.5">
                 @for (cat of matchingCategories(); track cat.id) {
                   <a
                     [routerLink]="['/categories', cat.id]"
-                    class="h-11 px-4 rounded-[12px] bg-white border border-[#E8EEEB] hover:border-[#087F5B] inline-flex items-center gap-2 text-[14px] font-semibold text-[#17211D]"
+                    class="h-11 px-4 rounded-[12px] bg-white border border-[#E6E6DF] hover:border-[#F5B800] inline-flex items-center gap-2 text-[14px] font-semibold text-[#111113]"
                   >
-                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#087F5B]">{{ cat.icon }}</mat-icon>
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">{{ cat.icon }}</mat-icon>
                     <span>{{ cat.name }}</span>
                   </a>
                 }
@@ -157,7 +157,7 @@ import {ServiceCard} from '../../shared/service-card';
 
           <!-- Matching Services -->
           <section class="space-y-3">
-            <h2 class="text-[16px] font-semibold text-[#17211D]">
+            <h2 class="text-[16px] font-semibold text-[#111113]">
               Services ({{ matchingServices().length }})
             </h2>
             @if (matchingServices().length > 0) {
@@ -167,13 +167,13 @@ import {ServiceCard} from '../../shared/service-card';
                 }
               </div>
             } @else {
-              <p class="text-[14px] text-[#75827C]">No matching services found for "{{ query() }}".</p>
+              <p class="text-[14px] text-[#5E5E64]">No matching services found for "{{ query() }}".</p>
             }
           </section>
 
           <!-- Matching Provider Brands -->
           <section class="space-y-3">
-            <h2 class="text-[16px] font-semibold text-[#17211D]">
+            <h2 class="text-[16px] font-semibold text-[#111113]">
               Provider brands ({{ matchingProviders().length }})
             </h2>
             @if (matchingProviders().length > 0) {
@@ -187,7 +187,7 @@ import {ServiceCard} from '../../shared/service-card';
                 }
               </div>
             } @else {
-              <p class="text-[14px] text-[#75827C]">No matching provider brands found.</p>
+              <p class="text-[14px] text-[#5E5E64]">No matching provider brands found.</p>
             }
           </section>
         }

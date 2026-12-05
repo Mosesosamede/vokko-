@@ -12,7 +12,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-16">
+    <div class="min-h-screen bg-[#FAFAF7] pb-16">
       <app-vokko-header
         title="Provider receiving portal"
         subtitle="Confirm incoming items & request return riders"
@@ -21,13 +21,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
       <main class="max-w-3xl mx-auto px-5 py-6 space-y-6">
         <!-- Facility Switcher -->
-        <section class="bg-white border border-[#E8EEEB] rounded-[18px] p-4 space-y-2.5">
+        <section class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-[12px] font-semibold text-[#75827C]">Viewing facility</p>
+            <p class="text-[12px] font-semibold text-[#5E5E64]">Viewing facility</p>
             <button
               type="button"
               (click)="refresh()"
-              class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1"
+              class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1"
             >
               <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">refresh</mat-icon>
               <span>Refresh</span>
@@ -40,8 +40,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
               class="min-h-[38px] px-3.5 rounded-[11px] border text-[13px] font-semibold whitespace-nowrap shrink-0"
               [class]="
                 selectedProviderId() === 'all'
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               All facilities
@@ -53,8 +53,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 class="min-h-[38px] px-3.5 rounded-[11px] border text-[13px] font-semibold whitespace-nowrap shrink-0"
                 [class]="
                   selectedProviderId() === prov.id
-                    ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                    : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C]'
+                    ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                    : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64]'
                 "
               >
                 {{ prov.name }}
@@ -65,18 +65,18 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
         <!-- Arrivals Awaiting Provider Confirmation -->
         <section class="space-y-3">
-          <h2 class="text-[17px] font-bold text-[#17211D]">
+          <h2 class="text-[17px] font-bold text-[#111113]">
             Incoming rider arrivals ({{ awaitingConfirmationItems().length }})
           </h2>
 
           @for (item of awaitingConfirmationItems(); track item.booking.id) {
-            <article class="bg-white border-2 border-[#087F5B]/35 rounded-[20px] p-5 shadow-[0_4px_18px_rgba(8,127,91,0.08)] space-y-4">
+            <article class="bg-white border-2 border-[#F5B800]/35 rounded-[20px] p-5 shadow-[0_4px_18px_rgba(245,184,0,0.08)] space-y-4">
               <div class="flex items-start justify-between gap-3">
                 <div class="space-y-1">
-                  <p class="text-[12px] font-bold text-[#087F5B]">
+                  <p class="text-[12px] font-bold text-[#8A5E00]">
                     A rider has arrived with a customer's order.
                   </p>
-                  <h3 class="text-[19px] font-extrabold text-[#17211D]">
+                  <h3 class="text-[19px] font-extrabold text-[#111113]">
                     Have you received the customer's items?
                   </h3>
                 </div>
@@ -87,24 +87,24 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 }
               </div>
 
-              <div class="grid grid-cols-2 gap-3 p-3.5 rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] text-[13px]">
+              <div class="grid grid-cols-2 gap-3 p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] text-[13px]">
                 <div>
-                  <p class="text-[11px] font-semibold text-[#75827C]">Customer's name</p>
-                  <p class="font-bold text-[#17211D] mt-0.5">{{ store.profile().fullName }}</p>
+                  <p class="text-[11px] font-semibold text-[#5E5E64]">Customer's name</p>
+                  <p class="font-bold text-[#111113] mt-0.5">{{ store.profile().fullName }}</p>
                 </div>
                 <div>
-                  <p class="text-[11px] font-semibold text-[#75827C]">Rider's name</p>
-                  <p class="font-bold text-[#17211D] mt-0.5">
+                  <p class="text-[11px] font-semibold text-[#5E5E64]">Rider's name</p>
+                  <p class="font-bold text-[#111113] mt-0.5">
                     {{ item.leg.rider?.name ?? 'Assigned rider' }}
                   </p>
                 </div>
                 <div>
-                  <p class="text-[11px] font-semibold text-[#75827C]">Order reference</p>
-                  <p class="font-bold text-[#17211D] tabular-nums mt-0.5">{{ item.booking.reference }}</p>
+                  <p class="text-[11px] font-semibold text-[#5E5E64]">Order reference</p>
+                  <p class="font-bold text-[#111113] tabular-nums mt-0.5">{{ item.booking.reference }}</p>
                 </div>
                 <div>
-                  <p class="text-[11px] font-semibold text-[#75827C]">Received items / service</p>
-                  <p class="font-bold text-[#17211D] mt-0.5 truncate">{{ item.booking.serviceName }}</p>
+                  <p class="text-[11px] font-semibold text-[#5E5E64]">Received items / service</p>
+                  <p class="font-bold text-[#111113] mt-0.5 truncate">{{ item.booking.serviceName }}</p>
                 </div>
               </div>
 
@@ -112,7 +112,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="confirmReceived(item.booking)"
-                  class="h-[50px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  class="h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">check_circle</mat-icon>
                   <span>Confirm goods received</span>
@@ -120,7 +120,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="toggleProblem(item.booking.id)"
-                  class="h-[50px] rounded-[14px] bg-white border border-[#DCE8E2] hover:border-[#D64545] text-[#D64545] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  class="h-[50px] rounded-[14px] bg-white border border-[#E4DFC8] hover:border-[#D64545] text-[#D64545] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">report_problem</mat-icon>
                   <span>Report a problem</span>
@@ -129,7 +129,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
               @if (reportingId() === item.booking.id) {
                 <div class="p-3.5 rounded-[14px] bg-[#FDECEC]/65 border border-[#F5B7B7] space-y-2.5">
-                  <p class="text-[13px] font-medium text-[#17211D]">
+                  <p class="text-[13px] font-medium text-[#111113]">
                     Reporting a problem pauses wallet capture and rider payout until support resolves it.
                   </p>
                   <button
@@ -143,9 +143,9 @@ import {VokkoHeader} from '../../shared/vokko-header';
               }
             </article>
           } @empty {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-6 text-center space-y-2">
-              <p class="text-[14px] font-semibold text-[#17211D]">No rider arrivals awaiting confirmation</p>
-              <p class="text-[13px] text-[#75827C]">
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-6 text-center space-y-2">
+              <p class="text-[14px] font-semibold text-[#111113]">No rider arrivals awaiting confirmation</p>
+              <p class="text-[13px] text-[#5E5E64]">
                 When a rider reaches a provider facility or customer confirmation times out, it appears here.
               </p>
             </div>
@@ -154,20 +154,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
         <!-- Confirmed Orders at Provider Ready for Return Delivery -->
         <section class="space-y-3">
-          <h2 class="text-[17px] font-bold text-[#17211D]">
+          <h2 class="text-[17px] font-bold text-[#111113]">
             Active orders & return dispatch ({{ activeFacilityOrders().length }})
           </h2>
 
           @for (item of activeFacilityOrders(); track item.booking.id) {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="min-w-0">
-                <p class="text-[12px] font-semibold text-[#75827C] tabular-nums">
+                <p class="text-[12px] font-semibold text-[#5E5E64] tabular-nums">
                   {{ item.booking.reference }} · {{ store.getProvider(item.booking.providerId)?.name }}
                 </p>
-                <p class="text-[15px] font-bold text-[#17211D] truncate mt-0.5">
+                <p class="text-[15px] font-bold text-[#111113] truncate mt-0.5">
                   {{ item.booking.serviceName }} · {{ store.profile().fullName }}
                 </p>
-                <p class="text-[12px] font-semibold text-[#087F5B] mt-0.5">
+                <p class="text-[12px] font-semibold text-[#8A5E00] mt-0.5">
                   {{ logistics.getSimpleCustomerHeadline(item.leg) }}
                 </p>
               </div>
@@ -177,22 +177,22 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   <button
                     type="button"
                     (click)="dispatchReturnRider(item.booking)"
-                    class="min-h-[42px] px-4 rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold"
+                    class="min-h-[42px] px-4 rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[13px] font-semibold"
                   >
                     Request return rider
                   </button>
                 }
                 <a
                   [routerLink]="['/bookings', item.booking.id, 'track']"
-                  class="min-h-[42px] px-3.5 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[13px] font-semibold inline-flex items-center"
+                  class="min-h-[42px] px-3.5 rounded-[12px] bg-[#FEF6D8] text-[#8A5E00] text-[13px] font-semibold inline-flex items-center"
                 >
                   Open tracker
                 </a>
               </div>
             </div>
           } @empty {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-6 text-center">
-              <p class="text-[13px] text-[#75827C]">No active facility pickup/return dispatches yet.</p>
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-6 text-center">
+              <p class="text-[13px] text-[#5E5E64]">No active facility pickup/return dispatches yet.</p>
             </div>
           }
         </section>

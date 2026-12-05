@@ -11,7 +11,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, VokkoHeader, BottomNav, DesktopTopbar],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-[92px] lg:pb-12">
+    <div class="min-h-screen bg-[#FAFAF7] pb-[92px] lg:pb-12">
       <app-desktop-topbar />
       <div class="lg:hidden">
         <app-vokko-header title="All categories" backRoute="/" />
@@ -20,12 +20,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <main class="max-w-6xl mx-auto px-5 lg:px-8 py-6 space-y-5">
         <div class="hidden lg:flex items-center justify-between">
           <div>
-            <h1 class="text-[26px] font-bold text-[#17211D]">All service categories</h1>
-            <p class="text-[14px] text-[#75827C] mt-1">
+            <h1 class="text-[26px] font-bold text-[#111113]">All service categories</h1>
+            <p class="text-[14px] text-[#5E5E64] mt-1">
               Select a category to browse services and request offers.
             </p>
           </div>
-          <a routerLink="/search" class="text-[14px] font-semibold text-[#087F5B] hover:underline">
+          <a routerLink="/search" class="text-[14px] font-semibold text-[#8A5E00] hover:underline">
             Search marketplace
           </a>
         </div>
@@ -34,9 +34,9 @@ import {VokkoHeader} from '../../shared/vokko-header';
           @for (cat of store.categories(); track cat.id) {
             <a
               [routerLink]="['/categories', cat.id]"
-              class="bg-white border border-[#E8EEEB] hover:border-[#087F5B] rounded-[16px] overflow-hidden shadow-[0_2px_8px_rgba(23,33,29,0.04)] transition-all flex flex-col"
+              class="bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[16px] overflow-hidden shadow-[0_2px_8px_rgba(17,17,19,0.04)] transition-all flex flex-col"
             >
-              <div class="aspect-[4/3] bg-[#E6F4EF] overflow-hidden">
+              <div class="aspect-[4/3] bg-[#FEF6D8] overflow-hidden">
                 <img
                   [src]="cat.image"
                   [alt]="cat.name"
@@ -46,12 +46,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </div>
               <div class="p-3.5 space-y-1">
                 <div class="flex items-center gap-1.5">
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#087F5B]">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">
                     {{ cat.icon }}
                   </mat-icon>
-                  <h2 class="text-[15px] font-semibold text-[#17211D] truncate">{{ cat.name }}</h2>
+                  <h2 class="text-[15px] font-semibold text-[#111113] truncate">{{ cat.name }}</h2>
                 </div>
-                <p class="text-[12px] text-[#75827C] tabular-nums">
+                <p class="text-[12px] text-[#5E5E64] tabular-nums">
                   {{ serviceCount(cat.id) }} {{ serviceCount(cat.id) === 1 ? 'service' : 'services' }}
                 </p>
               </div>

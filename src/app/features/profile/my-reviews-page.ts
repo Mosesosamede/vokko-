@@ -10,24 +10,24 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-14">
+    <div class="min-h-screen bg-[#FAFAF7] pb-14">
       <app-vokko-header title="My reviews" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-3.5">
         @for (rev of store.myReviews(); track rev.id) {
-          <article class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-2">
+          <article class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-2">
             <div class="flex items-center justify-between">
-              <p class="text-[15px] font-semibold text-[#17211D]">{{ rev.serviceName }}</p>
-              <span class="inline-flex items-center gap-1 text-[14px] font-bold text-[#17211D] tabular-nums">
+              <p class="text-[15px] font-semibold text-[#111113]">{{ rev.serviceName }}</p>
+              <span class="inline-flex items-center gap-1 text-[14px] font-bold text-[#111113] tabular-nums">
                 <mat-icon class="!text-[16px] !w-4 !h-4 text-[#C78316]">star</mat-icon>
                 {{ rev.rating.toFixed(1) }}
               </span>
             </div>
-            <p class="text-[12px] text-[#75827C]">{{ rev.dateLabel }}</p>
-            <p class="text-[14px] text-[#17211D] leading-relaxed">{{ rev.comment }}</p>
+            <p class="text-[12px] text-[#5E5E64]">{{ rev.dateLabel }}</p>
+            <p class="text-[14px] text-[#111113] leading-relaxed">{{ rev.comment }}</p>
 
             @if (rev.backendReviewId && store.customerApi.hasLiveSession()) {
-              <div class="pt-2 border-t border-[#E8EEEB] flex items-center justify-between gap-2">
+              <div class="pt-2 border-t border-[#E6E6DF] flex items-center justify-between gap-2">
                 @if (reportedIds().includes(rev.id)) {
                   <span class="text-[12px] font-medium text-[#16834A] inline-flex items-center gap-1">
                     <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">flag</mat-icon>
@@ -37,7 +37,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   <button
                     type="button"
                     (click)="toggleReport(rev.id)"
-                    class="text-[12px] font-semibold text-[#75827C] hover:text-[#D64545] inline-flex items-center gap-1"
+                    class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#D64545] inline-flex items-center gap-1"
                   >
                     <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">flag</mat-icon>
                     <span>{{ reportingReviewId() === rev.id ? 'Cancel report' : 'Report' }}</span>
@@ -51,7 +51,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     type="text"
                     [formControl]="reasonControl"
                     placeholder="Reason for reporting this review"
-                    class="w-full h-[42px] px-3 rounded-[10px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                    class="w-full h-[42px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
                   />
                   @if (reportError()) {
                     <p class="text-[12px] text-[#D64545]">{{ reportError() }}</p>
@@ -69,10 +69,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
             }
           </article>
         } @empty {
-          <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-8 text-center space-y-2">
-            <mat-icon class="!text-[44px] !w-11 !h-11 text-[#A0AAA5]">rate_review</mat-icon>
-            <h2 class="text-[17px] font-semibold text-[#17211D]">No reviews submitted yet</h2>
-            <p class="text-[14px] text-[#75827C]">
+          <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-8 text-center space-y-2">
+            <mat-icon class="!text-[44px] !w-11 !h-11 text-[#919198]">rate_review</mat-icon>
+            <h2 class="text-[17px] font-semibold text-[#111113]">No reviews submitted yet</h2>
+            <p class="text-[14px] text-[#5E5E64]">
               Completed bookings can be rated directly from your Bookings tab.
             </p>
           </div>

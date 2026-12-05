@@ -12,7 +12,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, ReactiveFormsModule, RouterLink, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-32">
+    <div class="min-h-screen bg-[#FAFAF7] pb-32">
       <app-vokko-header
         title="Order summary"
         [subtitle]="request()?.reference ?? ''"
@@ -25,37 +25,37 @@ import {VokkoHeader} from '../../shared/vokko-header';
             @if (amounts(); as amt) {
               <main class="max-w-2xl mx-auto px-5 py-6 space-y-5">
                 <!-- Selected Provider & Service -->
-                <section class="bg-white border border-[#E8EEEB] rounded-[20px] p-5 space-y-4 shadow-[0_3px_14px_rgba(23,33,29,0.03)]">
+                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-4 shadow-[0_3px_14px_rgba(17,17,19,0.03)]">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                       <div
-                        class="w-12 h-12 rounded-[13px] border border-[#E8EEEB] flex items-center justify-center font-bold text-[15px] text-[#087F5B] shrink-0"
+                        class="w-12 h-12 rounded-[13px] border border-[#E6E6DF] flex items-center justify-center font-bold text-[15px] text-[#8A5E00] shrink-0"
                         [style.background-color]="prov.brandTint"
                       >
                         {{ prov.initials }}
                       </div>
                       <div class="min-w-0">
-                        <p class="text-[12px] font-semibold text-[#75827C]">Selected provider</p>
+                        <p class="text-[12px] font-semibold text-[#5E5E64]">Selected provider</p>
                         <div class="flex items-center gap-1.5">
-                          <h2 class="text-[17px] font-bold text-[#17211D] truncate">{{ prov.name }}</h2>
+                          <h2 class="text-[17px] font-bold text-[#111113] truncate">{{ prov.name }}</h2>
                           @if (prov.verified) {
-                            <mat-icon class="!text-[16px] !w-4 !h-4 text-[#087F5B] shrink-0">verified</mat-icon>
+                            <mat-icon class="!text-[16px] !w-4 !h-4 text-[#8A5E00] shrink-0">verified</mat-icon>
                           }
                         </div>
                       </div>
                     </div>
-                    <span class="text-[13px] font-semibold text-[#087F5B] shrink-0 tabular-nums">
+                    <span class="text-[13px] font-semibold text-[#8A5E00] shrink-0 tabular-nums">
                       ★ {{ prov.rating.toFixed(1) }}
                     </span>
                   </div>
 
-                  <div class="h-px bg-[#E8EEEB]"></div>
+                  <div class="h-px bg-[#E6E6DF]"></div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-[14px]">
                     <div>
-                      <p class="text-[12px] font-semibold text-[#75827C]">Requested service</p>
-                      <p class="font-semibold text-[#17211D] mt-0.5">{{ req.serviceName }}</p>
-                      <p class="text-[12px] text-[#75827C] mt-0.5 tabular-nums">
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">Requested service</p>
+                      <p class="font-semibold text-[#111113] mt-0.5">{{ req.serviceName }}</p>
+                      <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums">
                         {{ req.scheduledDate }} · {{ req.scheduledSlot }}
                         @if (req.bookingMode === 'instant') {
                           <span class="text-[#C78316] font-semibold"> · Priority</span>
@@ -63,22 +63,22 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       </p>
                     </div>
                     <div>
-                      <p class="text-[12px] font-semibold text-[#75827C]">
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">
                         {{ amt.pickupDeliveryIncluded ? 'Pickup & return location' : 'Service location' }}
                       </p>
-                      <p class="font-semibold text-[#17211D] mt-0.5">{{ req.address.label }} · {{ req.address.area }}</p>
-                      <p class="text-[12px] text-[#75827C] truncate mt-0.5">{{ req.address.street }}</p>
+                      <p class="font-semibold text-[#111113] mt-0.5">{{ req.address.label }} · {{ req.address.area }}</p>
+                      <p class="text-[12px] text-[#5E5E64] truncate mt-0.5">{{ req.address.street }}</p>
                     </div>
                   </div>
                 </section>
 
                 <!-- Optional Delivery Recipient (for pickup & return services) -->
                 @if (amt.pickupDeliveryIncluded) {
-                  <section class="bg-white border border-[#E8EEEB] rounded-[20px] p-5 space-y-3">
+                  <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
                     <div class="flex items-center justify-between gap-3">
                       <div>
-                        <p class="text-[12px] font-semibold text-[#75827C]">Delivery recipient</p>
-                        <p class="text-[15px] font-semibold text-[#17211D] mt-0.5">
+                        <p class="text-[12px] font-semibold text-[#5E5E64]">Delivery recipient</p>
+                        <p class="text-[15px] font-semibold text-[#111113] mt-0.5">
                           @if (activeRecipient(); as alt) {
                             {{ alt.fullName }} · {{ alt.phone }}
                           } @else {
@@ -89,17 +89,17 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       <button
                         type="button"
                         (click)="editingRecipient.set(!editingRecipient())"
-                        class="min-h-[38px] px-3 rounded-[10px] border border-[#DCE8E2] text-[13px] font-semibold text-[#087F5B]"
+                        class="min-h-[38px] px-3 rounded-[10px] border border-[#E4DFC8] text-[13px] font-semibold text-[#8A5E00]"
                       >
                         {{ editingRecipient() ? 'Done' : 'Change recipient' }}
                       </button>
                     </div>
 
                     @if (editingRecipient()) {
-                      <form [formGroup]="recipientForm" (ngSubmit)="saveRecipient()" class="pt-3 border-t border-[#E8EEEB] space-y-3">
+                      <form [formGroup]="recipientForm" (ngSubmit)="saveRecipient()" class="pt-3 border-t border-[#E6E6DF] space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label for="rec-name" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                            <label for="rec-name" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                               Recipient full name
                             </label>
                             <input
@@ -107,11 +107,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                               type="text"
                               formControlName="fullName"
                               placeholder="e.g. Chidi Okafor"
-                              class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[14px] text-[#17211D] focus:border-[#087F5B] focus:outline-none"
+                              class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label for="rec-phone" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                            <label for="rec-phone" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                               Recipient phone number
                             </label>
                             <input
@@ -119,7 +119,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                               type="tel"
                               formControlName="phone"
                               placeholder="e.g. +234 803 555 0199"
-                              class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[14px] text-[#17211D] focus:border-[#087F5B] focus:outline-none"
+                              class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
                             />
                           </div>
                         </div>
@@ -127,13 +127,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
                           <button
                             type="button"
                             (click)="clearRecipient()"
-                            class="min-h-[38px] px-3 text-[13px] font-semibold text-[#75827C]"
+                            class="min-h-[38px] px-3 text-[13px] font-semibold text-[#5E5E64]"
                           >
                             Use my details
                           </button>
                           <button
                             type="submit"
-                            class="min-h-[38px] px-4 rounded-[10px] bg-[#087F5B] text-white text-[13px] font-semibold"
+                            class="min-h-[38px] px-4 rounded-[10px] bg-[#F5B800] text-black text-[13px] font-semibold"
                           >
                             Save recipient
                           </button>
@@ -144,28 +144,28 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 }
 
                 <!-- Price Breakdown -->
-                <section class="bg-white border border-[#E8EEEB] rounded-[20px] p-5 space-y-3 shadow-[0_3px_14px_rgba(23,33,29,0.03)]">
-                  <h3 class="text-[16px] font-bold text-[#17211D]">Price breakdown</h3>
+                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3 shadow-[0_3px_14px_rgba(17,17,19,0.03)]">
+                  <h3 class="text-[16px] font-bold text-[#111113]">Price breakdown</h3>
                   <div class="space-y-2.5 text-[14px]">
                     <div class="flex justify-between">
-                      <span class="text-[#75827C]">Agreed service price</span>
-                      <span class="font-semibold text-[#17211D] tabular-nums">{{ store.formatNgn(amt.agreedPrice) }}</span>
+                      <span class="text-[#5E5E64]">Agreed service price</span>
+                      <span class="font-semibold text-[#111113] tabular-nums">{{ store.formatNgn(amt.agreedPrice) }}</span>
                     </div>
                     @if (amt.pickupDeliveryIncluded) {
                       <div class="flex justify-between">
-                        <span class="text-[#75827C]">Pickup & delivery fee</span>
-                        <span class="font-semibold text-[#17211D] tabular-nums">
+                        <span class="text-[#5E5E64]">Pickup & delivery fee</span>
+                        <span class="font-semibold text-[#111113] tabular-nums">
                           {{ store.formatNgn(amt.pickupFee + amt.deliveryFee) }}
                         </span>
                       </div>
                     }
                     <div class="flex justify-between">
-                      <span class="text-[#75827C]">Platform fee</span>
-                      <span class="font-semibold text-[#17211D] tabular-nums">{{ store.formatNgn(amt.platformFee) }}</span>
+                      <span class="text-[#5E5E64]">Platform fee</span>
+                      <span class="font-semibold text-[#111113] tabular-nums">{{ store.formatNgn(amt.platformFee) }}</span>
                     </div>
-                    <div class="pt-3 border-t border-[#E8EEEB] flex justify-between text-[17px] font-extrabold">
-                      <span class="text-[#17211D]">Total amount</span>
-                      <span class="text-[#087F5B] tabular-nums">{{ store.formatNgn(amt.totalAmount) }}</span>
+                    <div class="pt-3 border-t border-[#E6E6DF] flex justify-between text-[17px] font-extrabold">
+                      <span class="text-[#111113]">Total amount</span>
+                      <span class="text-[#8A5E00] tabular-nums">{{ store.formatNgn(amt.totalAmount) }}</span>
                     </div>
                   </div>
                 </section>
@@ -175,7 +175,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   class="rounded-[20px] p-5 border space-y-3.5"
                   [class]="
                     hasSufficientBalance()
-                      ? 'bg-[#E6F4EF]/55 border-[#B7E4D4]'
+                      ? 'bg-[#FEF6D8]/55 border-[#FDE68A]'
                       : 'bg-[#FDECEC]/65 border-[#F5B7B7]'
                   "
                 >
@@ -185,29 +185,29 @@ import {VokkoHeader} from '../../shared/vokko-header';
                         class="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
                         [class]="
                           hasSufficientBalance()
-                            ? 'bg-white text-[#087F5B]'
+                            ? 'bg-white text-[#8A5E00]'
                             : 'bg-white text-[#D64545]'
                         "
                       >
                         <mat-icon class="!text-[20px] !w-5 !h-5">account_balance_wallet</mat-icon>
                       </div>
                       <div>
-                        <p class="text-[12px] font-semibold text-[#75827C]">Vokko Wallet balance</p>
-                        <p class="text-[20px] font-extrabold text-[#17211D] tabular-nums">
+                        <p class="text-[12px] font-semibold text-[#5E5E64]">blimi Wallet balance</p>
+                        <p class="text-[20px] font-extrabold text-[#111113] tabular-nums">
                           {{ store.formatNgn(store.walletAvailableBalance()) }}
                         </p>
                       </div>
                     </div>
                     <div class="text-right">
-                      <p class="text-[12px] font-semibold text-[#75827C]">Amount to be reserved</p>
-                      <p class="text-[17px] font-bold text-[#087F5B] tabular-nums">
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">Amount to be reserved</p>
+                      <p class="text-[17px] font-bold text-[#8A5E00] tabular-nums">
                         {{ store.formatNgn(amt.totalAmount) }}
                       </p>
                     </div>
                   </div>
 
                   @if (hasSufficientBalance()) {
-                    <p class="text-[13px] text-[#17211D] leading-relaxed">
+                    <p class="text-[13px] text-[#111113] leading-relaxed">
                       {{ store.formatNgn(amt.totalAmount) }} will be held securely in your wallet and only captured after delivery confirmation.
                     </p>
                   } @else {
@@ -223,7 +223,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       <button
                         type="button"
                         (click)="openTopUp()"
-                        class="w-full h-[46px] rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold flex items-center justify-center gap-2"
+                        class="w-full h-[46px] rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold flex items-center justify-center gap-2"
                       >
                         <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add_circle_outline</mat-icon>
                         <span>Add funds ({{ store.formatNgn(recommendedTopUp()) }})</span>
@@ -232,13 +232,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   }
 
                   @if (showTopUpDrawer()) {
-                    <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-3">
+                    <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
                       <div class="flex items-center justify-between">
-                        <p class="text-[14px] font-bold text-[#17211D]">Add funds to Vokko Wallet</p>
+                        <p class="text-[14px] font-bold text-[#111113]">Add funds to blimi Wallet</p>
                         <button
                           type="button"
                           (click)="showTopUpDrawer.set(false)"
-                          class="text-[12px] font-semibold text-[#75827C]"
+                          class="text-[12px] font-semibold text-[#5E5E64]"
                         >
                           Close
                         </button>
@@ -251,8 +251,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
                             class="min-h-[38px] px-3 rounded-[10px] border text-[13px] font-semibold tabular-nums"
                             [class]="
                               topUpAmount() === preset
-                                ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                                : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D]'
+                                ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                                : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113]'
                             "
                           >
                             +{{ store.formatNgn(preset) }}
@@ -266,13 +266,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
                           type="number"
                           [value]="topUpAmount()"
                           (input)="onTopUpInput($event)"
-                          class="flex-1 h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[14px] font-semibold text-[#17211D] tabular-nums"
+                          class="flex-1 h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] font-semibold text-[#111113] tabular-nums"
                         />
                         <button
                           type="button"
                           [disabled]="store.walletBusy()"
                           (click)="submitTopUp()"
-                          class="h-11 px-5 rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold disabled:opacity-60"
+                          class="h-11 px-5 rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold disabled:opacity-60"
                         >
                           {{ store.walletBusy() ? 'Adding...' : 'Add funds' }}
                         </button>
@@ -292,11 +292,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
               </main>
 
               <!-- Fixed Primary Confirm Bar -->
-              <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8EEEB] px-5 py-3.5 pb-safe">
+              <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E6DF] px-5 py-3.5 pb-safe">
                 <div class="max-w-2xl mx-auto flex items-center justify-between gap-3">
                   <div>
-                    <p class="text-[11px] font-semibold text-[#75827C]">Reserved from wallet</p>
-                    <p class="text-[18px] font-extrabold text-[#17211D] tabular-nums">
+                    <p class="text-[11px] font-semibold text-[#5E5E64]">Reserved from wallet</p>
+                    <p class="text-[18px] font-extrabold text-[#111113] tabular-nums">
                       {{ store.formatNgn(amt.totalAmount) }}
                     </p>
                   </div>
@@ -305,7 +305,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       type="button"
                       [disabled]="confirming()"
                       (click)="confirmOrder()"
-                      class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                      class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
                     >
                       <span>{{ confirming() ? 'Confirming...' : 'Confirm Order' }}</span>
                       <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">check_circle</mat-icon>
@@ -314,7 +314,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     <button
                       type="button"
                       (click)="openTopUp()"
-                      class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center gap-2"
+                      class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
                     >
                       <span>Add funds to continue</span>
                     </button>
@@ -326,10 +326,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
         }
       } @else {
         <main class="max-w-xl mx-auto px-5 py-12 text-center space-y-4">
-          <p class="text-[15px] text-[#75827C]">This order summary is no longer available.</p>
+          <p class="text-[15px] text-[#5E5E64]">This order summary is no longer available.</p>
           <a
             routerLink="/"
-            class="inline-flex items-center justify-center h-12 px-6 rounded-[14px] bg-[#087F5B] text-white text-[14px] font-semibold"
+            class="inline-flex items-center justify-center h-12 px-6 rounded-[14px] bg-[#F5B800] text-black text-[14px] font-semibold"
           >
             Back to home
           </a>

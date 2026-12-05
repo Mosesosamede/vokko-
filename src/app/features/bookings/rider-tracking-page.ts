@@ -20,7 +20,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, VokkoMap, ProviderCallModal],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] flex flex-col">
+    <div class="min-h-screen bg-[#FAFAF7] flex flex-col">
       @if (booking(); as bk) {
         @if (provider(); as prov) {
           <!-- Top Map Viewport (Gokada-style full-bleed upper half) -->
@@ -41,15 +41,15 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                 <a
                   routerLink="/bookings"
                   aria-label="Back to bookings"
-                  class="w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-[#E8EEEB] shadow-md flex items-center justify-center text-[#17211D] hover:border-[#087F5B]"
+                  class="w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E6DF] shadow-md flex items-center justify-center text-[#111113] hover:border-[#F5B800]"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">arrow_back</mat-icon>
                 </a>
-                <div class="px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md border border-[#E8EEEB] shadow-md">
-                  <p class="text-[12px] font-bold text-[#17211D] tabular-nums leading-none">
+                <div class="px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E6DF] shadow-md">
+                  <p class="text-[12px] font-bold text-[#111113] tabular-nums leading-none">
                     {{ bk.reference }}
                   </p>
-                  <p class="text-[10px] font-semibold text-[#087F5B] mt-0.5 leading-none">
+                  <p class="text-[10px] font-semibold text-[#8A5E00] mt-0.5 leading-none">
                     {{ activeLegType() === 'provider_to_customer' ? 'Return delivery' : 'Pickup delivery' }}
                   </p>
                 </div>
@@ -58,9 +58,9 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
               <div class="flex items-center gap-2 pointer-events-auto">
                 <a
                   [routerLink]="['/bookings', bk.id]"
-                  class="min-h-[40px] px-3.5 rounded-full bg-white/95 backdrop-blur-md border border-[#E8EEEB] shadow-md text-[12px] font-semibold text-[#17211D] hover:border-[#087F5B] inline-flex items-center gap-1.5"
+                  class="min-h-[40px] px-3.5 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E6DF] shadow-md text-[12px] font-semibold text-[#111113] hover:border-[#F5B800] inline-flex items-center gap-1.5"
                 >
-                  <mat-icon class="!text-[16px] !w-4 !h-4 text-[#087F5B]">receipt_long</mat-icon>
+                  <mat-icon class="!text-[16px] !w-4 !h-4 text-[#8A5E00]">receipt_long</mat-icon>
                   <span>Order details</span>
                 </a>
 
@@ -68,7 +68,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                   type="button"
                   (click)="showSimulator.set(!showSimulator())"
                   [attr.aria-expanded]="showSimulator()"
-                  class="min-h-[40px] px-3 rounded-full bg-white/95 backdrop-blur-md border border-[#E8EEEB] shadow-md text-[11px] font-semibold text-[#75827C] hover:text-[#17211D] inline-flex items-center gap-1"
+                  class="min-h-[40px] px-3 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E6DF] shadow-md text-[11px] font-semibold text-[#5E5E64] hover:text-[#111113] inline-flex items-center gap-1"
                 >
                   <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">tune</mat-icon>
                   <span class="hidden sm:inline">Demo controls</span>
@@ -78,17 +78,17 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
 
             <!-- Collapsible Mock Logistics Simulator (discreet testing drawer) -->
             @if (showSimulator()) {
-              <div class="absolute top-16 right-3 z-40 w-[300px] max-w-[calc(100vw-24px)] bg-white/98 backdrop-blur-md border border-[#DCE8E2] rounded-[18px] p-4 shadow-xl space-y-3">
+              <div class="absolute top-16 right-3 z-40 w-[300px] max-w-[calc(100vw-24px)] bg-white/98 backdrop-blur-md border border-[#E4DFC8] rounded-[18px] p-4 shadow-xl space-y-3">
                 <div class="flex items-center justify-between gap-2">
                   <div>
-                    <p class="text-[12px] font-bold text-[#17211D]">Mock Logistics Simulator</p>
-                    <p class="text-[10px] text-[#75827C]">Test simulated dispatch & fallback events</p>
+                    <p class="text-[12px] font-bold text-[#111113]">Mock Logistics Simulator</p>
+                    <p class="text-[10px] text-[#5E5E64]">Test simulated dispatch & fallback events</p>
                   </div>
                   <button
                     type="button"
                     (click)="showSimulator.set(false)"
                     aria-label="Close demo controls"
-                    class="w-7 h-7 rounded-lg flex items-center justify-center text-[#75827C]"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5E5E64]"
                   >
                     <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
                   </button>
@@ -102,8 +102,8 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                       class="h-8 rounded-lg text-[11px] font-semibold border"
                       [class]="
                         activeLegType() === 'customer_to_provider'
-                          ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                          : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C]'
+                          ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                          : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64]'
                       "
                     >
                       Leg 1 (Pickup)
@@ -114,8 +114,8 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                       class="h-8 rounded-lg text-[11px] font-semibold border"
                       [class]="
                         activeLegType() === 'provider_to_customer'
-                          ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                          : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C]'
+                          ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                          : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64]'
                       "
                     >
                       Leg 2 (Return)
@@ -124,15 +124,15 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                 }
 
                 <div class="flex items-center justify-between text-[11px]">
-                  <span class="text-[#75827C] font-medium">API live GPS supported</span>
+                  <span class="text-[#5E5E64] font-medium">API live GPS supported</span>
                   <button
                     type="button"
                     (click)="simLiveLocation.set(!simLiveLocation())"
                     class="px-2.5 py-1 rounded-md font-semibold border"
                     [class]="
                       simLiveLocation()
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64]'
                     "
                   >
                     {{ simLiveLocation() ? 'On' : 'Off' }}
@@ -145,7 +145,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                       <button
                         type="button"
                         (click)="requestCurrentLegDispatch()"
-                        class="col-span-2 h-9 rounded-lg bg-[#087F5B] text-white text-[12px] font-semibold"
+                        class="col-span-2 h-9 rounded-lg bg-[#F5B800] text-black text-[12px] font-semibold"
                       >
                         Request dispatch
                       </button>
@@ -153,35 +153,35 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                       <button
                         type="button"
                         (click)="simEvent('rider_assigned')"
-                        class="h-8 rounded-lg bg-[#F8FAF9] border border-[#E8EEEB] text-[11px] font-semibold text-[#17211D]"
+                        class="h-8 rounded-lg bg-[#FAFAF7] border border-[#E6E6DF] text-[11px] font-semibold text-[#111113]"
                       >
                         Assign rider
                       </button>
                       <button
                         type="button"
                         (click)="simEvent('rider_heading_to_pickup')"
-                        class="h-8 rounded-lg bg-[#F8FAF9] border border-[#E8EEEB] text-[11px] font-semibold text-[#17211D]"
+                        class="h-8 rounded-lg bg-[#FAFAF7] border border-[#E6E6DF] text-[11px] font-semibold text-[#111113]"
                       >
                         Rider on way
                       </button>
                       <button
                         type="button"
                         (click)="simEvent('rider_arrived')"
-                        class="h-8 rounded-lg bg-[#F8FAF9] border border-[#E8EEEB] text-[11px] font-semibold text-[#17211D]"
+                        class="h-8 rounded-lg bg-[#FAFAF7] border border-[#E6E6DF] text-[11px] font-semibold text-[#111113]"
                       >
                         Rider arrived
                       </button>
                       <button
                         type="button"
                         (click)="simEvent('in_transit')"
-                        class="h-8 rounded-lg bg-[#F8FAF9] border border-[#E8EEEB] text-[11px] font-semibold text-[#17211D]"
+                        class="h-8 rounded-lg bg-[#FAFAF7] border border-[#E6E6DF] text-[11px] font-semibold text-[#111113]"
                       >
                         In transit
                       </button>
                       <button
                         type="button"
                         (click)="simEvent('arrived_at_destination')"
-                        class="col-span-2 h-8 rounded-lg bg-[#E6F4EF] border border-[#B7E4D4] text-[11px] font-semibold text-[#087F5B]"
+                        class="col-span-2 h-8 rounded-lg bg-[#FEF6D8] border border-[#FDE68A] text-[11px] font-semibold text-[#8A5E00]"
                       >
                         Reached destination (ask confirmation)
                       </button>
@@ -196,19 +196,19 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                   </div>
                 }
 
-                <div class="pt-2 border-t border-[#E8EEEB] flex items-center justify-between gap-2">
+                <div class="pt-2 border-t border-[#E6E6DF] flex items-center justify-between gap-2">
                   @if (canStartReturn()) {
                     <button
                       type="button"
                       (click)="requestReturnDispatch()"
-                      class="flex-1 h-8 rounded-lg bg-[#087F5B] text-white text-[11px] font-semibold"
+                      class="flex-1 h-8 rounded-lg bg-[#F5B800] text-black text-[11px] font-semibold"
                     >
                       Dispatch return rider
                     </button>
                   }
                   <a
                     routerLink="/provider"
-                    class="h-8 px-2.5 rounded-lg border border-[#DCE8E2] text-[11px] font-semibold text-[#087F5B] inline-flex items-center"
+                    class="h-8 px-2.5 rounded-lg border border-[#E4DFC8] text-[11px] font-semibold text-[#8A5E00] inline-flex items-center"
                   >
                     Provider portal
                   </a>
@@ -218,8 +218,8 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
           </div>
 
           <!-- Compact Bottom Rider & Verification Sheet (Strict Gokada Minimalism) -->
-          <section class="relative z-30 -mt-5 bg-white border-t border-[#E8EEEB] rounded-t-[26px] shadow-[0_-8px_28px_rgba(23,33,29,0.08)] px-5 pt-3 pb-7">
-            <div class="w-10 h-1 bg-[#E8EEEB] rounded-full mx-auto mb-3.5"></div>
+          <section class="relative z-30 -mt-5 bg-white border-t border-[#E6E6DF] rounded-t-[26px] shadow-[0_-8px_28px_rgba(17,17,19,0.08)] px-5 pt-3 pb-7">
+            <div class="w-10 h-1 bg-[#E6E6DF] rounded-full mx-auto mb-3.5"></div>
 
             <div class="max-w-xl mx-auto space-y-4">
               @if (activeLeg(); as leg) {
@@ -227,12 +227,12 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                 @if (leg.state === 'awaiting_pickup_confirmation') {
                   <div class="space-y-3">
                     <div>
-                      <h1 class="text-[20px] font-extrabold text-[#17211D] leading-snug">
+                      <h1 class="text-[20px] font-extrabold text-[#111113] leading-snug">
                         Has the rider picked up your items?
                       </h1>
                       @if (leg.rider; as rider) {
-                        <p class="text-[14px] text-[#75827C] mt-0.5">
-                          Rider: <span class="font-semibold text-[#17211D]">{{ rider.name }}</span>
+                        <p class="text-[14px] text-[#5E5E64] mt-0.5">
+                          Rider: <span class="font-semibold text-[#111113]">{{ rider.name }}</span>
                         </p>
                       }
                     </div>
@@ -242,7 +242,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                         type="button"
                         [disabled]="isBusy()"
                         (click)="confirmPickup(true)"
-                        class="min-h-[50px] px-4 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold transition-colors disabled:opacity-60"
+                        class="min-h-[50px] px-4 rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold transition-colors disabled:opacity-60"
                       >
                         Yes, items picked up
                       </button>
@@ -250,7 +250,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                         type="button"
                         [disabled]="isBusy()"
                         (click)="showPickupIssue.set(!showPickupIssue())"
-                        class="min-h-[50px] px-4 rounded-[14px] bg-white border border-[#DCE8E2] text-[#17211D] text-[14px] font-semibold hover:border-[#D64545] transition-colors"
+                        class="min-h-[50px] px-4 rounded-[14px] bg-white border border-[#E4DFC8] text-[#111113] text-[14px] font-semibold hover:border-[#D64545] transition-colors"
                       >
                         No, not yet
                       </button>
@@ -258,7 +258,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
 
                     @if (showPickupIssue()) {
                       <div class="p-3 rounded-[14px] bg-[#FDECEC]/65 border border-[#F5B7B7] space-y-2.5">
-                        <p class="text-[13px] text-[#17211D] font-medium">
+                        <p class="text-[13px] text-[#111113] font-medium">
                           Confirm if the rider has not collected your items so departure stays paused.
                         </p>
                         <button
@@ -275,12 +275,12 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                   <!-- 2. Delivery Verification Prompt -->
                   <div class="space-y-3">
                     <div>
-                      <h1 class="text-[20px] font-extrabold text-[#17211D] leading-snug">
+                      <h1 class="text-[20px] font-extrabold text-[#111113] leading-snug">
                         Has your order been delivered?
                       </h1>
                       @if (leg.rider; as rider) {
-                        <p class="text-[14px] text-[#75827C] mt-0.5">
-                          Rider: <span class="font-semibold text-[#17211D]">{{ rider.name }}</span>
+                        <p class="text-[14px] text-[#5E5E64] mt-0.5">
+                          Rider: <span class="font-semibold text-[#111113]">{{ rider.name }}</span>
                         </p>
                       }
                       @if (leg.deliveryVerification.fallbackTriggeredAt) {
@@ -295,7 +295,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                         type="button"
                         [disabled]="isBusy()"
                         (click)="confirmDelivery(true)"
-                        class="min-h-[50px] px-4 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold transition-colors disabled:opacity-60"
+                        class="min-h-[50px] px-4 rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold transition-colors disabled:opacity-60"
                       >
                         Yes, order delivered
                       </button>
@@ -303,7 +303,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                         type="button"
                         [disabled]="isBusy()"
                         (click)="showDeliveryIssue.set(!showDeliveryIssue())"
-                        class="min-h-[50px] px-4 rounded-[14px] bg-white border border-[#DCE8E2] text-[#17211D] text-[14px] font-semibold hover:border-[#D64545] transition-colors"
+                        class="min-h-[50px] px-4 rounded-[14px] bg-white border border-[#E4DFC8] text-[#111113] text-[14px] font-semibold hover:border-[#D64545] transition-colors"
                       >
                         No, not yet
                       </button>
@@ -311,7 +311,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
 
                     @if (showDeliveryIssue()) {
                       <div class="p-3 rounded-[14px] bg-[#FDECEC]/65 border border-[#F5B7B7] space-y-2.5">
-                        <p class="text-[13px] text-[#17211D] font-medium">
+                        <p class="text-[13px] text-[#111113] font-medium">
                           Payment remains safely held while support investigates.
                         </p>
                         <button
@@ -328,11 +328,11 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                   <!-- 3. Standard Minimal Rider / Arrival Card -->
                   <div class="space-y-4">
                     <div>
-                      <h1 class="text-[20px] font-extrabold text-[#17211D] leading-snug">
+                      <h1 class="text-[20px] font-extrabold text-[#111113] leading-snug">
                         {{ etaHeadline(leg) }}
                       </h1>
                       @if (!leg.liveLocationSupported && leg.rider) {
-                        <p class="text-[13px] text-[#75827C] mt-0.5">
+                        <p class="text-[13px] text-[#5E5E64] mt-0.5">
                           Live map tracking unavailable for this rider
                         </p>
                       }
@@ -341,12 +341,12 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                     @if (leg.rider; as rider) {
                       <div class="flex items-center justify-between gap-3 pt-1">
                         <div class="flex items-center gap-3 min-w-0">
-                          <div class="w-12 h-12 rounded-full bg-[#E6F4EF] border border-[#B7E4D4] text-[#087F5B] flex items-center justify-center shrink-0">
+                          <div class="w-12 h-12 rounded-full bg-[#FEF6D8] border border-[#FDE68A] text-[#8A5E00] flex items-center justify-center shrink-0">
                             <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">two_wheeler</mat-icon>
                           </div>
                           <div class="min-w-0">
-                            <p class="text-[12px] font-medium text-[#75827C]">Your rider</p>
-                            <p class="text-[16px] font-bold text-[#17211D] truncate">{{ rider.name }}</p>
+                            <p class="text-[12px] font-medium text-[#5E5E64]">Your rider</p>
+                            <p class="text-[16px] font-bold text-[#111113] truncate">{{ rider.name }}</p>
                           </div>
                         </div>
 
@@ -355,7 +355,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                             <button
                               type="button"
                               (click)="showCallModal.set(true)"
-                              class="min-h-[44px] px-4 rounded-full bg-[#E6F4EF] hover:bg-[#B7E4D4]/70 text-[#087F5B] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                              class="min-h-[44px] px-4 rounded-full bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                             >
                               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">call</mat-icon>
                               <span>Call</span>
@@ -364,9 +364,9 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                           @if (rider.chatSupported) {
                             <a
                               [routerLink]="['/bookings', bk.id, 'chat']"
-                              class="min-h-[44px] px-4 rounded-full bg-[#F8FAF9] border border-[#DCE8E2] hover:border-[#087F5B] text-[#17211D] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                              class="min-h-[44px] px-4 rounded-full bg-[#FAFAF7] border border-[#E4DFC8] hover:border-[#F5B800] text-[#111113] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                             >
-                              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#087F5B]">chat_bubble_outline</mat-icon>
+                              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">chat_bubble_outline</mat-icon>
                               <span>Chat</span>
                             </a>
                           }
@@ -377,13 +377,13 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                         type="button"
                         [disabled]="isBusy()"
                         (click)="requestCurrentLegDispatch()"
-                        class="w-full h-[50px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors disabled:opacity-60"
+                        class="w-full h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold transition-colors disabled:opacity-60"
                       >
                         Request rider pickup
                       </button>
                     } @else {
-                      <div class="flex items-center gap-3 text-[14px] text-[#75827C]">
-                        <span class="w-10 h-10 rounded-full bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                      <div class="flex items-center gap-3 text-[14px] text-[#5E5E64]">
+                        <span class="w-10 h-10 rounded-full bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                           <mat-icon class="!text-[20px] !w-5 !h-5">search</mat-icon>
                         </span>
                         <span>Matching you with an available rider nearby</span>
@@ -395,7 +395,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                         type="button"
                         [disabled]="isBusy()"
                         (click)="requestReturnDispatch()"
-                        class="w-full h-[48px] rounded-[14px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/70 text-[#087F5B] text-[14px] font-semibold transition-colors"
+                        class="w-full h-[48px] rounded-[14px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[14px] font-semibold transition-colors"
                       >
                         Request return delivery rider
                       </button>
@@ -404,7 +404,7 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
                     @if (leg.state === 'items_delivered_to_recipient') {
                       <a
                         [routerLink]="['/bookings', bk.id, 'review']"
-                        class="w-full h-[48px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold flex items-center justify-center"
+                        class="w-full h-[48px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold flex items-center justify-center"
                       >
                         Rate your service
                       </a>
@@ -430,10 +430,10 @@ import {coordsForArea, MapPin, MapRiderMarker, VokkoMap} from '../../shared/vokk
         }
       } @else {
         <main class="max-w-md mx-auto px-5 py-16 text-center space-y-4">
-          <p class="text-[15px] text-[#75827C]">Booking not found.</p>
+          <p class="text-[15px] text-[#5E5E64]">Booking not found.</p>
           <a
             routerLink="/bookings"
-            class="inline-flex items-center justify-center h-12 px-6 rounded-[14px] bg-[#087F5B] text-white text-[14px] font-semibold"
+            class="inline-flex items-center justify-center h-12 px-6 rounded-[14px] bg-[#F5B800] text-black text-[14px] font-semibold"
           >
             Back to bookings
           </a>

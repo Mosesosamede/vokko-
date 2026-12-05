@@ -541,7 +541,7 @@ export class VokkoStore {
     newPassword: string,
   ): Promise<{ok: boolean; error?: string}> {
     if (!this.customerApi.hasLiveSession()) {
-      return {ok: false, error: 'Sign in with your Vokko account to reset password.'};
+      return {ok: false, error: 'Sign in with your blimi account to reset password.'};
     }
     try {
       await this.customerApi.resetPassword({newPassword});
@@ -748,8 +748,8 @@ export class VokkoStore {
         return {
           id: prod.id,
           categoryId: prod.category?.id ?? prod.category_id ?? '',
-          name: String(prod.name ?? 'Vokko Service'),
-          shortDescription: String(prod.description ?? 'Verified Vokko service'),
+          name: String(prod.name ?? 'blimi Service'),
+          shortDescription: String(prod.description ?? 'Verified blimi service'),
           startingPrice: priceNgn,
           budgetGuidance: priceNgn
             ? {min: priceNgn, max: Math.round(priceNgn * 1.45)}
@@ -797,7 +797,7 @@ export class VokkoStore {
             id: provId,
             name: brand,
             initials: initials || 'VP',
-            brandTint: '#E6F4EF',
+            brandTint: '#FEF6D8',
             phone: '',
             dispatchContactName: `${brand} Dispatch`,
             facilityAddress: {street: city, area: city, city},
@@ -811,7 +811,7 @@ export class VokkoStore {
             distanceByArea: {},
             about: offering.product?.description
               ? String(offering.product.description)
-              : 'Verified Vokko service provider.',
+              : 'Verified blimi service provider.',
             availability: 'Available',
             coverImage: offering.product?.image_urls?.[0] ?? catVisual.image,
             portfolioImages: [],
@@ -957,7 +957,7 @@ export class VokkoStore {
     if (!this.customerApi.hasLiveSession()) return;
     try {
       const p = await this.customerApi.getPublicProvider(providerId);
-      const brand = p.public_brand_name || p.display_name || 'Vokko Provider';
+      const brand = p.public_brand_name || p.display_name || 'blimi Provider';
       const initials = brand
         .split(/\s+/)
         .slice(0, 2)
@@ -972,7 +972,7 @@ export class VokkoStore {
           id: p.user_id,
           name: brand,
           initials: initials || 'VP',
-          brandTint: '#E6F4EF',
+          brandTint: '#FEF6D8',
           phone: '+234 800 000 0000',
           dispatchContactName: `${brand} Dispatch`,
           facilityAddress: {
@@ -988,7 +988,7 @@ export class VokkoStore {
           serviceIds: serviceIds.length ? serviceIds : ['standard-home-clean'],
           operatingAreas: [p.base_city || 'Victoria Island', 'Ikoyi', 'Lekki Phase 1'],
           distanceByArea: {[p.base_city || 'Victoria Island']: 2.2},
-          about: p.description || 'Verified Vokko specialist.',
+          about: p.description || 'Verified blimi specialist.',
           availability: p.is_available ? 'Available today' : 'Scheduled slots only',
           coverImage: p.company_logo_url || p.avatar_url || IMG_CLEANING,
           portfolioImages: [],
@@ -1568,7 +1568,7 @@ export class VokkoStore {
                 id: m.providerId,
                 name: m.publicBrandName,
                 initials: initials || 'VP',
-                brandTint: '#E6F4EF',
+                brandTint: '#FEF6D8',
                 phone: '',
                 dispatchContactName: `${m.publicBrandName} Dispatch`,
                 facilityAddress: {street: address.area, area: address.area, city: address.city},
@@ -1580,7 +1580,7 @@ export class VokkoStore {
                 serviceIds: [productId],
                 operatingAreas: [address.area],
                 distanceByArea: {[address.area]: Number(m.distanceKm.toFixed(1))},
-                about: `${m.completedJobsCount} completed bookings on Vokko.`,
+                about: `${m.completedJobsCount} completed bookings on blimi.`,
                 availability: m.isAvailable ? 'Available today' : 'Scheduled slots',
                 coverImage: service?.image ?? IMG_CLEANING,
                 portfolioImages: [],
@@ -1698,7 +1698,7 @@ export class VokkoStore {
                 id: m.providerId,
                 name: m.publicBrandName,
                 initials: initials || 'VP',
-                brandTint: '#E6F4EF',
+                brandTint: '#FEF6D8',
                 phone: '',
                 dispatchContactName: `${m.publicBrandName} Dispatch`,
                 facilityAddress: {street: req.address.area, area: req.address.area, city: req.address.city},
@@ -1710,7 +1710,7 @@ export class VokkoStore {
                 serviceIds: req.serviceId ? [req.serviceId] : [],
                 operatingAreas: [req.address.area],
                 distanceByArea: {[req.address.area]: Number(m.distanceKm.toFixed(1))},
-                about: `${m.completedJobsCount} completed bookings on Vokko.`,
+                about: `${m.completedJobsCount} completed bookings on blimi.`,
                 availability: m.isAvailable ? 'Available today' : 'Scheduled slots',
                 coverImage: IMG_CLEANING,
                 portfolioImages: [],
@@ -1903,7 +1903,7 @@ export class VokkoStore {
           description: `Wallet hold for ${req.serviceName}`,
           amount: amounts.totalAmount,
           dateLabel: 'Just now',
-          methodLabel: 'Vokko Wallet (Reserved)',
+          methodLabel: 'blimi Wallet (Reserved)',
           type: 'wallet_reservation',
           walletEntryId: reservation!.id,
           status: 'reserved',
@@ -2224,7 +2224,7 @@ export class VokkoStore {
     if (existing?.backendBookingId && this.customerApi.hasLiveSession()) {
       void this.customerApi
         .cancelBooking(existing.backendBookingId, {
-          reason: 'Customer cancelled via Vokko Customer app',
+          reason: 'Customer cancelled via blimi Customer app',
         })
         .catch(() => undefined);
     }
@@ -2304,7 +2304,7 @@ export class VokkoStore {
         month: 'short',
         year: 'numeric',
       }),
-      methodLabel: method ? `${method.brand} •••• ${method.last4}` : 'Vokko Wallet',
+      methodLabel: method ? `${method.brand} •••• ${method.last4}` : 'blimi Wallet',
       status: simulateFailure ? 'failed' : 'successful',
     };
 

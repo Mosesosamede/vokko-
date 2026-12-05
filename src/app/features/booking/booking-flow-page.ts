@@ -23,21 +23,21 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoMap],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-28">
+    <div class="min-h-screen bg-[#FAFAF7] pb-28">
       <!-- Compact Top Bar + Animated Step Progress -->
-      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E8EEEB]">
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E6E6DF]">
         <div class="max-w-3xl mx-auto px-5 h-14 flex items-center justify-between gap-3">
           <button
             type="button"
             (click)="goBack()"
             aria-label="Go back"
-            class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#17211D] hover:bg-[#E6F4EF]"
+            class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#111113] hover:bg-[#FEF6D8]"
           >
             <mat-icon>arrow_back</mat-icon>
           </button>
           <div class="text-center min-w-0">
-            <h1 class="text-[16px] font-bold text-[#17211D] truncate">Request a service</h1>
-            <p class="text-[11px] text-[#75827C] tabular-nums truncate">
+            <h1 class="text-[16px] font-bold text-[#111113] truncate">Request a service</h1>
+            <p class="text-[11px] text-[#5E5E64] tabular-nums truncate">
               @if (activeStep() <= 5) {
                 Step {{ activeStep() }} of 5 ·
               } @else {
@@ -53,16 +53,16 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             [class]="
               draft().bookingMode === 'instant'
                 ? 'bg-[#FFF5DF] border-[#EED9A5] text-[#C78316]'
-                : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C] hover:text-[#17211D]'
+                : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64] hover:text-[#111113]'
             "
           >
             {{ draft().bookingMode === 'instant' ? 'Instant' : 'Standard' }}
           </button>
         </div>
         <div class="max-w-3xl mx-auto px-5 pb-2.5">
-          <div class="h-1.5 w-full bg-[#E8EEEB] rounded-full overflow-hidden">
+          <div class="h-1.5 w-full bg-[#E6E6DF] rounded-full overflow-hidden">
             <div
-              class="h-full bg-[#087F5B] rounded-full transition-all duration-300 ease-out"
+              class="h-full bg-[#F5B800] rounded-full transition-all duration-300 ease-out"
               [style.width.%]="progressPercent()"
             ></div>
           </div>
@@ -71,15 +71,15 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
       <main #flowContainer class="max-w-3xl mx-auto px-4 sm:px-5 pt-4 space-y-3">
         @if (preselectedProvider(); as prov) {
-          <div class="p-3.5 rounded-[16px] bg-[#E6F4EF] border border-[#B7E4D4] flex items-center gap-3">
-            <div class="w-10 h-10 rounded-[10px] bg-white text-[#087F5B] font-bold text-[13px] flex items-center justify-center shrink-0">
+          <div class="p-3.5 rounded-[16px] bg-[#FEF6D8] border border-[#FDE68A] flex items-center gap-3">
+            <div class="w-10 h-10 rounded-[10px] bg-white text-[#8A5E00] font-bold text-[13px] flex items-center justify-center shrink-0">
               {{ prov.initials }}
             </div>
             <div class="min-w-0 flex-1">
-              <p class="text-[13px] font-semibold text-[#066447] truncate">
+              <p class="text-[13px] font-semibold text-[#6E4900] truncate">
                 Direct request for {{ prov.name }}
               </p>
-              <p class="text-[12px] text-[#17211D] truncate">
+              <p class="text-[12px] text-[#111113] truncate">
                 Your request goes directly to this provider.
               </p>
             </div>
@@ -92,7 +92,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             mode="pickup"
             [pickupPin]="pickupPin()"
             (areaSelected)="onMapAreaSelected($event)"
-            containerClass="h-[176px] sm:h-[200px] rounded-[20px] shadow-[0_4px_16px_rgba(23,33,29,0.05)]"
+            containerClass="h-[176px] sm:h-[200px] rounded-[20px] shadow-[0_4px_16px_rgba(17,17,19,0.05)]"
           />
         </section>
 
@@ -102,8 +102,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
           class="bg-white rounded-[20px] transition-all duration-300"
           [class]="
             activeStep() === 1
-              ? 'border-[1.5px] border-[#087F5B]/45 shadow-[0_8px_26px_rgba(8,127,91,0.08)]'
-              : 'border border-[#E8EEEB] shadow-[0_2px_8px_rgba(23,33,29,0.03)]'
+              ? 'border-[1.5px] border-[#F5B800]/45 shadow-[0_8px_26px_rgba(245,184,0,0.08)]'
+              : 'border border-[#E6E6DF] shadow-[0_2px_8px_rgba(17,17,19,0.03)]'
           "
         >
           <button
@@ -117,10 +117,10 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 class="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0 transition-colors"
                 [class]="
                   isStepDone(1) && activeStep() !== 1
-                    ? 'bg-[#087F5B] text-white'
+                    ? 'bg-[#F5B800] text-black'
                     : activeStep() === 1
-                      ? 'bg-[#E6F4EF] text-[#087F5B]'
-                      : 'bg-[#F4F6F5] text-[#75827C]'
+                      ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                      : 'bg-[#F3F3EE] text-[#5E5E64]'
                 "
               >
                 @if (isStepDone(1) && activeStep() !== 1) {
@@ -132,19 +132,19 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
               <div class="min-w-0">
                 <p
                   class="text-[14px] font-bold truncate"
-                  [class]="activeStep() === 1 ? 'text-[#17211D] text-[15px]' : 'text-[#75827C] text-[12px]'"
+                  [class]="activeStep() === 1 ? 'text-[#111113] text-[15px]' : 'text-[#5E5E64] text-[12px]'"
                 >
                   What service do you need?
                 </p>
                 @if (activeStep() !== 1 && selectedService(); as svc) {
-                  <p class="text-[14px] font-bold text-[#17211D] truncate tabular-nums">
+                  <p class="text-[14px] font-bold text-[#111113] truncate tabular-nums">
                     {{ svc.name }} · From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
                   </p>
                 }
               </div>
             </div>
 
-            <span class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 shrink-0">
+            <span class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 shrink-0">
               @if (activeStep() === 1) {
                 <span class="hidden sm:inline">{{ currentCategory()?.name }}</span>
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">expand_less</mat-icon>
@@ -157,7 +157,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
           <div class="vokko-accordion" [class.is-open]="activeStep() === 1">
             <div class="vokko-accordion-inner">
-              <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-1 space-y-3 border-t border-[#E8EEEB]/80">
+              <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-1 space-y-3 border-t border-[#E6E6DF]/80">
                 <!-- Category Selector -->
                 <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 pb-0.5">
                   @for (cat of store.categories(); track cat.id) {
@@ -167,8 +167,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       class="min-h-[38px] px-3 rounded-[11px] border text-[12px] font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
                       [class]="
                         draft().categoryId === cat.id
-                          ? 'bg-[#087F5B] border-[#087F5B] text-white shadow-sm'
-                          : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#B7E4D4]'
+                          ? 'bg-[#F5B800] border-[#F5B800] text-black shadow-sm'
+                          : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#FDE68A]'
                       "
                     >
                       <mat-icon class="!text-[16px] !w-4 !h-4">{{ cat.icon }}</mat-icon>
@@ -186,19 +186,19 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       class="min-h-[58px] px-3.5 py-2.5 rounded-[14px] border text-left flex items-center justify-between gap-2"
                       [class]="
                         draft().serviceId === svc.id
-                          ? 'bg-[#E6F4EF]/85 border-[1.5px] border-[#087F5B]'
-                          : 'bg-white border-[#E8EEEB] hover:border-[#087F5B]/60 hover:bg-[#F8FAF9]'
+                          ? 'bg-[#FEF6D8]/85 border-[1.5px] border-[#F5B800]'
+                          : 'bg-white border-[#E6E6DF] hover:border-[#F5B800]/60 hover:bg-[#FAFAF7]'
                       "
                     >
                       <div class="min-w-0">
-                        <p class="text-[14px] font-bold text-[#17211D] truncate">{{ svc.name }}</p>
-                        <p class="text-[12px] text-[#75827C] tabular-nums">
+                        <p class="text-[14px] font-bold text-[#111113] truncate">{{ svc.name }}</p>
+                        <p class="text-[12px] text-[#5E5E64] tabular-nums">
                           From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
                         </p>
                       </div>
                       <mat-icon
                         class="!text-[19px] !w-[19px] !h-[19px] shrink-0"
-                        [class]="draft().serviceId === svc.id ? 'text-[#087F5B]' : 'text-[#DCE8E2]'"
+                        [class]="draft().serviceId === svc.id ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'"
                       >
                         {{ draft().serviceId === svc.id ? 'check_circle' : 'arrow_forward_ios' }}
                       </mat-icon>
@@ -217,8 +217,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             class="vokko-pop-in bg-white rounded-[20px] transition-all duration-300"
             [class]="
               activeStep() === 2
-                ? 'border-[1.5px] border-[#087F5B]/45 shadow-[0_8px_26px_rgba(8,127,91,0.08)]'
-                : 'border border-[#E8EEEB] shadow-[0_2px_8px_rgba(23,33,29,0.03)]'
+                ? 'border-[1.5px] border-[#F5B800]/45 shadow-[0_8px_26px_rgba(245,184,0,0.08)]'
+                : 'border border-[#E6E6DF] shadow-[0_2px_8px_rgba(17,17,19,0.03)]'
             "
           >
             <button
@@ -232,10 +232,10 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   class="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0 transition-colors"
                   [class]="
                     isStepDone(2) && activeStep() !== 2
-                      ? 'bg-[#087F5B] text-white'
+                      ? 'bg-[#F5B800] text-black'
                       : activeStep() === 2
-                        ? 'bg-[#E6F4EF] text-[#087F5B]'
-                        : 'bg-[#F4F6F5] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                        : 'bg-[#F3F3EE] text-[#5E5E64]'
                   "
                 >
                   @if (isStepDone(2) && activeStep() !== 2) {
@@ -247,12 +247,12 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 <div class="min-w-0">
                   <p
                     class="font-bold truncate"
-                    [class]="activeStep() === 2 ? 'text-[#17211D] text-[15px]' : 'text-[#75827C] text-[12px]'"
+                    [class]="activeStep() === 2 ? 'text-[#111113] text-[15px]' : 'text-[#5E5E64] text-[12px]'"
                   >
                     {{ isPickupService() ? 'Where should we pick up?' : 'Where should the service happen?' }}
                   </p>
                   @if (activeStep() !== 2) {
-                    <p class="text-[14px] font-bold text-[#17211D] truncate">
+                    <p class="text-[14px] font-bold text-[#111113] truncate">
                       @if (selectedAddress(); as addr) {
                         {{ addr.label }} · {{ addr.area }}
                       } @else {
@@ -263,7 +263,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 </div>
               </div>
 
-              <span class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 shrink-0">
+              <span class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 shrink-0">
                 @if (activeStep() === 2) {
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">expand_less</mat-icon>
                 } @else {
@@ -275,13 +275,13 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
             <div class="vokko-accordion" [class.is-open]="activeStep() === 2">
               <div class="vokko-accordion-inner">
-                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E8EEEB]/80">
+                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E6E6DF]/80">
                   <div class="flex items-center justify-between gap-2">
-                    <p class="text-[12px] text-[#75827C]">Choose Home, Work, or another address</p>
+                    <p class="text-[12px] text-[#5E5E64]">Choose Home, Work, or another address</p>
                     <button
                       type="button"
                       (click)="showAddAddress.set(!showAddAddress())"
-                      class="min-h-[34px] px-2.5 rounded-[9px] text-[12px] font-semibold text-[#087F5B] hover:bg-[#E6F4EF] inline-flex items-center gap-1"
+                      class="min-h-[34px] px-2.5 rounded-[9px] text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] inline-flex items-center gap-1"
                     >
                       <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
                       <span>{{ showAddAddress() ? 'Cancel' : 'New address' }}</span>
@@ -296,40 +296,40 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                         class="p-3 rounded-[14px] border text-left flex items-start justify-between gap-2.5"
                         [class]="
                           draft().addressId === addr.id
-                            ? 'bg-[#E6F4EF]/80 border-[1.5px] border-[#087F5B]'
-                            : 'bg-white border-[#E8EEEB] hover:border-[#087F5B]/60 hover:bg-[#F8FAF9]'
+                            ? 'bg-[#FEF6D8]/80 border-[1.5px] border-[#F5B800]'
+                            : 'bg-white border-[#E6E6DF] hover:border-[#F5B800]/60 hover:bg-[#FAFAF7]'
                         "
                       >
                         <div class="flex items-start gap-2.5 min-w-0">
-                          <mat-icon class="!text-[19px] !w-[19px] !h-[19px] text-[#087F5B] mt-0.5 shrink-0">
+                          <mat-icon class="!text-[19px] !w-[19px] !h-[19px] text-[#8A5E00] mt-0.5 shrink-0">
                             location_on
                           </mat-icon>
                           <div class="min-w-0">
-                            <p class="text-[13px] font-bold text-[#17211D] truncate">
+                            <p class="text-[13px] font-bold text-[#111113] truncate">
                               {{ addr.label }} · {{ addr.area }}
                             </p>
-                            <p class="text-[12px] text-[#75827C] truncate">{{ addr.street }}</p>
+                            <p class="text-[12px] text-[#5E5E64] truncate">{{ addr.street }}</p>
                           </div>
                         </div>
                         <mat-icon
                           class="!text-[18px] !w-[18px] !h-[18px] shrink-0 mt-0.5"
-                          [class]="draft().addressId === addr.id ? 'text-[#087F5B]' : 'text-[#DCE8E2]'"
+                          [class]="draft().addressId === addr.id ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'"
                         >
                           {{ draft().addressId === addr.id ? 'check_circle' : 'arrow_forward_ios' }}
                         </mat-icon>
                       </button>
                     } @empty {
-                      <div class="sm:col-span-2 p-3.5 rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] text-[13px] text-[#75827C]">
+                      <div class="sm:col-span-2 p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] text-[13px] text-[#5E5E64]">
                         No saved addresses yet. Tap "New address" above or pick a pin on the map.
                       </div>
                     }
                   </div>
 
                   @if (showAddAddress()) {
-                    <form [formGroup]="addressForm" (ngSubmit)="saveNewAddress()" class="pt-3 border-t border-[#E8EEEB] space-y-2.5">
+                    <form [formGroup]="addressForm" (ngSubmit)="saveNewAddress()" class="pt-3 border-t border-[#E6E6DF] space-y-2.5">
                       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label for="new-street" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                          <label for="new-street" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                             Street address
                           </label>
                           <input
@@ -337,17 +337,17 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                             type="text"
                             formControlName="street"
                             placeholder="e.g. 18 Admiralty Way"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[14px] text-[#17211D] focus:border-[#087F5B] focus:outline-none"
+                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label for="new-area" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                          <label for="new-area" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                             Area
                           </label>
                           <select
                             id="new-area"
                             formControlName="area"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[14px] text-[#17211D] focus:border-[#087F5B] focus:outline-none"
+                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
                           >
                             <option value="Victoria Island">Victoria Island</option>
                             <option value="Ikoyi">Ikoyi</option>
@@ -360,7 +360,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       </div>
                       <button
                         type="submit"
-                        class="h-10 px-4 rounded-[11px] bg-[#087F5B] text-white text-[13px] font-semibold"
+                        class="h-10 px-4 rounded-[11px] bg-[#F5B800] text-black text-[13px] font-semibold"
                       >
                         Use this address
                       </button>
@@ -379,8 +379,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             class="vokko-pop-in bg-white rounded-[20px] transition-all duration-300"
             [class]="
               activeStep() === 3
-                ? 'border-[1.5px] border-[#087F5B]/45 shadow-[0_8px_26px_rgba(8,127,91,0.08)]'
-                : 'border border-[#E8EEEB] shadow-[0_2px_8px_rgba(23,33,29,0.03)]'
+                ? 'border-[1.5px] border-[#F5B800]/45 shadow-[0_8px_26px_rgba(245,184,0,0.08)]'
+                : 'border border-[#E6E6DF] shadow-[0_2px_8px_rgba(17,17,19,0.03)]'
             "
           >
             <button
@@ -394,10 +394,10 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   class="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0 transition-colors"
                   [class]="
                     isStepDone(3) && activeStep() !== 3
-                      ? 'bg-[#087F5B] text-white'
+                      ? 'bg-[#F5B800] text-black'
                       : activeStep() === 3
-                        ? 'bg-[#E6F4EF] text-[#087F5B]'
-                        : 'bg-[#F4F6F5] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                        : 'bg-[#F3F3EE] text-[#5E5E64]'
                   "
                 >
                   @if (isStepDone(3) && activeStep() !== 3) {
@@ -409,19 +409,19 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 <div class="min-w-0">
                   <p
                     class="font-bold truncate"
-                    [class]="activeStep() === 3 ? 'text-[#17211D] text-[15px]' : 'text-[#75827C] text-[12px]'"
+                    [class]="activeStep() === 3 ? 'text-[#111113] text-[15px]' : 'text-[#5E5E64] text-[12px]'"
                   >
                     What do you need done?
                   </p>
                   @if (activeStep() !== 3) {
-                    <p class="text-[14px] font-bold text-[#17211D] truncate">
+                    <p class="text-[14px] font-bold text-[#111113] truncate">
                       {{ draft().additionalDetails.trim() || 'Standard service scope' }}
                     </p>
                   }
                 </div>
               </div>
 
-              <span class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 shrink-0">
+              <span class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 shrink-0">
                 @if (activeStep() === 3) {
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">expand_less</mat-icon>
                 } @else {
@@ -433,7 +433,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
             <div class="vokko-accordion" [class.is-open]="activeStep() === 3">
               <div class="vokko-accordion-inner">
-                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E8EEEB]/80">
+                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E6E6DF]/80">
                   <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                     @for (chip of quickPrompts(); track chip) {
                       <button
@@ -442,8 +442,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                         class="min-h-[34px] px-3 rounded-[10px] border text-[12px] font-semibold whitespace-nowrap shrink-0"
                         [class]="
                           draft().additionalDetails === chip
-                            ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                            : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#75827C] hover:text-[#17211D]'
+                            ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                            : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#5E5E64] hover:text-[#111113]'
                         "
                       >
                         {{ chip }}
@@ -458,7 +458,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     [value]="draft().additionalDetails"
                     (input)="onDetailsInput($event)"
                     placeholder="Briefly describe rooms, items, stains, or access instructions..."
-                    class="w-full p-3 rounded-[14px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[14px] text-[#17211D]"
+                    class="w-full p-3 rounded-[14px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
                   ></textarea>
 
                   <!-- Optional Collapsible Details -->
@@ -466,7 +466,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     <button
                       type="button"
                       (click)="showOptionalDetails.set(!showOptionalDetails())"
-                      class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1"
+                      class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1"
                     >
                       <mat-icon class="!text-[16px] !w-4 !h-4">
                         {{ showOptionalDetails() ? 'expand_less' : 'tune' }}
@@ -475,7 +475,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     </button>
 
                     @if (showOptionalDetails()) {
-                      <div class="mt-2.5 pt-2.5 border-t border-[#E8EEEB] space-y-2.5">
+                      <div class="mt-2.5 pt-2.5 border-t border-[#E6E6DF] space-y-2.5">
                         @if (isPickupService()) {
                           <button
                             type="button"
@@ -483,22 +483,22 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                             class="w-full p-3 rounded-[12px] border flex items-center justify-between text-left"
                             [class]="
                               pickupEnabled()
-                                ? 'bg-[#E6F4EF]/70 border-[#087F5B]'
-                                : 'bg-[#F8FAF9] border-[#E8EEEB]'
+                                ? 'bg-[#FEF6D8]/70 border-[#F5B800]'
+                                : 'bg-[#FAFAF7] border-[#E6E6DF]'
                             "
                           >
                             <div>
-                              <p class="text-[13px] font-semibold text-[#17211D]">Doorstep rider pickup & return</p>
-                              <p class="text-[12px] text-[#75827C]">Include rider collection and return delivery</p>
+                              <p class="text-[13px] font-semibold text-[#111113]">Doorstep rider pickup & return</p>
+                              <p class="text-[12px] text-[#5E5E64]">Include rider collection and return delivery</p>
                             </div>
-                            <mat-icon [class]="pickupEnabled() ? 'text-[#087F5B]' : 'text-[#A0AAA5]'">
+                            <mat-icon [class]="pickupEnabled() ? 'text-[#8A5E00]' : 'text-[#919198]'">
                               {{ pickupEnabled() ? 'check_box' : 'check_box_outline_blank' }}
                             </mat-icon>
                           </button>
                         }
 
                         <div>
-                          <label for="special-instr" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                          <label for="special-instr" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                             Special instructions (optional)
                           </label>
                           <input
@@ -507,7 +507,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                             [value]="draft().specialInstructions"
                             (input)="onInstructionsInput($event)"
                             placeholder="e.g. Call at the security gate"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
                           />
                         </div>
                       </div>
@@ -517,7 +517,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   <button
                     type="button"
                     (click)="completeStep3()"
-                    class="w-full h-11 rounded-[13px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    class="w-full h-11 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold inline-flex items-center justify-center gap-1.5"
                   >
                     <span>{{ draft().additionalDetails.trim() ? 'Done, next' : 'Continue' }}</span>
                     <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">arrow_forward</mat-icon>
@@ -535,8 +535,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             class="vokko-pop-in bg-white rounded-[20px] transition-all duration-300"
             [class]="
               activeStep() === 4
-                ? 'border-[1.5px] border-[#087F5B]/45 shadow-[0_8px_26px_rgba(8,127,91,0.08)]'
-                : 'border border-[#E8EEEB] shadow-[0_2px_8px_rgba(23,33,29,0.03)]'
+                ? 'border-[1.5px] border-[#F5B800]/45 shadow-[0_8px_26px_rgba(245,184,0,0.08)]'
+                : 'border border-[#E6E6DF] shadow-[0_2px_8px_rgba(17,17,19,0.03)]'
             "
           >
             <button
@@ -550,10 +550,10 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   class="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0 transition-colors"
                   [class]="
                     isStepDone(4) && activeStep() !== 4
-                      ? 'bg-[#087F5B] text-white'
+                      ? 'bg-[#F5B800] text-black'
                       : activeStep() === 4
-                        ? 'bg-[#E6F4EF] text-[#087F5B]'
-                        : 'bg-[#F4F6F5] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                        : 'bg-[#F3F3EE] text-[#5E5E64]'
                   "
                 >
                   @if (isStepDone(4) && activeStep() !== 4) {
@@ -565,19 +565,19 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 <div class="min-w-0">
                   <p
                     class="font-bold truncate"
-                    [class]="activeStep() === 4 ? 'text-[#17211D] text-[15px]' : 'text-[#75827C] text-[12px]'"
+                    [class]="activeStep() === 4 ? 'text-[#111113] text-[15px]' : 'text-[#5E5E64] text-[12px]'"
                   >
                     When do you need this done?
                   </p>
                   @if (activeStep() !== 4) {
-                    <p class="text-[14px] font-bold text-[#17211D] truncate tabular-nums">
+                    <p class="text-[14px] font-bold text-[#111113] truncate tabular-nums">
                       {{ draft().scheduledDate }} · {{ draft().scheduledSlot }}
                     </p>
                   }
                 </div>
               </div>
 
-              <span class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 shrink-0">
+              <span class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 shrink-0">
                 @if (activeStep() === 4) {
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">expand_less</mat-icon>
                 } @else {
@@ -589,7 +589,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
             <div class="vokko-accordion" [class.is-open]="activeStep() === 4">
               <div class="vokko-accordion-inner">
-                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E8EEEB]/80">
+                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E6E6DF]/80">
                   <div class="grid grid-cols-3 gap-2">
                     <button
                       type="button"
@@ -598,7 +598,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       [class]="
                         timingPreset() === 'now'
                           ? 'bg-[#FFF5DF] border-[#C78316] text-[#C78316]'
-                          : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#C78316]/60'
+                          : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#C78316]/60'
                       "
                     >
                       <mat-icon class="!text-[16px] !w-4 !h-4">bolt</mat-icon>
@@ -610,8 +610,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       class="min-h-[48px] px-3 rounded-[13px] border text-[13px] font-semibold flex items-center justify-center"
                       [class]="
                         timingPreset() === 'today'
-                          ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                          : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#087F5B]/60'
+                          ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                          : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#F5B800]/60'
                       "
                     >
                       Today
@@ -622,8 +622,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       class="min-h-[48px] px-3 rounded-[13px] border text-[13px] font-semibold flex items-center justify-center"
                       [class]="
                         timingPreset() === 'custom'
-                          ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                          : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#087F5B]/60'
+                          ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                          : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#F5B800]/60'
                       "
                     >
                       Schedule
@@ -634,7 +634,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     <div class="space-y-3 pt-1">
                       <div class="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label for="sched-date" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                          <label for="sched-date" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                             Date
                           </label>
                           <input
@@ -642,18 +642,18 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                             type="date"
                             [value]="draft().scheduledDate"
                             (input)="onDateInput($event)"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D] tabular-nums"
+                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113] tabular-nums"
                           />
                         </div>
                         <div>
-                          <label for="sched-slot" class="block text-[12px] font-semibold text-[#75827C] mb-1">
+                          <label for="sched-slot" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
                             Time slot
                           </label>
                           <select
                             id="sched-slot"
                             [value]="draft().scheduledSlot"
                             (change)="onSlotChange($event)"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
                           >
                             <option value="09:00 AM">09:00 AM</option>
                             <option value="10:00 AM">10:00 AM</option>
@@ -666,7 +666,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       <button
                         type="button"
                         (click)="confirmCustomSchedule()"
-                        class="w-full h-11 rounded-[13px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold"
+                        class="w-full h-11 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold"
                       >
                         Confirm date & time
                       </button>
@@ -685,8 +685,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             class="vokko-pop-in bg-white rounded-[20px] transition-all duration-300"
             [class]="
               activeStep() === 5
-                ? 'border-[1.5px] border-[#087F5B]/45 shadow-[0_8px_26px_rgba(8,127,91,0.08)]'
-                : 'border border-[#E8EEEB] shadow-[0_2px_8px_rgba(23,33,29,0.03)]'
+                ? 'border-[1.5px] border-[#F5B800]/45 shadow-[0_8px_26px_rgba(245,184,0,0.08)]'
+                : 'border border-[#E6E6DF] shadow-[0_2px_8px_rgba(17,17,19,0.03)]'
             "
           >
             <button
@@ -700,10 +700,10 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   class="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0 transition-colors"
                   [class]="
                     isStepDone(5) && activeStep() !== 5
-                      ? 'bg-[#087F5B] text-white'
+                      ? 'bg-[#F5B800] text-black'
                       : activeStep() === 5
-                        ? 'bg-[#E6F4EF] text-[#087F5B]'
-                        : 'bg-[#F4F6F5] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                        : 'bg-[#F3F3EE] text-[#5E5E64]'
                   "
                 >
                   @if (isStepDone(5) && activeStep() !== 5) {
@@ -715,19 +715,19 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 <div class="min-w-0">
                   <p
                     class="font-bold truncate"
-                    [class]="activeStep() === 5 ? 'text-[#17211D] text-[15px]' : 'text-[#75827C] text-[12px]'"
+                    [class]="activeStep() === 5 ? 'text-[#111113] text-[15px]' : 'text-[#5E5E64] text-[12px]'"
                   >
                     What is your budget?
                   </p>
                   @if (activeStep() !== 5) {
-                    <p class="text-[14px] font-extrabold text-[#087F5B] tabular-nums">
+                    <p class="text-[14px] font-extrabold text-[#8A5E00] tabular-nums">
                       {{ store.formatNgn(draft().budgetAmount ?? 15000) }}
                     </p>
                   }
                 </div>
               </div>
 
-              <span class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 shrink-0">
+              <span class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 shrink-0">
                 @if (activeStep() === 5) {
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">expand_less</mat-icon>
                 } @else {
@@ -739,9 +739,9 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
             <div class="vokko-accordion" [class.is-open]="activeStep() === 5">
               <div class="vokko-accordion-inner">
-                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E8EEEB]/80">
+                <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E6E6DF]/80">
                   @if (selectedService()?.budgetGuidance; as guide) {
-                    <p class="text-[12px] text-[#75827C] tabular-nums">
+                    <p class="text-[12px] text-[#5E5E64] tabular-nums">
                       Typical range: {{ store.formatNgn(guide.min) }} – {{ store.formatNgn(guide.max) }}
                     </p>
                   }
@@ -754,8 +754,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                         class="min-h-[40px] px-3.5 rounded-[11px] border text-[13px] font-bold tabular-nums whitespace-nowrap shrink-0"
                         [class]="
                           (draft().budgetAmount ?? 0) === amt
-                            ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                            : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#087F5B]/60'
+                            ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                            : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#F5B800]/60'
                         "
                       >
                         {{ store.formatNgn(amt) }}
@@ -764,7 +764,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   </div>
 
                   <div class="flex items-center gap-2">
-                    <span class="h-12 px-3.5 rounded-[13px] bg-[#F8FAF9] border border-[#E1E9E5] flex items-center text-[16px] font-bold text-[#75827C]">
+                    <span class="h-12 px-3.5 rounded-[13px] bg-[#FAFAF7] border border-[#DDDCD4] flex items-center text-[16px] font-bold text-[#5E5E64]">
                       ₦
                     </span>
                     <label for="budget-input" class="sr-only">Custom budget amount</label>
@@ -775,12 +775,12 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       (input)="onBudgetInput($event)"
                       min="3000"
                       step="500"
-                      class="flex-1 h-12 px-3.5 rounded-[13px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[18px] font-extrabold text-[#17211D] tabular-nums"
+                      class="flex-1 h-12 px-3.5 rounded-[13px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[18px] font-extrabold text-[#111113] tabular-nums"
                     />
                     <button
                       type="button"
                       (click)="confirmBudget()"
-                      class="h-12 px-5 rounded-[13px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold shrink-0"
+                      class="h-12 px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold shrink-0"
                     >
                       Done
                     </button>
@@ -795,7 +795,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
         @if (highestStep() >= 6) {
           <section
             data-step-card="6"
-            class="vokko-pop-in bg-gradient-to-br from-[#087F5B] to-[#066447] text-white rounded-[22px] p-5 shadow-[0_10px_28px_rgba(8,127,91,0.28)] space-y-4"
+            class="vokko-pop-in bg-gradient-to-br from-[#111113] to-[#1F1F24] text-white border border-[#F5B800]/35 rounded-[22px] p-5 shadow-[0_10px_28px_rgba(245,184,0,0.28)] space-y-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div>
@@ -807,7 +807,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   {{ draft().scheduledDate }} · {{ draft().scheduledSlot }} · Budget {{ store.formatNgn(draft().budgetAmount ?? 15000) }}
                 </p>
               </div>
-              <span class="w-10 h-10 rounded-[12px] bg-white/15 flex items-center justify-center shrink-0">
+              <span class="w-10 h-10 rounded-[12px] bg-[#F5B800]/15 text-[#FACC15] flex items-center justify-center shrink-0">
                 <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">near_me</mat-icon>
               </span>
             </div>
@@ -822,7 +822,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
               type="button"
               [disabled]="submitting()"
               (click)="findProviders()"
-              class="w-full h-[52px] rounded-[14px] bg-white hover:bg-[#E6F4EF] text-[#087F5B] text-[15px] font-extrabold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-extrabold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition-colors"
             >
               <span>{{ submitting() ? 'Finding providers...' : 'Find providers' }}</span>
               <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">arrow_forward</mat-icon>
@@ -833,17 +833,17 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
       <!-- Always-reachable compact footer bar when still filling steps 1-5 -->
       @if (activeStep() <= 5) {
-        <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8EEEB] px-5 py-3 pb-safe">
+        <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E6DF] px-5 py-3 pb-safe">
           <div class="max-w-3xl mx-auto space-y-2">
             @if (submitError(); as err) {
               <p class="text-[12px] font-semibold text-[#D64545]">{{ err }}</p>
             }
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
-                <p class="text-[11px] font-semibold text-[#75827C] truncate">
+                <p class="text-[11px] font-semibold text-[#5E5E64] truncate">
                   {{ selectedService()?.name ?? 'Select service' }}{{ selectedAddress()?.area ? ' · ' + selectedAddress()!.area : '' }}
                 </p>
-                <p class="text-[16px] font-extrabold text-[#087F5B] tabular-nums">
+                <p class="text-[16px] font-extrabold text-[#8A5E00] tabular-nums">
                   {{ store.formatNgn(draft().budgetAmount ?? 15000) }}
                 </p>
               </div>
@@ -851,7 +851,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 type="button"
                 [disabled]="submitting()"
                 (click)="findProviders()"
-                class="min-h-[46px] px-5 rounded-[13px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                class="min-h-[46px] px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 <span>{{ submitting() ? 'Matching...' : 'Find providers' }}</span>
                 <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">arrow_forward</mat-icon>

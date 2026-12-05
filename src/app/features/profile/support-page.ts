@@ -10,28 +10,28 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-14">
+    <div class="min-h-screen bg-[#FAFAF7] pb-14">
       <app-vokko-header title="Support & help" backRoute="/profile" />
 
       <main class="max-w-2xl mx-auto px-5 py-6 space-y-6">
         <!-- FAQs -->
-        <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
-          <h2 class="text-[17px] font-semibold text-[#17211D]">Frequently asked questions</h2>
-          <div class="divide-y divide-[#E8EEEB]">
+        <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
+          <h2 class="text-[17px] font-semibold text-[#111113]">Frequently asked questions</h2>
+          <div class="divide-y divide-[#E6E6DF]">
             @for (faq of faqs; track faq.q; let idx = $index) {
               <div class="py-2.5 first:pt-0 last:pb-0">
                 <button
                   type="button"
                   (click)="toggleFaq(idx)"
-                  class="w-full min-h-[44px] flex items-center justify-between gap-3 text-left text-[14px] font-semibold text-[#17211D]"
+                  class="w-full min-h-[44px] flex items-center justify-between gap-3 text-left text-[14px] font-semibold text-[#111113]"
                 >
                   <span>{{ faq.q }}</span>
-                  <mat-icon class="text-[#75827C] shrink-0">
+                  <mat-icon class="text-[#5E5E64] shrink-0">
                     {{ openFaq() === idx ? 'expand_less' : 'expand_more' }}
                   </mat-icon>
                 </button>
                 @if (openFaq() === idx) {
-                  <p class="text-[13px] text-[#75827C] leading-relaxed pb-2">{{ faq.a }}</p>
+                  <p class="text-[13px] text-[#5E5E64] leading-relaxed pb-2">{{ faq.a }}</p>
                 }
               </div>
             }
@@ -39,11 +39,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
         </section>
 
         <!-- Submit a ticket -->
-        <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-4">
-          <h2 class="text-[17px] font-semibold text-[#17211D]">Submit a support ticket</h2>
+        <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-4">
+          <h2 class="text-[17px] font-semibold text-[#111113]">Submit a support ticket</h2>
 
           @if (submittedNotice()) {
-            <div class="p-3.5 rounded-[12px] bg-[#E9F7EF] text-[#16834A] text-[13px] flex items-center gap-2">
+            <div class="p-3.5 rounded-[12px] bg-[#FEF9E2] text-[#16834A] text-[13px] flex items-center gap-2">
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">check_circle</mat-icon>
               <span>Your support ticket has been logged. Our team will respond shortly.</span>
             </div>
@@ -51,18 +51,18 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
           <form [formGroup]="form" (ngSubmit)="submitTicket()" class="space-y-3.5">
             <div>
-              <label for="sup-subject" class="block text-[12px] font-semibold text-[#17211D] mb-1">Subject</label>
+              <label for="sup-subject" class="block text-[12px] font-semibold text-[#111113] mb-1">Subject</label>
               <input
                 id="sup-subject"
                 type="text"
                 formControlName="subject"
                 placeholder="e.g. Issue with completed service or billing"
-                class="w-full h-[52px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
+                class="w-full h-[52px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
               />
             </div>
 
             <div>
-              <label for="sup-ref" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+              <label for="sup-ref" class="block text-[12px] font-semibold text-[#111113] mb-1">
                 Booking reference (optional)
               </label>
               <input
@@ -70,24 +70,24 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 type="text"
                 formControlName="bookingReference"
                 placeholder="Enter booking reference"
-                class="w-full h-[52px] px-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px] tabular-nums"
+                class="w-full h-[52px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px] tabular-nums"
               />
             </div>
 
             <div>
-              <label for="sup-desc" class="block text-[12px] font-semibold text-[#17211D] mb-1">How can we help?</label>
+              <label for="sup-desc" class="block text-[12px] font-semibold text-[#111113] mb-1">How can we help?</label>
               <textarea
                 id="sup-desc"
                 rows="3"
                 formControlName="description"
                 placeholder="Describe what happened so our team can investigate."
-                class="w-full p-3.5 rounded-[12px] border border-[#E1E9E5] text-[14px]"
+                class="w-full p-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
               ></textarea>
             </div>
 
             <button
               type="submit"
-              class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold"
             >
               Submit ticket
             </button>
@@ -96,13 +96,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
         <!-- Existing tickets -->
         <section class="space-y-3">
-          <h2 class="text-[17px] font-semibold text-[#17211D]">
+          <h2 class="text-[17px] font-semibold text-[#111113]">
             Your tickets ({{ store.tickets().length }})
           </h2>
           @for (tkt of store.tickets(); track tkt.id) {
-            <article class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-1.5">
+            <article class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[12px] font-semibold text-[#75827C] tabular-nums">
+                <span class="text-[12px] font-semibold text-[#5E5E64] tabular-nums">
                   {{ tkt.reference }}
                   @if (tkt.bookingReference) {
                     <span> · {{ tkt.bookingReference }}</span>
@@ -115,8 +115,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   {{ tkt.status }}
                 </span>
               </div>
-              <h3 class="text-[15px] font-semibold text-[#17211D]">{{ tkt.subject }}</h3>
-              <p class="text-[13px] text-[#75827C]">{{ tkt.description }}</p>
+              <h3 class="text-[15px] font-semibold text-[#111113]">{{ tkt.subject }}</h3>
+              <p class="text-[13px] text-[#5E5E64]">{{ tkt.description }}</p>
             </article>
           }
         </section>

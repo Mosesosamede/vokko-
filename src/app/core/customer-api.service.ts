@@ -121,7 +121,7 @@ export function extractApiError(err: unknown, path = '/api/v1/customer'): ApiErr
       success: false,
       statusCode: err.status || 500,
       errorCode: err.statusText || 'NetworkError',
-      message: err.message || 'Unable to reach Vokko customer backend.',
+      message: err.message || 'Unable to reach blimi customer backend.',
       path,
       timestamp: new Date().toISOString(),
     };

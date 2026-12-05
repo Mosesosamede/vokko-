@@ -22,29 +22,37 @@ import {ServiceCard} from '../../shared/service-card';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, BottomNav, DesktopTopbar, ServiceCard, ProviderCard],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-[88px] lg:pb-12">
+    <div class="min-h-screen bg-[#FAFAF7] pb-[88px] lg:pb-12">
       <app-desktop-topbar />
 
       <main class="max-w-6xl mx-auto px-4 sm:px-5 lg:px-8 pt-3.5 lg:pt-6 space-y-4 lg:space-y-5">
         <!-- 1. Top Header Card with Curved Signature Line + Location + Search -->
-        <section class="relative overflow-hidden bg-white border border-[#E8EEEB] rounded-[22px] p-4 shadow-[0_6px_22px_rgba(23,33,29,0.04)] space-y-2.5">
+        <section class="relative overflow-hidden bg-white border border-[#E6E6DF] rounded-[22px] p-4 shadow-[0_6px_22px_rgba(17,17,19,0.04)] space-y-2.5">
           <!-- Soft ambient mint decorative glow -->
           <div
             aria-hidden="true"
-            class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-[#E6F4EF]/80 blur-2xl"
+            class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-[#FEF6D8]/80 blur-2xl"
           ></div>
 
           <div class="relative flex items-end w-full">
             <!-- Left: Greeting + Name + Straight Underline -->
             <div class="min-w-0 shrink flex flex-col">
-              <p class="text-[12px] font-medium text-[#75827C] leading-tight">{{ greeting() }}</p>
-              <h1 class="text-[20px] lg:text-[24px] font-bold text-[#17211D] truncate leading-tight mt-0.5 pr-1">
+              <span class="lg:hidden blimi-logo-plate inline-flex items-center px-2 py-0.5 rounded-[9px] border border-[#E6E6DF] mb-1.5 w-fit">
+                <img
+                  src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+                  alt="blimi"
+                  referrerpolicy="no-referrer"
+                  class="h-6 w-auto object-contain block"
+                />
+              </span>
+              <p class="text-[12px] font-medium text-[#5E5E64] leading-tight">{{ greeting() }}</p>
+              <h1 class="text-[20px] lg:text-[24px] font-bold text-[#111113] truncate leading-tight mt-0.5 pr-1">
                 {{ store.profile().fullName || 'Welcome' }}
               </h1>
               <!-- Straight line under customer name (aligned at y=2 inside 12px track) -->
               <div class="h-[12px] w-full relative">
                 <div
-                  class="absolute left-0 right-0 top-[1px] h-[2px] rounded-l-full bg-gradient-to-r from-[#B7E4D4] via-[#087F5B] to-[#087F5B] dark:via-[#34D399] dark:to-[#34D399]"
+                  class="absolute left-0 right-0 top-[1px] h-[2px] rounded-l-full bg-gradient-to-r from-[#FDE68A] via-[#F5B800] to-[#F5B800] dark:via-[#FACC15] dark:to-[#FACC15]"
                 ></div>
               </div>
             </div>
@@ -58,8 +66,8 @@ import {ServiceCard} from '../../shared/service-card';
                   [attr.aria-label]="store.darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
                   [attr.aria-pressed]="store.darkMode()"
                   [attr.title]="store.darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
-                  class="w-8 h-8 rounded-full bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-center hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 active:scale-90 transition-all shrink-0"
-                  [class]="store.darkMode() ? 'text-[#FBBF24]' : 'text-[#17211D]'"
+                  class="w-8 h-8 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] flex items-center justify-center hover:border-[#F5B800] hover:bg-[#FEF6D8]/60 active:scale-90 transition-all shrink-0"
+                  [class]="store.darkMode() ? 'text-[#FBBF24]' : 'text-[#111113]'"
                 >
                   <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">
                     {{ store.darkMode() ? 'light_mode' : 'dark_mode' }}
@@ -69,12 +77,12 @@ import {ServiceCard} from '../../shared/service-card';
                 <a
                   routerLink="/activity"
                   aria-label="Notifications"
-                  class="relative w-10 h-10 rounded-full bg-[#F8FAF9] border border-[#E8EEEB] flex items-center justify-center text-[#17211D] hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 transition-colors shrink-0"
+                  class="relative w-10 h-10 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] flex items-center justify-center text-[#111113] hover:border-[#F5B800] hover:bg-[#FEF6D8]/60 transition-colors shrink-0"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">notifications_none</mat-icon>
                   @if (store.unreadNotificationCount() > 0) {
                     <span
-                      class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#087F5B] text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white"
+                      class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#F5B800] text-black text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white"
                     >
                       {{ store.unreadNotificationCount() }}
                     </span>
@@ -92,12 +100,12 @@ import {ServiceCard} from '../../shared/service-card';
                 >
                   <path
                     d="M 0 2 C 10 2, 14 10, 28 10"
-                    [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
+                    [attr.stroke]="store.darkMode() ? '#FACC15' : '#F5B800'"
                     stroke-width="2"
                     stroke-linecap="round"
                   />
                 </svg>
-                <div class="flex-1 h-[2px] mt-[9px] bg-[#087F5B] dark:bg-[#34D399]"></div>
+                <div class="flex-1 h-[2px] mt-[9px] bg-[#F5B800] dark:bg-[#FACC15]"></div>
               </div>
             </div>
 
@@ -106,7 +114,7 @@ import {ServiceCard} from '../../shared/service-card';
               <a
                 routerLink="/profile"
                 aria-label="Profile"
-                class="relative w-10 h-10 mb-1 rounded-full bg-[#E6F4EF] border-[1.5px] border-[#087F5B]/35 ring-2 ring-[#E6F4EF] flex items-center justify-center text-[13px] font-extrabold text-[#087F5B] overflow-visible hover:scale-105 transition-transform"
+                class="relative w-10 h-10 mb-1 rounded-full bg-[#FEF6D8] border-[1.5px] border-[#F5B800]/35 ring-2 ring-[#FEF6D8] flex items-center justify-center text-[13px] font-extrabold text-[#8A5E00] overflow-visible hover:scale-105 transition-transform"
               >
                 @if (store.profile().photoUrl) {
                   <img
@@ -133,11 +141,11 @@ import {ServiceCard} from '../../shared/service-card';
               >
                 <path
                   d="M 0 10 L 34 10 C 40 10, 43 8, 44 3.5"
-                  [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
+                  [attr.stroke]="store.darkMode() ? '#FACC15' : '#F5B800'"
                   stroke-width="2"
                   stroke-linecap="round"
                 />
-                <circle cx="44" cy="3" r="2" [attr.fill]="store.darkMode() ? '#34D399' : '#087F5B'" />
+                <circle cx="44" cy="3" r="2" [attr.fill]="store.darkMode() ? '#FACC15' : '#F5B800'" />
               </svg>
             </div>
           </div>
@@ -147,26 +155,26 @@ import {ServiceCard} from '../../shared/service-card';
             <button
               type="button"
               (click)="openLocationSheet()"
-              class="min-h-[36px] -ml-1 px-1.5 py-1 rounded-[12px] inline-flex items-center gap-1.5 text-left hover:bg-[#E6F4EF]/70 transition-colors max-w-full"
+              class="min-h-[36px] -ml-1 px-1.5 py-1 rounded-[12px] inline-flex items-center gap-1.5 text-left hover:bg-[#FEF6D8]/70 transition-colors max-w-full"
             >
-              <span class="w-6 h-6 rounded-[8px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+              <span class="w-6 h-6 rounded-[8px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">location_on</mat-icon>
               </span>
-              <span class="text-[13px] font-semibold text-[#17211D] truncate">
+              <span class="text-[13px] font-semibold text-[#111113] truncate">
                 @if (store.activeAddress(); as addr) {
                   {{ addr.area }}, {{ addr.city }}
                 } @else {
                   Set service location
                 }
               </span>
-              <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#75827C] shrink-0">
+              <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#5E5E64] shrink-0">
                 keyboard_arrow_down
               </mat-icon>
             </button>
 
             <a
               routerLink="/bookings"
-              class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] bg-[#E6F4EF]/70 hover:bg-[#E6F4EF] transition-colors shrink-0 whitespace-nowrap"
+              class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] bg-[#FEF6D8]/70 hover:bg-[#FEF6D8] transition-colors shrink-0 whitespace-nowrap"
             >
               <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">verified</mat-icon>
               <span>Trusted pros</span>
@@ -177,15 +185,15 @@ import {ServiceCard} from '../../shared/service-card';
           <div class="relative">
             <a
               routerLink="/search"
-              class="w-full h-[48px] px-3 rounded-[15px] bg-[#F8FAF9] border border-[#E1E9E5] hover:border-[#087F5B] hover:bg-white transition-all flex items-center justify-between gap-3"
+              class="w-full h-[48px] px-3 rounded-[15px] bg-[#FAFAF7] border border-[#DDDCD4] hover:border-[#F5B800] hover:bg-white transition-all flex items-center justify-between gap-3"
             >
               <span class="flex items-center gap-2.5 min-w-0">
-                <span class="w-8 h-8 rounded-[10px] bg-white border border-[#E8EEEB] text-[#087F5B] flex items-center justify-center shrink-0">
+                <span class="w-8 h-8 rounded-[10px] bg-white border border-[#E6E6DF] text-[#8A5E00] flex items-center justify-center shrink-0">
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">search</mat-icon>
                 </span>
-                <span class="text-[14px] text-[#75827C] truncate">Search services or providers</span>
+                <span class="text-[14px] text-[#5E5E64] truncate">Search services or providers</span>
               </span>
-              <span class="w-8 h-8 rounded-[10px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                 <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">tune</mat-icon>
               </span>
             </a>
@@ -196,7 +204,7 @@ import {ServiceCard} from '../../shared/service-card';
         @if (activeOfferSummary(); as summary) {
           <a
             [routerLink]="['/requests', summary.requestId, 'offers']"
-            class="block bg-gradient-to-r from-[#E6F4EF] via-[#E6F4EF] to-[#F3FBF8] border border-[#B7E4D4] rounded-[18px] px-4 py-3.5 hover:border-[#087F5B] shadow-[0_3px_12px_rgba(8,127,91,0.06)] transition-all"
+            class="block bg-gradient-to-r from-[#FEF6D8] via-[#FEF6D8] to-[#FFFDF2] border border-[#FDE68A] rounded-[18px] px-4 py-3.5 hover:border-[#F5B800] shadow-[0_3px_12px_rgba(245,184,0,0.06)] transition-all"
           >
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
@@ -206,8 +214,8 @@ import {ServiceCard} from '../../shared/service-card';
                       class="w-8 h-8 rounded-full text-[11px] font-extrabold flex items-center justify-center"
                       [class]="
                         $index === 0
-                          ? 'bg-white border border-[#B7E4D4] text-[#087F5B]'
-                          : 'bg-[#087F5B] border-2 border-white text-white'
+                          ? 'bg-white border border-[#FDE68A] text-[#8A5E00]'
+                          : 'bg-[#F5B800] border-2 border-white text-black'
                       "
                     >
                       {{ ini }}
@@ -216,18 +224,18 @@ import {ServiceCard} from '../../shared/service-card';
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-[#16834A] animate-pulse shrink-0"></span>
-                    <p class="text-[14px] font-bold text-[#066447] leading-snug truncate">
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-[#8A5E00] shrink-0">local_offer</mat-icon>
+                    <p class="text-[14px] font-bold text-[#6E4900] leading-snug truncate">
                       {{ summary.offerCount }} {{ summary.offerCount === 1 ? 'offer' : 'offers' }} ready to compare
                     </p>
                   </div>
-                  <p class="text-[12px] text-[#17211D] mt-0.5 truncate">
+                  <p class="text-[12px] text-[#111113] mt-0.5 truncate">
                     {{ summary.serviceName }} · Your budget {{ store.formatNgn(summary.budget) }}
                   </p>
                 </div>
               </div>
               <span
-                class="min-h-[36px] px-3.5 rounded-[11px] bg-[#087F5B] text-white text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap shadow-[0_2px_8px_rgba(8,127,91,0.25)]"
+                class="min-h-[36px] px-3.5 rounded-[11px] bg-[#F5B800] text-black text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap shadow-[0_2px_8px_rgba(245,184,0,0.25)]"
               >
                 <span>Compare</span>
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">arrow_forward</mat-icon>
@@ -238,7 +246,7 @@ import {ServiceCard} from '../../shared/service-card';
 
         <!-- 3. Hero / Promotional Banner -->
         <section>
-          <div class="relative rounded-[22px] overflow-hidden border border-[#E8EEEB] h-[160px] lg:h-[224px] shadow-[0_6px_20px_rgba(23,33,29,0.06)]">
+          <div class="relative rounded-[22px] overflow-hidden border border-[#E6E6DF] h-[160px] lg:h-[224px] shadow-[0_6px_20px_rgba(17,17,19,0.06)]">
             <img
               [src]="heroImage"
               alt="Trusted home care specialist in a modern sunlit living room"
@@ -246,9 +254,9 @@ import {ServiceCard} from '../../shared/service-card';
               class="w-full h-full object-cover"
             />
             <div
-              class="absolute inset-0 bg-gradient-to-r from-[#17211D]/90 via-[#17211D]/62 to-[#17211D]/20 flex flex-col justify-center px-4 py-3.5 lg:p-8"
+              class="absolute inset-0 bg-gradient-to-r from-[#111113]/90 via-[#111113]/62 to-[#111113]/20 flex flex-col justify-center px-4 py-3.5 lg:p-8"
             >
-              <p class="text-[11px] font-semibold text-[#B7E4D4] tracking-wide mb-1">
+              <p class="text-[11px] font-semibold text-[#FDE68A] tracking-wide mb-1">
                 Verified pros · Name your budget
               </p>
               <h2 class="text-[20px] lg:text-[28px] font-bold text-white leading-tight max-w-md text-balance">
@@ -260,7 +268,7 @@ import {ServiceCard} from '../../shared/service-card';
               <div class="mt-3">
                 <a
                   routerLink="/categories"
-                  class="min-h-[38px] px-4 rounded-[11px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap shadow-[0_4px_12px_rgba(8,127,91,0.35)]"
+                  class="min-h-[38px] px-4 rounded-[11px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap shadow-[0_4px_12px_rgba(245,184,0,0.35)]"
                 >
                   <span>Explore services</span>
                   <mat-icon class="!text-[16px] !w-4 !h-4">arrow_forward</mat-icon>
@@ -274,12 +282,12 @@ import {ServiceCard} from '../../shared/service-card';
         <section class="space-y-2.5">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Explore services</h2>
-              <span class="w-5 h-1 rounded-full bg-[#B7E4D4] inline-block" aria-hidden="true"></span>
+              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Explore services</h2>
+              <span class="w-5 h-1 rounded-full bg-[#FDE68A] inline-block" aria-hidden="true"></span>
             </div>
             <a
               routerLink="/categories"
-              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
             >
               See all
             </a>
@@ -292,7 +300,7 @@ import {ServiceCard} from '../../shared/service-card';
                 @for (cat of primaryCategories(); track cat.id) {
                   <a
                     [routerLink]="['/categories', cat.id]"
-                    class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
+                    class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
                   >
                     <div
                       class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
@@ -300,7 +308,7 @@ import {ServiceCard} from '../../shared/service-card';
                     >
                       <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
                     </div>
-                    <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
+                    <span class="text-[11px] lg:text-[12px] font-semibold text-[#111113] leading-tight line-clamp-2">
                       {{ cat.name }}
                     </span>
                   </a>
@@ -323,7 +331,7 @@ import {ServiceCard} from '../../shared/service-card';
                         <a
                           [routerLink]="['/categories', cat.id]"
                           [attr.tabindex]="showMoreCategories() ? 0 : -1"
-                          class="group bg-white border border-[#E8EEEB] hover:border-[#087F5B] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(23,33,29,0.03)] hover:shadow-[0_6px_18px_rgba(8,127,91,0.08)] transition-all"
+                          class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] hover:-translate-y-0.5 rounded-[16px] p-2.5 lg:p-3 flex flex-col items-center text-center gap-1.5 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
                         >
                           <div
                             class="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
@@ -331,7 +339,7 @@ import {ServiceCard} from '../../shared/service-card';
                           >
                             <mat-icon class="!text-[21px] !w-[21px] !h-[21px]">{{ cat.icon }}</mat-icon>
                           </div>
-                          <span class="text-[11px] lg:text-[12px] font-semibold text-[#17211D] leading-tight line-clamp-2">
+                          <span class="text-[11px] lg:text-[12px] font-semibold text-[#111113] leading-tight line-clamp-2">
                             {{ cat.name }}
                           </span>
                         </a>
@@ -345,7 +353,7 @@ import {ServiceCard} from '../../shared/service-card';
                     <button
                       type="button"
                       (click)="toggleMoreCategories()"
-                      class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#DCE8E2] hover:border-[#087F5B] text-[13px] font-semibold text-[#087F5B] inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(23,33,29,0.03)] transition-all"
+                      class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#E4DFC8] hover:border-[#F5B800] text-[13px] font-semibold text-[#8A5E00] inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(17,17,19,0.03)] transition-all"
                     >
                       <span>{{ showMoreCategories() ? 'Show less services' : 'Show more services' }}</span>
                       <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">
@@ -357,13 +365,13 @@ import {ServiceCard} from '../../shared/service-card';
               }
             </div>
           } @else {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4 flex items-center justify-between gap-3">
-              <p class="text-[13px] text-[#75827C]">
-                Service categories are loading from your Vokko catalog.
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#5E5E64]">
+                Service categories are loading from your blimi catalog.
               </p>
               <a
                 routerLink="/book"
-                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] text-[12px] font-semibold inline-flex items-center shrink-0"
+                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold inline-flex items-center shrink-0"
               >
                 Request service
               </a>
@@ -374,11 +382,11 @@ import {ServiceCard} from '../../shared/service-card';
         <!-- 5. Popular Services (pushes up smoothly when secondary categories collapse) -->
         <section class="space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Popular services</h2>
+            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Popular services</h2>
             <button
               type="button"
               (click)="openSmartPopup()"
-              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
             >
               Start request
             </button>
@@ -393,14 +401,14 @@ import {ServiceCard} from '../../shared/service-card';
               }
             </div>
           } @else {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4 flex items-center justify-between gap-3">
-              <p class="text-[13px] text-[#75827C]">
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#5E5E64]">
                 Browse categories or describe what you need to start a request.
               </p>
               <button
                 type="button"
                 (click)="openSmartPopup()"
-                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#087F5B] text-white text-[12px] font-semibold shrink-0"
+                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#F5B800] text-black text-[12px] font-semibold shrink-0"
               >
                 Describe request
               </button>
@@ -411,10 +419,10 @@ import {ServiceCard} from '../../shared/service-card';
         <!-- 6. Top Rated Professionals -->
         <section class="space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Top rated professionals</h2>
+            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Top rated professionals</h2>
             <a
               routerLink="/providers"
-              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
             >
               View all
             </a>
@@ -430,8 +438,8 @@ import {ServiceCard} from '../../shared/service-card';
               }
             </div>
           } @else {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-4">
-              <p class="text-[13px] text-[#75827C]">
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4">
+              <p class="text-[13px] text-[#5E5E64]">
                 Verified professionals appear here once you submit or view a service request.
               </p>
             </div>
@@ -442,8 +450,8 @@ import {ServiceCard} from '../../shared/service-card';
         <section class="space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Near you</h2>
-              <p class="text-[13px] text-[#75827C]">
+              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Near you</h2>
+              <p class="text-[13px] text-[#5E5E64]">
                 @if (store.activeAddress(); as addr) {
                   Serving {{ addr.area }}
                 } @else {
@@ -453,7 +461,7 @@ import {ServiceCard} from '../../shared/service-card';
             </div>
             <a
               routerLink="/providers"
-              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#087F5B] hover:underline whitespace-nowrap"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
             >
               See more
             </a>
@@ -470,14 +478,14 @@ import {ServiceCard} from '../../shared/service-card';
               }
             </div>
           } @else {
-            <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-5 flex items-center justify-between gap-4">
-              <p class="text-[14px] text-[#75827C]">
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-5 flex items-center justify-between gap-4">
+              <p class="text-[14px] text-[#5E5E64]">
                 Submit a request {{ store.activeAddress()?.area ? 'in ' + store.activeAddress()!.area : '' }} to receive offers from available professionals.
               </p>
               <button
                 type="button"
                 (click)="startCustomBooking()"
-                class="min-h-[44px] px-4 rounded-[12px] bg-[#087F5B] text-white text-[13px] font-semibold shrink-0"
+                class="min-h-[44px] px-4 rounded-[12px] bg-[#F5B800] text-black text-[13px] font-semibold shrink-0"
               >
                 Request service
               </button>
@@ -488,21 +496,21 @@ import {ServiceCard} from '../../shared/service-card';
         <!-- 8. Recently Booked -->
         @if (store.completedBookingsForRebook().length > 0) {
           <section class="space-y-3">
-            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#17211D]">Book again</h2>
+            <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Book again</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               @for (bk of store.completedBookingsForRebook(); track bk.id) {
                 <div
-                  class="bg-white border border-[#E8EEEB] hover:border-[#B7E4D4] rounded-[18px] p-4 flex items-center justify-between gap-3 shadow-[0_2px_10px_rgba(23,33,29,0.03)] transition-all"
+                  class="bg-white border border-[#E6E6DF] hover:border-[#FDE68A] rounded-[18px] p-4 flex items-center justify-between gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] transition-all"
                 >
                   <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-[13px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                    <div class="w-11 h-11 rounded-[13px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                       <mat-icon class="!text-[20px] !w-5 !h-5">replay</mat-icon>
                     </div>
                     <div class="min-w-0">
-                      <p class="text-[15px] font-semibold text-[#17211D] truncate">
+                      <p class="text-[15px] font-semibold text-[#111113] truncate">
                         {{ bk.serviceName }}
                       </p>
-                      <p class="text-[13px] text-[#75827C] truncate mt-0.5 tabular-nums">
+                      <p class="text-[13px] text-[#5E5E64] truncate mt-0.5 tabular-nums">
                         {{ store.getProvider(bk.providerId)?.name }} · {{ store.formatNgn(store.getBookingTotal(bk)) }}
                       </p>
                     </div>
@@ -510,7 +518,7 @@ import {ServiceCard} from '../../shared/service-card';
                   <button
                     type="button"
                     (click)="rebook(bk)"
-                    class="min-h-[42px] px-4 rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/70 text-[#087F5B] text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0"
+                    class="min-h-[42px] px-4 rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0"
                   >
                     Book again
                   </button>
@@ -521,17 +529,17 @@ import {ServiceCard} from '../../shared/service-card';
         }
 
         <!-- 9. Subscription / Special Offers -->
-        <section class="relative overflow-hidden bg-gradient-to-br from-white via-white to-[#E6F4EF]/85 border border-[#DCE8E2] rounded-[20px] p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_4px_14px_rgba(23,33,29,0.03)]">
+        <section class="relative overflow-hidden bg-gradient-to-br from-white via-white to-[#FEF6D8]/85 border border-[#E4DFC8] rounded-[20px] p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_4px_14px_rgba(17,17,19,0.03)]">
           <div class="flex items-start gap-3.5">
-            <div class="w-11 h-11 rounded-[14px] bg-[#E6F4EF] border border-[#B7E4D4] text-[#087F5B] flex items-center justify-center shrink-0 mt-0.5">
+            <div class="w-11 h-11 rounded-[14px] bg-[#FEF6D8] border border-[#FDE68A] text-[#8A5E00] flex items-center justify-center shrink-0 mt-0.5">
               <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">event_repeat</mat-icon>
             </div>
             <div class="space-y-1">
-              <p class="text-[12px] font-semibold text-[#087F5B]">Recurring care package</p>
-              <h3 class="text-[16px] lg:text-[17px] font-semibold text-[#17211D]">
+              <p class="text-[12px] font-semibold text-[#8A5E00]">Recurring care package</p>
+              <h3 class="text-[16px] lg:text-[17px] font-semibold text-[#111113]">
                 Bi-weekly home care with consistent teams
               </h3>
-              <p class="text-[13px] lg:text-[14px] text-[#75827C]">
+              <p class="text-[13px] lg:text-[14px] text-[#5E5E64]">
                 Set a recurring schedule once and receive priority matching from verified professionals.
               </p>
             </div>
@@ -539,7 +547,7 @@ import {ServiceCard} from '../../shared/service-card';
           <button
             type="button"
             (click)="bookRecurring()"
-            class="min-h-[46px] px-5 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold transition-all whitespace-nowrap shrink-0 shadow-[0_3px_10px_rgba(8,127,91,0.24)]"
+            class="min-h-[46px] px-5 rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold transition-all whitespace-nowrap shrink-0 shadow-[0_3px_10px_rgba(245,184,0,0.24)]"
           >
             Set recurring plan
           </button>
@@ -561,16 +569,16 @@ import {ServiceCard} from '../../shared/service-card';
             class="fixed inset-0 bg-black/45 backdrop-blur-[2px] cursor-default"
           ></button>
           <div
-            class="relative z-10 w-full max-w-lg bg-white rounded-t-[24px] lg:rounded-[24px] p-5 pb-8 shadow-[0_-4px_32px_rgba(23,33,29,0.14)] space-y-4"
+            class="relative z-10 w-full max-w-lg bg-white rounded-t-[24px] lg:rounded-[24px] p-5 pb-8 shadow-[0_-4px_32px_rgba(17,17,19,0.14)] space-y-4"
           >
-            <div class="w-9 h-1 bg-[#E8EEEB] rounded-full mx-auto lg:hidden"></div>
+            <div class="w-9 h-1 bg-[#E6E6DF] rounded-full mx-auto lg:hidden"></div>
             <div class="flex items-center justify-between">
-              <h2 class="text-[18px] font-bold text-[#17211D]">Choose service location</h2>
+              <h2 class="text-[18px] font-bold text-[#111113]">Choose service location</h2>
               <button
                 type="button"
                 (click)="showLocationSheet.set(false)"
                 aria-label="Close"
-                class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#75827C]"
+                class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#5E5E64]"
               >
                 <mat-icon>close</mat-icon>
               </button>
@@ -584,20 +592,20 @@ import {ServiceCard} from '../../shared/service-card';
                   class="w-full text-left p-3.5 rounded-[14px] border flex items-start gap-3 transition-colors"
                   [class]="
                     addr.id === store.activeAddress()?.id
-                      ? 'bg-[#E6F4EF] border-[1.5px] border-[#087F5B]'
-                      : 'bg-white border-[#E8EEEB]'
+                      ? 'bg-[#FEF6D8] border-[1.5px] border-[#F5B800]'
+                      : 'bg-white border-[#E6E6DF]'
                   "
                 >
-                  <mat-icon class="!text-[20px] !w-5 !h-5 text-[#087F5B] mt-0.5">location_on</mat-icon>
+                  <mat-icon class="!text-[20px] !w-5 !h-5 text-[#8A5E00] mt-0.5">location_on</mat-icon>
                   <div class="flex-1 min-w-0">
-                    <p class="text-[14px] font-semibold text-[#17211D]">
+                    <p class="text-[14px] font-semibold text-[#111113]">
                       {{ addr.label }} · {{ addr.area }}
                     </p>
-                    <p class="text-[13px] text-[#75827C] truncate">{{ addr.street }}</p>
+                    <p class="text-[13px] text-[#5E5E64] truncate">{{ addr.street }}</p>
                   </div>
                 </button>
               } @empty {
-                <p class="text-[13px] text-[#75827C] bg-[#F8FAF9] border border-[#E8EEEB] rounded-[14px] p-4">
+                <p class="text-[13px] text-[#5E5E64] bg-[#FAFAF7] border border-[#E6E6DF] rounded-[14px] p-4">
                   No saved addresses yet. Add your location below to get started.
                 </p>
               }
@@ -606,7 +614,7 @@ import {ServiceCard} from '../../shared/service-card';
             <button
               type="button"
               (click)="goToLocationSetup()"
-              class="w-full h-[52px] rounded-[14px] border border-[#DCE8E2] text-[#087F5B] text-[15px] font-semibold flex items-center justify-center gap-2"
+              class="w-full h-[52px] rounded-[14px] border border-[#E4DFC8] text-[#8A5E00] text-[15px] font-semibold flex items-center justify-center gap-2"
             >
               <mat-icon class="!text-[20px] !w-5 !h-5">add_location_alt</mat-icon>
               <span>Add or search another address</span>
@@ -630,13 +638,13 @@ import {ServiceCard} from '../../shared/service-card';
             class="fixed inset-0 bg-black/40 backdrop-blur-[2px] cursor-default"
           ></button>
           <div
-            class="relative z-10 w-full max-w-md bg-white rounded-t-[24px] lg:rounded-[24px] p-5 pb-6 max-h-[88vh] overflow-y-auto no-scrollbar shadow-[0_-4px_32px_rgba(23,33,29,0.14)] space-y-4"
+            class="relative z-10 w-full max-w-md bg-white rounded-t-[24px] lg:rounded-[24px] p-5 pb-6 max-h-[88vh] overflow-y-auto no-scrollbar shadow-[0_-4px_32px_rgba(17,17,19,0.14)] space-y-4"
           >
-            <div class="w-9 h-1 bg-[#E8EEEB] rounded-full mx-auto lg:hidden"></div>
+            <div class="w-9 h-1 bg-[#E6E6DF] rounded-full mx-auto lg:hidden"></div>
             <div class="flex items-start justify-between gap-3">
               <div>
-                <h2 class="text-[20px] font-bold text-[#17211D]">Need a service today?</h2>
-                <p class="text-[13px] text-[#75827C] mt-1">
+                <h2 class="text-[20px] font-bold text-[#111113]">Need a service today?</h2>
+                <p class="text-[13px] text-[#5E5E64] mt-1">
                   Describe what you want and choose Book or Instant Service.
                 </p>
               </div>
@@ -644,7 +652,7 @@ import {ServiceCard} from '../../shared/service-card';
                 type="button"
                 (click)="dismissSmartPopup()"
                 aria-label="Dismiss"
-                class="-mr-2 -mt-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#75827C] hover:text-[#17211D]"
+                class="-mr-2 -mt-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#5E5E64] hover:text-[#111113]"
               >
                 <mat-icon>close</mat-icon>
               </button>
@@ -659,8 +667,8 @@ import {ServiceCard} from '../../shared/service-card';
                   class="min-h-[38px] px-3 rounded-[11px] border text-[12px] font-semibold whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
                   [class]="
                     popupDescription().trim() === chip
-                      ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                      : 'bg-[#F8FAF9] border-[#E8EEEB] text-[#17211D] hover:border-[#B7E4D4]'
+                      ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                      : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#FDE68A]'
                   "
                 >
                   {{ chip }}
@@ -673,7 +681,7 @@ import {ServiceCard} from '../../shared/service-card';
               <div class="flex items-center justify-between gap-2">
                 <label
                   for="smart-popup-description"
-                  class="text-[13px] font-semibold text-[#17211D]"
+                  class="text-[13px] font-semibold text-[#111113]"
                 >
                   Describe your service
                 </label>
@@ -681,7 +689,7 @@ import {ServiceCard} from '../../shared/service-card';
                   <button
                     type="button"
                     (click)="clearPopupDescription()"
-                    class="text-[12px] font-semibold text-[#75827C] hover:text-[#087F5B]"
+                    class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
                   >
                     Clear
                   </button>
@@ -693,11 +701,11 @@ import {ServiceCard} from '../../shared/service-card';
                 [value]="popupDescription()"
                 (input)="onPopupDescription($event)"
                 placeholder="e.g. Deep clean my 2-bedroom apartment kitchen and bathrooms, or wash and iron 25 clothes..."
-                class="w-full p-3.5 rounded-[14px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[14px] text-[#17211D] placeholder:text-[#A0AAA5] leading-relaxed"
+                class="w-full p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113] placeholder:text-[#919198] leading-relaxed"
               ></textarea>
 
               <!-- Auto-matched Category & Service Preview -->
-              <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[12px] bg-[#F8FAF9] border border-[#E8EEEB]">
+              <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF]">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <span
                     class="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0"
@@ -708,15 +716,15 @@ import {ServiceCard} from '../../shared/service-card';
                     </mat-icon>
                   </span>
                   <div class="min-w-0">
-                    <p class="text-[11px] font-medium text-[#75827C]">
+                    <p class="text-[11px] font-medium text-[#5E5E64]">
                       {{ matchedServicePreview().matched ? 'Auto-matched service' : 'Suggested service' }}
                     </p>
-                    <p class="text-[13px] font-semibold text-[#17211D] truncate">
+                    <p class="text-[13px] font-semibold text-[#111113] truncate">
                       {{ matchedServicePreview().serviceName }} · {{ matchedServicePreview().categoryName }}
                     </p>
                   </div>
                 </div>
-                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#087F5B] shrink-0">
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00] shrink-0">
                   auto_awesome
                 </mat-icon>
               </div>
@@ -724,7 +732,7 @@ import {ServiceCard} from '../../shared/service-card';
 
             <!-- Booking Mode Selection: Book or Instant Service -->
             <div class="space-y-2">
-              <p class="text-[13px] font-semibold text-[#17211D]">Choose how you want to book</p>
+              <p class="text-[13px] font-semibold text-[#111113]">Choose how you want to book</p>
               <div
                 role="radiogroup"
                 aria-label="Booking type"
@@ -738,24 +746,24 @@ import {ServiceCard} from '../../shared/service-card';
                   class="min-h-[68px] p-3 rounded-[14px] border text-left flex flex-col justify-between gap-1.5 transition-all active:scale-[0.98]"
                   [class]="
                     popupMode() === 'book'
-                      ? 'bg-[#E6F4EF]/75 border-[1.5px] border-[#087F5B]'
-                      : 'bg-white border-[#E8EEEB] hover:border-[#B7E4D4]'
+                      ? 'bg-[#FEF6D8]/75 border-[1.5px] border-[#F5B800]'
+                      : 'bg-white border-[#E6E6DF] hover:border-[#FDE68A]'
                   "
                 >
                   <div class="flex items-center justify-between gap-2 w-full">
-                    <span class="w-7 h-7 rounded-[9px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                    <span class="w-7 h-7 rounded-[9px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                       <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">calendar_today</mat-icon>
                     </span>
                     <mat-icon
                       class="!text-[18px] !w-[18px] !h-[18px]"
-                      [class]="popupMode() === 'book' ? 'text-[#087F5B]' : 'text-[#DCE8E2]'"
+                      [class]="popupMode() === 'book' ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'"
                     >
                       {{ popupMode() === 'book' ? 'radio_button_checked' : 'radio_button_unchecked' }}
                     </mat-icon>
                   </div>
                   <div>
-                    <p class="text-[14px] font-bold text-[#17211D] leading-tight">Book</p>
-                    <p class="text-[11px] text-[#75827C] mt-0.5 leading-tight">
+                    <p class="text-[14px] font-bold text-[#111113] leading-tight">Book</p>
+                    <p class="text-[11px] text-[#5E5E64] mt-0.5 leading-tight">
                       Pick a date & time slot
                     </p>
                   </div>
@@ -770,7 +778,7 @@ import {ServiceCard} from '../../shared/service-card';
                   [class]="
                     popupMode() === 'instant'
                       ? 'bg-[#FFF5DF]/80 border-[1.5px] border-[#C78316]'
-                      : 'bg-white border-[#E8EEEB] hover:border-[#E8D4A8]'
+                      : 'bg-white border-[#E6E6DF] hover:border-[#E8D4A8]'
                   "
                 >
                   <div class="flex items-center justify-between gap-2 w-full">
@@ -779,14 +787,14 @@ import {ServiceCard} from '../../shared/service-card';
                     </span>
                     <mat-icon
                       class="!text-[18px] !w-[18px] !h-[18px]"
-                      [class]="popupMode() === 'instant' ? 'text-[#C78316]' : 'text-[#DCE8E2]'"
+                      [class]="popupMode() === 'instant' ? 'text-[#C78316]' : 'text-[#E4DFC8]'"
                     >
                       {{ popupMode() === 'instant' ? 'radio_button_checked' : 'radio_button_unchecked' }}
                     </mat-icon>
                   </div>
                   <div>
-                    <p class="text-[14px] font-bold text-[#17211D] leading-tight">Instant Service</p>
-                    <p class="text-[11px] text-[#75827C] mt-0.5 leading-tight">
+                    <p class="text-[14px] font-bold text-[#111113] leading-tight">Instant Service</p>
+                    <p class="text-[11px] text-[#5E5E64] mt-0.5 leading-tight">
                       Priority dispatch tag
                     </p>
                   </div>
@@ -798,7 +806,7 @@ import {ServiceCard} from '../../shared/service-card';
               <button
                 type="button"
                 (click)="acceptSmartPopup()"
-                class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors inline-flex items-center justify-center gap-2"
+                class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold transition-colors inline-flex items-center justify-center gap-2"
               >
                 @if (popupMode() === 'instant') {
                   <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">bolt</mat-icon>
@@ -810,7 +818,7 @@ import {ServiceCard} from '../../shared/service-card';
               <button
                 type="button"
                 (click)="dismissSmartPopup()"
-                class="w-full min-h-[42px] text-[14px] font-semibold text-[#75827C] hover:text-[#17211D]"
+                class="w-full min-h-[42px] text-[14px] font-semibold text-[#5E5E64] hover:text-[#111113]"
               >
                 Maybe later
               </button>
@@ -979,7 +987,7 @@ export class HomePage implements OnInit, OnDestroy {
   categoryTintClass(categoryId: string): string {
     switch (categoryId) {
       case 'home-cleaning':
-        return 'bg-[#E6F4EF] text-[#087F5B]';
+        return 'bg-[#FEF6D8] text-[#8A5E00]';
       case 'laundry':
         return 'bg-[#EAF3FD] text-[#2877C7]';
       case 'dry-cleaning':
@@ -987,13 +995,13 @@ export class HomePage implements OnInit, OnDestroy {
       case 'sofa-cleaning':
         return 'bg-[#F3EEFF] text-[#6D48C5]';
       case 'carpet-cleaning':
-        return 'bg-[#E9F7EF] text-[#16834A]';
+        return 'bg-[#FEF9E2] text-[#16834A]';
       case 'mattress-cleaning':
         return 'bg-[#FDECEC] text-[#D64545]';
       case 'office-cleaning':
         return 'bg-[#E8F4F8] text-[#1D6F8A]';
       default:
-        return 'bg-[#E6F4EF] text-[#087F5B]';
+        return 'bg-[#FEF6D8] text-[#8A5E00]';
     }
   }
 

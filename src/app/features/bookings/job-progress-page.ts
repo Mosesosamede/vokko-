@@ -11,7 +11,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal, LogisticsTrackingSection],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-16">
+    <div class="min-h-screen bg-[#FAFAF7] pb-16">
       <app-vokko-header
         title="Live job progress"
         [subtitle]="booking()?.reference ?? ''"
@@ -21,23 +21,23 @@ import {VokkoHeader} from '../../shared/vokko-header';
       @if (booking(); as bk) {
         <main class="max-w-2xl mx-auto px-5 py-6 space-y-5">
           @if (provider(); as prov) {
-            <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 flex items-center justify-between gap-3">
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
                 <div
-                  class="w-11 h-11 rounded-[12px] border border-[#E8EEEB] flex items-center justify-center font-bold text-[14px] text-[#087F5B] shrink-0"
+                  class="w-11 h-11 rounded-[12px] border border-[#E6E6DF] flex items-center justify-center font-bold text-[14px] text-[#8A5E00] shrink-0"
                   [style.background-color]="prov.brandTint"
                 >
                   {{ prov.initials }}
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[15px] font-semibold text-[#17211D] truncate">{{ prov.name }}</p>
-                  <p class="text-[12px] text-[#75827C] tabular-nums">{{ prov.phone }}</p>
+                  <p class="text-[15px] font-semibold text-[#111113] truncate">{{ prov.name }}</p>
+                  <p class="text-[12px] text-[#5E5E64] tabular-nums">{{ prov.phone }}</p>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <a
                   [routerLink]="['/bookings', bk.id, 'chat']"
-                  class="h-10 px-3 rounded-[11px] bg-[#E6F4EF] text-[#087F5B] text-[13px] font-semibold inline-flex items-center gap-1.5"
+                  class="h-10 px-3 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[13px] font-semibold inline-flex items-center gap-1.5"
                 >
                   <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">chat</mat-icon>
                   <span>Chat</span>
@@ -45,9 +45,9 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="showCallModal.set(true)"
-                  class="h-10 px-3 rounded-[11px] bg-white border border-[#DCE8E2] text-[#17211D] text-[13px] font-semibold inline-flex items-center gap-1.5"
+                  class="h-10 px-3 rounded-[11px] bg-white border border-[#E4DFC8] text-[#111113] text-[13px] font-semibold inline-flex items-center gap-1.5"
                 >
-                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#087F5B]">call</mat-icon>
+                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#8A5E00]">call</mat-icon>
                   <span>Call</span>
                 </button>
               </div>
@@ -56,20 +56,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
           <!-- Show live location area update ONLY when live location sharing is enabled -->
           @if (bk.liveLocationEnabled && bk.liveLocationNote) {
-            <section class="bg-white border border-[#B7E4D4] rounded-[20px] p-4 space-y-3">
+            <section class="bg-white border border-[#FDE68A] rounded-[20px] p-4 space-y-3">
               <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2 text-[#087F5B]">
+                <div class="flex items-center gap-2 text-[#8A5E00]">
                   <mat-icon class="!text-[20px] !w-5 !h-5">near_me</mat-icon>
                   <span class="text-[14px] font-bold">Live arrival update</span>
                 </div>
-                <span class="text-[12px] font-semibold text-[#75827C]">Sharing active</span>
+                <span class="text-[12px] font-semibold text-[#5E5E64]">Sharing active</span>
               </div>
 
-              <div class="rounded-[14px] bg-[#E6F4EF] p-4 flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-[#087F5B] text-white flex items-center justify-center shrink-0">
+              <div class="rounded-[14px] bg-[#FEF6D8] p-4 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#F5B800] text-black flex items-center justify-center shrink-0">
                   <mat-icon>directions_car</mat-icon>
                 </div>
-                <p class="text-[14px] font-medium text-[#17211D]">
+                <p class="text-[14px] font-medium text-[#111113]">
                   {{ bk.liveLocationNote }}
                 </p>
               </div>
@@ -81,10 +81,10 @@ import {VokkoHeader} from '../../shared/vokko-header';
           }
 
           <!-- 6-step timeline -->
-          <section class="bg-white border border-[#E8EEEB] rounded-[20px] p-5 space-y-5">
+          <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-5">
             <div>
-              <h2 class="text-[18px] font-bold text-[#17211D]">{{ bk.serviceName }}</h2>
-              <p class="text-[13px] text-[#75827C] mt-0.5">
+              <h2 class="text-[18px] font-bold text-[#111113]">{{ bk.serviceName }}</h2>
+              <p class="text-[13px] text-[#5E5E64] mt-0.5">
                 {{ provider()?.name }} · {{ bk.address.area }}
               </p>
             </div>
@@ -97,8 +97,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                       [class]="
                         step.completed
-                          ? 'bg-[#087F5B] text-white'
-                          : 'bg-[#F8FAF9] border border-[#E8EEEB] text-[#A0AAA5]'
+                          ? 'bg-[#F5B800] text-black'
+                          : 'bg-[#FAFAF7] border border-[#E6E6DF] text-[#919198]'
                       "
                     >
                       <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">
@@ -108,7 +108,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     @if (!isLast) {
                       <div
                         class="w-0.5 flex-1 my-1 min-h-[20px]"
-                        [class]="step.completed ? 'bg-[#087F5B]' : 'bg-[#E8EEEB]'"
+                        [class]="step.completed ? 'bg-[#F5B800]' : 'bg-[#E6E6DF]'"
                       ></div>
                     }
                   </div>
@@ -116,11 +116,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   <div class="pb-3 flex-1">
                     <p
                       class="text-[15px] font-semibold"
-                      [class]="step.completed ? 'text-[#17211D]' : 'text-[#A0AAA5]'"
+                      [class]="step.completed ? 'text-[#111113]' : 'text-[#919198]'"
                     >
                       {{ step.label }}
                     </p>
-                    <p class="text-[12px] text-[#75827C] tabular-nums mt-0.5">
+                    <p class="text-[12px] text-[#5E5E64] tabular-nums mt-0.5">
                       {{ step.timestamp ?? 'Awaiting update' }}
                     </p>
                   </div>
@@ -133,14 +133,14 @@ import {VokkoHeader} from '../../shared/vokko-header';
             <button
               type="button"
               (click)="advanceStep()"
-              class="w-full h-[48px] rounded-[14px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/60 text-[#087F5B] text-[14px] font-semibold transition-colors"
+              class="w-full h-[48px] rounded-[14px] bg-[#FEF6D8] hover:bg-[#FDE68A]/60 text-[#8A5E00] text-[14px] font-semibold transition-colors"
             >
               Update to next job milestone
             </button>
           } @else if (bk.status === 'awaiting_confirmation') {
             <a
               [routerLink]="['/bookings', bk.id, 'complete']"
-              class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center"
             >
               Review & confirm completion
             </a>

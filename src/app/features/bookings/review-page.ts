@@ -10,7 +10,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-16">
+    <div class="min-h-screen bg-[#FAFAF7] pb-16">
       <app-vokko-header
         title="Rate your experience"
         [backRoute]="'/bookings/' + bookingId()"
@@ -20,35 +20,35 @@ import {VokkoHeader} from '../../shared/vokko-header';
         @if (provider(); as prov) {
           <main class="max-w-xl mx-auto px-5 py-6 space-y-6">
             @if (bk.status !== 'completed') {
-              <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-6 text-center space-y-3">
-                <p class="text-[15px] font-semibold text-[#17211D]">
+              <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-6 text-center space-y-3">
+                <p class="text-[15px] font-semibold text-[#111113]">
                   Reviews open once a booking is completed.
                 </p>
                 <button
                   type="button"
                   (click)="goBackToBooking()"
-                  class="h-12 px-5 rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold"
+                  class="h-12 px-5 rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold"
                 >
                   Return to booking
                 </button>
               </div>
             } @else {
-              <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 flex items-center gap-3.5">
+              <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 flex items-center gap-3.5">
                 <div
-                  class="w-12 h-12 rounded-[12px] border border-[#E8EEEB] flex items-center justify-center font-bold text-[15px] text-[#087F5B]"
+                  class="w-12 h-12 rounded-[12px] border border-[#E6E6DF] flex items-center justify-center font-bold text-[15px] text-[#8A5E00]"
                   [style.background-color]="prov.brandTint"
                 >
                   {{ prov.initials }}
                 </div>
                 <div>
-                  <h2 class="text-[17px] font-bold text-[#17211D]">{{ prov.name }}</h2>
-                  <p class="text-[13px] text-[#75827C]">{{ bk.serviceName }} · {{ bk.reference }}</p>
+                  <h2 class="text-[17px] font-bold text-[#111113]">{{ prov.name }}</h2>
+                  <p class="text-[13px] text-[#5E5E64]">{{ bk.serviceName }} · {{ bk.reference }}</p>
                 </div>
               </section>
 
               <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5">
-                <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 text-center space-y-3">
-                  <p class="text-[14px] font-semibold text-[#17211D]">How did it go?</p>
+                <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 text-center space-y-3">
+                  <p class="text-[14px] font-semibold text-[#111113]">How did it go?</p>
                   <div class="flex items-center justify-center gap-2">
                     @for (star of [1, 2, 3, 4, 5]; track star) {
                       <button
@@ -59,7 +59,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       >
                         <mat-icon
                           class="!text-[34px] !w-[34px] !h-[34px]"
-                          [class]="star <= rating() ? 'text-[#C78316]' : 'text-[#DCE8E2]'"
+                          [class]="star <= rating() ? 'text-[#C78316]' : 'text-[#E4DFC8]'"
                         >
                           star
                         </mat-icon>
@@ -68,8 +68,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   </div>
                 </div>
 
-                <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-2">
-                  <label for="review-comment" class="block text-[13px] font-semibold text-[#17211D]">
+                <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-2">
+                  <label for="review-comment" class="block text-[13px] font-semibold text-[#111113]">
                     Write your review
                   </label>
                   <textarea
@@ -77,21 +77,21 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     rows="4"
                     formControlName="comment"
                     placeholder="Share punctuality, care quality, and overall satisfaction."
-                    class="w-full p-3.5 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] focus:bg-white focus:border-[#087F5B] focus:outline-none text-[14px]"
+                    class="w-full p-3.5 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[14px]"
                   ></textarea>
                   @if (form.controls.comment.touched && form.controls.comment.invalid) {
                     <p class="text-[12px] text-[#D64545]">Please write a brief review.</p>
                   }
                 </div>
 
-                <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 flex items-center justify-between gap-3">
+                <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
                   <div>
-                    <p class="text-[14px] font-semibold text-[#17211D]">Add photo (optional)</p>
-                    <p class="text-[12px] text-[#75827C]">
+                    <p class="text-[14px] font-semibold text-[#111113]">Add photo (optional)</p>
+                    <p class="text-[12px] text-[#5E5E64]">
                       {{ uploadedPhoto() ? '1 photo attached' : 'Show the completed work' }}
                     </p>
                   </div>
-                  <label class="min-h-[44px] px-3.5 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <label class="min-h-[44px] px-3.5 rounded-[12px] bg-[#FEF6D8] text-[#8A5E00] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                     <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">photo_camera</mat-icon>
                     <span>Upload</span>
                     <input type="file" accept="image/*" class="hidden" (change)="onPhoto($event)" />
@@ -108,7 +108,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="submit"
                   [disabled]="submitting()"
-                  class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                  class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">send</mat-icon>
                   <span>{{ submitting() ? 'Submitting...' : 'Submit review' }}</span>

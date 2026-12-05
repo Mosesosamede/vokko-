@@ -14,7 +14,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, VokkoHeader, DesktopTopbar, ServiceCard, ProviderCard],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-12">
+    <div class="min-h-screen bg-[#FAFAF7] pb-12">
       <app-desktop-topbar />
       <app-vokko-header
         [title]="category()?.name ?? 'Services'"
@@ -25,14 +25,14 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <main class="max-w-6xl mx-auto px-5 lg:px-8 py-5 space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
           <div class="relative flex-1">
-            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#75827C] absolute left-3.5 top-3.5">
+            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#5E5E64] absolute left-3.5 top-3.5">
               search
             </mat-icon>
             <input
               type="search"
               [formControl]="searchControl"
               [placeholder]="'Search in ' + (category()?.name ?? 'category')"
-              class="w-full h-[48px] pl-10 pr-4 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+              class="w-full h-[48px] pl-10 pr-4 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
             />
           </div>
 
@@ -43,8 +43,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
               class="h-10 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0 transition-colors"
               [class]="
                 verifiedOnly()
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               Verified providers
@@ -55,8 +55,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
               class="h-10 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0 transition-colors"
               [class]="
                 highRatingOnly()
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               Rating 4.8+
@@ -67,8 +67,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
               class="h-10 px-3.5 rounded-full text-[13px] font-semibold border whitespace-nowrap shrink-0 transition-colors"
               [class]="
                 localAreaOnly()
-                  ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                  : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                  ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                  : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
               "
             >
               Near {{ store.activeAddress()?.area ?? 'your area' }}
@@ -77,7 +77,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
         </div>
 
         <section class="space-y-3.5">
-          <h2 class="text-[18px] font-bold text-[#17211D]">
+          <h2 class="text-[18px] font-bold text-[#111113]">
             Available services ({{ filteredServices().length }})
           </h2>
           @if (filteredServices().length > 0) {
@@ -87,14 +87,14 @@ import {VokkoHeader} from '../../shared/vokko-header';
               }
             </div>
           } @else {
-            <div class="bg-white border border-[#E8EEEB] rounded-[16px] p-6 text-center">
-              <p class="text-[14px] text-[#75827C]">No services match your search in this category.</p>
+            <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-6 text-center">
+              <p class="text-[14px] text-[#5E5E64]">No services match your search in this category.</p>
             </div>
           }
         </section>
 
         <section class="space-y-3.5">
-          <h2 class="text-[18px] font-bold text-[#17211D]">
+          <h2 class="text-[18px] font-bold text-[#111113]">
             Professionals for {{ category()?.name }} ({{ matchingProviders().length }})
           </h2>
           @if (matchingProviders().length > 0) {
@@ -108,7 +108,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               }
             </div>
           } @else {
-            <p class="text-[14px] text-[#75827C]">
+            <p class="text-[14px] text-[#5E5E64]">
               Adjust your filters to see more professionals serving this category.
             </p>
           }

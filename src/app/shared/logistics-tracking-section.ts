@@ -26,17 +26,17 @@ import {LogisticsLegCard} from './logistics-leg-card';
   template: `
     @if (logisticsRecord(); as record) {
       @if (record.eligible) {
-        <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-4">
+        <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-4">
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-[10px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">local_shipping</mat-icon>
               </span>
-              <h3 class="text-[16px] font-bold text-[#17211D]">Pickup & delivery</h3>
+              <h3 class="text-[16px] font-bold text-[#111113]">Pickup & delivery</h3>
             </div>
 
             @if (isLoading()) {
-              <span class="text-[12px] font-semibold text-[#087F5B] inline-flex items-center gap-1">
+              <span class="text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1">
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px] animate-spin">sync</mat-icon>
                 <span>Updating</span>
               </span>
@@ -47,13 +47,13 @@ import {LogisticsLegCard} from './logistics-leg-card';
             <div class="rounded-[12px] bg-[#FDECEC] border border-[#F5C2C2] p-3 flex items-start justify-between gap-2.5">
               <div class="flex items-start gap-2">
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#D64545] mt-0.5 shrink-0">warning</mat-icon>
-                <p class="text-[13px] font-medium text-[#17211D]">{{ errMsg }}</p>
+                <p class="text-[13px] font-medium text-[#111113]">{{ errMsg }}</p>
               </div>
               <button
                 type="button"
                 (click)="clearError()"
                 aria-label="Dismiss error"
-                class="text-[#75827C] hover:text-[#17211D]"
+                class="text-[#5E5E64] hover:text-[#111113]"
               >
                 <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
               </button>
@@ -61,15 +61,15 @@ import {LogisticsLegCard} from './logistics-leg-card';
           }
 
           @if (!booking().pickupDeliveryIncluded && !record.legs.customer_to_provider) {
-            <div class="rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] p-4 space-y-3">
-              <p class="text-[14px] font-semibold text-[#17211D]">
+            <div class="rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] p-4 space-y-3">
+              <p class="text-[14px] font-semibold text-[#111113]">
                 Self drop-off & collection selected
               </p>
               @if (booking().paymentStatus !== 'paid' && booking().status !== 'cancelled') {
                 <button
                   type="button"
                   (click)="store.toggleBookingPickupDelivery(booking().id)"
-                  class="min-h-[44px] px-4 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] text-[13px] font-semibold inline-flex items-center gap-2"
+                  class="min-h-[44px] px-4 rounded-[12px] bg-[#FEF6D8] text-[#8A5E00] text-[13px] font-semibold inline-flex items-center gap-2"
                 >
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add_circle_outline</mat-icon>
                   <span>Enable rider pickup & return</span>
@@ -78,18 +78,18 @@ import {LogisticsLegCard} from './logistics-leg-card';
             </div>
           } @else {
             <!-- Simple 2-leg switcher -->
-            <div class="grid grid-cols-2 gap-2 bg-[#F8FAF9] p-1 rounded-[14px] border border-[#E8EEEB]">
+            <div class="grid grid-cols-2 gap-2 bg-[#FAFAF7] p-1 rounded-[14px] border border-[#E6E6DF]">
               <button
                 type="button"
                 (click)="activeLegTab.set('customer_to_provider')"
                 class="min-h-[44px] px-3 py-2 rounded-[11px] text-left transition-all"
                 [class]="
                   activeLegTab() === 'customer_to_provider'
-                    ? 'bg-white border border-[#DCE8E2] text-[#17211D]'
-                    : 'text-[#75827C]'
+                    ? 'bg-white border border-[#E4DFC8] text-[#111113]'
+                    : 'text-[#5E5E64]'
                 "
               >
-                <p class="text-[11px] font-bold uppercase text-[#087F5B]">Pickup</p>
+                <p class="text-[11px] font-bold uppercase text-[#8A5E00]">Pickup</p>
                 <p class="text-[12px] font-semibold truncate">{{ leg1TabLabel() }}</p>
               </button>
 
@@ -99,11 +99,11 @@ import {LogisticsLegCard} from './logistics-leg-card';
                 class="min-h-[44px] px-3 py-2 rounded-[11px] text-left transition-all"
                 [class]="
                   activeLegTab() === 'provider_to_customer'
-                    ? 'bg-white border border-[#DCE8E2] text-[#17211D]'
-                    : 'text-[#75827C]'
+                    ? 'bg-white border border-[#E4DFC8] text-[#111113]'
+                    : 'text-[#5E5E64]'
                 "
               >
-                <p class="text-[11px] font-bold uppercase text-[#087F5B]">Return</p>
+                <p class="text-[11px] font-bold uppercase text-[#8A5E00]">Return</p>
                 <p class="text-[12px] font-semibold truncate">{{ leg2TabLabel() }}</p>
               </button>
             </div>
@@ -128,11 +128,11 @@ import {LogisticsLegCard} from './logistics-leg-card';
             }
 
             @if (activeLegTab() === 'provider_to_customer') {
-              <div class="rounded-[14px] bg-[#F8FAF9] border border-[#E8EEEB] p-3.5 space-y-2.5">
+              <div class="rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <div>
-                    <p class="text-[12px] font-bold text-[#17211D]">Return recipient</p>
-                    <p class="text-[12px] text-[#75827C]">
+                    <p class="text-[12px] font-bold text-[#111113]">Return recipient</p>
+                    <p class="text-[12px] text-[#5E5E64]">
                       @if (booking().deliveryRecipient; as alt) {
                         {{ alt.fullName }} ({{ alt.phone }})
                       } @else {
@@ -144,7 +144,7 @@ import {LogisticsLegCard} from './logistics-leg-card';
                     <button
                       type="button"
                       (click)="toggleRecipientEditor()"
-                      class="min-h-[36px] px-2.5 rounded-[10px] bg-white border border-[#DCE8E2] text-[12px] font-semibold text-[#087F5B]"
+                      class="min-h-[36px] px-2.5 rounded-[10px] bg-white border border-[#E4DFC8] text-[12px] font-semibold text-[#8A5E00]"
                     >
                       {{ showRecipientForm() ? 'Cancel' : (booking().deliveryRecipient ? 'Change' : 'Someone else?') }}
                     </button>
@@ -152,10 +152,10 @@ import {LogisticsLegCard} from './logistics-leg-card';
                 </div>
 
                 @if (showRecipientForm() && !isLeg2Active()) {
-                  <form [formGroup]="recipientForm" (ngSubmit)="saveRecipient()" class="space-y-2.5 pt-2 border-t border-[#E8EEEB]">
+                  <form [formGroup]="recipientForm" (ngSubmit)="saveRecipient()" class="space-y-2.5 pt-2 border-t border-[#E6E6DF]">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label for="leg2-recipient-name" class="block text-[11px] font-semibold text-[#75827C] mb-1">
+                        <label for="leg2-recipient-name" class="block text-[11px] font-semibold text-[#5E5E64] mb-1">
                           Recipient full name
                         </label>
                         <input
@@ -163,11 +163,11 @@ import {LogisticsLegCard} from './logistics-leg-card';
                           type="text"
                           formControlName="fullName"
                           placeholder="e.g. Chidinma Adeyemi"
-                          class="w-full h-[44px] px-3 rounded-[10px] bg-white border border-[#E1E9E5] text-[13px]"
+                          class="w-full h-[44px] px-3 rounded-[10px] bg-white border border-[#DDDCD4] text-[13px]"
                         />
                       </div>
                       <div>
-                        <label for="leg2-recipient-phone" class="block text-[11px] font-semibold text-[#75827C] mb-1">
+                        <label for="leg2-recipient-phone" class="block text-[11px] font-semibold text-[#5E5E64] mb-1">
                           Recipient phone number
                         </label>
                         <input
@@ -175,7 +175,7 @@ import {LogisticsLegCard} from './logistics-leg-card';
                           type="tel"
                           formControlName="phone"
                           placeholder="+234 80..."
-                          class="w-full h-[44px] px-3 rounded-[10px] bg-white border border-[#E1E9E5] text-[13px]"
+                          class="w-full h-[44px] px-3 rounded-[10px] bg-white border border-[#DDDCD4] text-[13px]"
                         />
                       </div>
                     </div>
@@ -183,7 +183,7 @@ import {LogisticsLegCard} from './logistics-leg-card';
                       <button
                         type="submit"
                         [disabled]="recipientForm.invalid"
-                        class="min-h-[40px] px-4 rounded-[10px] bg-[#087F5B] disabled:opacity-50 text-white text-[12px] font-semibold"
+                        class="min-h-[40px] px-4 rounded-[10px] bg-[#F5B800] disabled:opacity-50 text-black text-[12px] font-semibold"
                       >
                         Save recipient
                       </button>
@@ -191,7 +191,7 @@ import {LogisticsLegCard} from './logistics-leg-card';
                         <button
                           type="button"
                           (click)="clearAlternateRecipient()"
-                          class="min-h-[40px] px-3 rounded-[10px] bg-white border border-[#E8EEEB] text-[#75827C] text-[12px] font-semibold"
+                          class="min-h-[40px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
                         >
                           Use my profile instead
                         </button>
@@ -217,21 +217,21 @@ import {LogisticsLegCard} from './logistics-leg-card';
                   (supportOverride)="onSupportOverride('provider_to_customer', $event)"
                 />
               } @else {
-                <div class="rounded-[16px] bg-[#F8FAF9] border border-[#E8EEEB] p-4 space-y-3">
-                  <p class="text-[14px] font-semibold text-[#17211D]">
+                <div class="rounded-[16px] bg-[#FAFAF7] border border-[#E6E6DF] p-4 space-y-3">
+                  <p class="text-[14px] font-semibold text-[#111113]">
                     Return delivery not yet dispatched
                   </p>
                   <button
                     type="button"
                     [disabled]="!leg2Guard().allowed || isLoading()"
                     (click)="requestLegDispatch('provider_to_customer')"
-                    class="w-full h-[50px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] disabled:bg-[#DCE8E2] disabled:text-[#75827C] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                    class="w-full h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] disabled:bg-[#E4DFC8] disabled:text-[#5E5E64] text-black text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                   >
                     <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">local_shipping</mat-icon>
                     <span>Request return rider</span>
                   </button>
                   @if (!leg2Guard().allowed && leg2Guard().reason) {
-                    <p class="text-[12px] text-[#75827C] text-center">
+                    <p class="text-[12px] text-[#5E5E64] text-center">
                       {{ leg2Guard().reason }}
                     </p>
                   }

@@ -11,7 +11,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, RouterLink, VokkoHeader, ProviderCallModal],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-16">
+    <div class="min-h-screen bg-[#FAFAF7] pb-16">
       <app-vokko-header
         title="Booking details"
         [subtitle]="booking()?.reference ?? ''"
@@ -22,18 +22,18 @@ import {VokkoHeader} from '../../shared/vokko-header';
         @if (provider(); as prov) {
           <main class="max-w-3xl mx-auto px-5 py-5 space-y-5">
             <!-- Status & Service Banner -->
-            <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div>
-                  <p class="text-[12px] font-semibold text-[#75827C] tabular-nums">
+                  <p class="text-[12px] font-semibold text-[#5E5E64] tabular-nums">
                     {{ bk.reference }} · Created {{ bk.createdAt }}
                     @if (bk.bookingMode === 'instant') {
                       <span class="text-[#C78316]"> · Instant Service</span>
                     }
                   </p>
-                  <h2 class="text-[20px] font-bold text-[#17211D] mt-0.5">{{ bk.serviceName }}</h2>
+                  <h2 class="text-[20px] font-bold text-[#111113] mt-0.5">{{ bk.serviceName }}</h2>
                 </div>
-                <span class="text-[13px] font-bold text-[#087F5B] capitalize">
+                <span class="text-[13px] font-bold text-[#8A5E00] capitalize">
                   {{ bk.status.replace('_', ' ') }}
                 </span>
               </div>
@@ -43,7 +43,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   @if (bk.pickupDeliveryIncluded) {
                     <a
                       [routerLink]="['/bookings', bk.id, 'track']"
-                      class="flex-1 h-[48px] rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                      class="flex-1 h-[48px] rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                     >
                       <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">two_wheeler</mat-icon>
                       <span>Track rider</span>
@@ -51,7 +51,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   }
                   <a
                     [routerLink]="['/bookings', bk.id, 'progress']"
-                    class="flex-1 h-[48px] rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/60 text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                    class="flex-1 h-[48px] rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/60 text-[#8A5E00] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                   >
                     <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">timeline</mat-icon>
                     <span>Job progress</span>
@@ -62,7 +62,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               @if (bk.status === 'awaiting_confirmation') {
                 <a
                   [routerLink]="['/bookings', bk.id, 'complete']"
-                  class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center gap-2"
+                  class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">task_alt</mat-icon>
                   <span>Confirm service completion</span>
@@ -72,7 +72,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               @if (bk.status === 'completed' && !bk.reviewed) {
                 <a
                   [routerLink]="['/bookings', bk.id, 'review']"
-                  class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center gap-2"
+                  class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">star</mat-icon>
                   <span>Rate your experience</span>
@@ -81,39 +81,39 @@ import {VokkoHeader} from '../../shared/vokko-header';
             </section>
 
             <!-- Provider Card + Call & In-App Chat -->
-            <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 space-y-3">
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
               <a
                 [routerLink]="['/providers', prov.id]"
                 class="flex items-center justify-between gap-3 group"
               >
                 <div class="flex items-center gap-3 min-w-0">
                   <div
-                    class="w-12 h-12 rounded-[12px] border border-[#E8EEEB] flex items-center justify-center font-bold text-[15px] text-[#087F5B] shrink-0"
+                    class="w-12 h-12 rounded-[12px] border border-[#E6E6DF] flex items-center justify-center font-bold text-[15px] text-[#8A5E00] shrink-0"
                     [style.background-color]="prov.brandTint"
                   >
                     {{ prov.initials }}
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <p class="text-[16px] font-semibold text-[#17211D] group-hover:text-[#087F5B] truncate">
+                      <p class="text-[16px] font-semibold text-[#111113] group-hover:text-[#8A5E00] truncate">
                         {{ prov.name }}
                       </p>
                       @if (prov.verified) {
-                        <mat-icon class="!text-[16px] !w-4 !h-4 text-[#087F5B]">verified</mat-icon>
+                        <mat-icon class="!text-[16px] !w-4 !h-4 text-[#8A5E00]">verified</mat-icon>
                       }
                     </div>
-                    <p class="text-[13px] text-[#75827C] tabular-nums">
+                    <p class="text-[13px] text-[#5E5E64] tabular-nums">
                       ★ {{ prov.rating.toFixed(1) }} · {{ prov.mainCategoryName }}
                     </p>
                   </div>
                 </div>
-                <mat-icon class="text-[#A0AAA5]">chevron_right</mat-icon>
+                <mat-icon class="text-[#919198]">chevron_right</mat-icon>
               </a>
 
-              <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E8EEEB]">
+              <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E6E6DF]">
                 <a
                   [routerLink]="['/bookings', bk.id, 'chat']"
-                  class="h-[46px] rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/70 text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  class="h-[46px] rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">chat</mat-icon>
                   <span>In-app chat</span>
@@ -121,43 +121,43 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="showCallModal.set(true)"
-                  class="h-[46px] rounded-[12px] bg-white hover:bg-[#F8FAF9] border border-[#DCE8E2] text-[#17211D] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  class="h-[46px] rounded-[12px] bg-white hover:bg-[#FAFAF7] border border-[#E4DFC8] text-[#111113] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#087F5B]">call</mat-icon>
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">call</mat-icon>
                   <span>Call provider</span>
                 </button>
               </div>
             </section>
 
             <!-- Schedule & Location -->
-            <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-4">
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-4">
               <div class="flex items-start gap-3">
-                <mat-icon class="text-[#087F5B] mt-0.5">calendar_today</mat-icon>
+                <mat-icon class="text-[#8A5E00] mt-0.5">calendar_today</mat-icon>
                 <div>
-                  <p class="text-[12px] font-semibold text-[#75827C]">Schedule</p>
-                  <p class="text-[15px] font-semibold text-[#17211D] tabular-nums">
+                  <p class="text-[12px] font-semibold text-[#5E5E64]">Schedule</p>
+                  <p class="text-[15px] font-semibold text-[#111113] tabular-nums">
                     {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
                   </p>
                 </div>
               </div>
-              <div class="h-px bg-[#E8EEEB]"></div>
+              <div class="h-px bg-[#E6E6DF]"></div>
               <div class="flex items-start gap-3">
-                <mat-icon class="text-[#087F5B] mt-0.5">location_on</mat-icon>
+                <mat-icon class="text-[#8A5E00] mt-0.5">location_on</mat-icon>
                 <div>
-                  <p class="text-[12px] font-semibold text-[#75827C]">Service location</p>
-                  <p class="text-[15px] font-semibold text-[#17211D]">
+                  <p class="text-[12px] font-semibold text-[#5E5E64]">Service location</p>
+                  <p class="text-[15px] font-semibold text-[#111113]">
                     {{ bk.address.label }} · {{ bk.address.area }}
                   </p>
-                  <p class="text-[13px] text-[#75827C]">{{ bk.address.street }}, {{ bk.address.city }}</p>
+                  <p class="text-[13px] text-[#5E5E64]">{{ bk.address.street }}, {{ bk.address.city }}</p>
                 </div>
               </div>
               @if (store.isLaundryCategory(bk.categoryId) || bk.pickupDeliveryIncluded) {
-                <div class="h-px bg-[#E8EEEB]"></div>
+                <div class="h-px bg-[#E6E6DF]"></div>
                 <div class="flex items-start gap-3">
-                  <mat-icon class="text-[#087F5B] mt-0.5">local_shipping</mat-icon>
+                  <mat-icon class="text-[#8A5E00] mt-0.5">local_shipping</mat-icon>
                   <div class="flex-1">
-                    <p class="text-[12px] font-semibold text-[#75827C]">Pickup & delivery</p>
-                    <p class="text-[14px] font-semibold text-[#17211D]">
+                    <p class="text-[12px] font-semibold text-[#5E5E64]">Pickup & delivery</p>
+                    <p class="text-[14px] font-semibold text-[#111113]">
                       {{
                         bk.pickupDeliveryIncluded
                           ? 'Doorstep pickup & return delivery included'
@@ -165,7 +165,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       }}
                     </p>
                     @if (bk.deliveryRecipient; as alt) {
-                      <p class="text-[12px] text-[#087F5B] mt-0.5 font-medium">
+                      <p class="text-[12px] text-[#8A5E00] mt-0.5 font-medium">
                         Return recipient: {{ alt.fullName }} · {{ alt.phone }}
                       </p>
                     }
@@ -176,21 +176,21 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
             <!-- Separate Rider Tracking Entry -->
             @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
-              <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-4 flex items-center justify-between gap-3">
+              <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-10 h-10 rounded-[12px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center shrink-0">
+                  <div class="w-10 h-10 rounded-[12px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
                     <mat-icon class="!text-[20px] !w-5 !h-5">two_wheeler</mat-icon>
                   </div>
                   <div class="min-w-0">
-                    <p class="text-[14px] font-bold text-[#17211D]">Rider tracking & pickup confirmation</p>
-                    <p class="text-[12px] text-[#75827C] truncate">
+                    <p class="text-[14px] font-bold text-[#111113]">Rider tracking & pickup confirmation</p>
+                    <p class="text-[12px] text-[#5E5E64] truncate">
                       Follow your rider on the dedicated map view
                     </p>
                   </div>
                 </div>
                 <a
                   [routerLink]="['/bookings', bk.id, 'track']"
-                  class="min-h-[42px] px-4 rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                  class="min-h-[42px] px-4 rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0"
                 >
                   <span>Track</span>
                   <mat-icon class="!text-[16px] !w-4 !h-4">arrow_forward</mat-icon>
@@ -199,9 +199,9 @@ import {VokkoHeader} from '../../shared/vokko-header';
             }
 
             <!-- Payment Summary -->
-            <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
               <div class="flex items-center justify-between">
-                <h3 class="text-[16px] font-semibold text-[#17211D]">Payment & fee summary</h3>
+                <h3 class="text-[16px] font-semibold text-[#111113]">Payment & fee summary</h3>
                 <span
                   class="text-[13px] font-semibold capitalize"
                   [class]="bk.paymentStatus === 'paid' ? 'text-[#16834A]' : 'text-[#C78316]'"
@@ -212,50 +212,50 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
               <div class="space-y-2 text-[14px]">
                 <div class="flex justify-between">
-                  <span class="text-[#75827C]">Service fee</span>
-                  <span class="font-semibold text-[#17211D] tabular-nums">
+                  <span class="text-[#5E5E64]">Service fee</span>
+                  <span class="font-semibold text-[#111113] tabular-nums">
                     {{ store.formatNgn(bk.agreedPrice) }}
                   </span>
                 </div>
 
                 @if (bk.pickupDeliveryIncluded || store.isLaundryCategory(bk.categoryId)) {
                   <div class="flex justify-between">
-                    <span class="text-[#75827C]">Pickup fee</span>
-                    <span class="font-semibold text-[#17211D] tabular-nums">
+                    <span class="text-[#5E5E64]">Pickup fee</span>
+                    <span class="font-semibold text-[#111113] tabular-nums">
                       {{ store.formatNgn(bk.pickupFee) }}
                     </span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-[#75827C]">Delivery fee</span>
-                    <span class="font-semibold text-[#17211D] tabular-nums">
+                    <span class="text-[#5E5E64]">Delivery fee</span>
+                    <span class="font-semibold text-[#111113] tabular-nums">
                       {{ store.formatNgn(bk.deliveryFee) }}
                     </span>
                   </div>
                 }
 
                 <div class="flex justify-between">
-                  <span class="text-[#75827C]">Platform charge (platform fee)</span>
-                  <span class="font-semibold text-[#17211D] tabular-nums">
+                  <span class="text-[#5E5E64]">Platform charge (platform fee)</span>
+                  <span class="font-semibold text-[#111113] tabular-nums">
                     {{ store.formatNgn(bk.platformFee) }}
                   </span>
                 </div>
 
                 <div class="flex justify-between items-start gap-3">
                   <div>
-                    <span class="text-[#75827C]">No-show fee</span>
-                    <p class="text-[11px] text-[#A0AAA5]">
+                    <span class="text-[#5E5E64]">No-show fee</span>
+                    <p class="text-[11px] text-[#919198]">
                       {{ store.formatNgn(bk.noShowFee) }} policy if unavailable at arrival/pickup
                     </p>
                   </div>
                   <span
                     class="font-semibold tabular-nums shrink-0"
-                    [class]="bk.noShowFeeApplied > 0 ? 'text-[#C78316]' : 'text-[#17211D]'"
+                    [class]="bk.noShowFeeApplied > 0 ? 'text-[#C78316]' : 'text-[#111113]'"
                   >
                     {{ store.formatNgn(bk.noShowFeeApplied) }}
                   </span>
                 </div>
 
-                <div class="pt-2 border-t border-[#E8EEEB] flex justify-between text-[16px] font-bold">
+                <div class="pt-2 border-t border-[#E6E6DF] flex justify-between text-[16px] font-bold">
                   <span>Total</span>
                   <span class="tabular-nums">{{ store.formatNgn(store.getBookingTotal(bk)) }}</span>
                 </div>
@@ -264,7 +264,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               @if (bk.paymentStatus === 'pending' || bk.paymentStatus === 'failed') {
                 <a
                   [routerLink]="['/checkout', bk.id]"
-                  class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center mt-2 tabular-nums"
+                  class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center mt-2 tabular-nums"
                 >
                   Pay {{ store.formatNgn(store.getBookingTotal(bk)) }}
                 </a>
@@ -272,12 +272,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
             </section>
 
             <!-- Timeline snapshot -->
-            <section class="bg-white border border-[#E8EEEB] rounded-[16px] p-5 space-y-3">
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
               <div class="flex items-center justify-between">
-                <h3 class="text-[16px] font-semibold text-[#17211D]">Booking timeline</h3>
+                <h3 class="text-[16px] font-semibold text-[#111113]">Booking timeline</h3>
                 <a
                   [routerLink]="['/bookings', bk.id, 'progress']"
-                  class="text-[13px] font-semibold text-[#087F5B]"
+                  class="text-[13px] font-semibold text-[#8A5E00]"
                 >
                   Full progress
                 </a>
@@ -288,15 +288,15 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     <div class="flex items-center gap-2.5">
                       <mat-icon
                         class="!text-[18px] !w-[18px] !h-[18px]"
-                        [class]="step.completed ? 'text-[#087F5B]' : 'text-[#DCE8E2]'"
+                        [class]="step.completed ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'"
                       >
                         {{ step.completed ? 'check_circle' : 'radio_button_unchecked' }}
                       </mat-icon>
-                      <span [class]="step.completed ? 'font-medium text-[#17211D]' : 'text-[#A0AAA5]'">
+                      <span [class]="step.completed ? 'font-medium text-[#111113]' : 'text-[#919198]'">
                         {{ step.label }}
                       </span>
                     </div>
-                    <span class="text-[12px] text-[#75827C] tabular-nums">
+                    <span class="text-[12px] text-[#5E5E64] tabular-nums">
                       {{ step.timestamp ?? 'Pending' }}
                     </span>
                   </div>
@@ -305,7 +305,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
             </section>
 
             @if (disputeSuccess()) {
-              <div class="p-3.5 rounded-[14px] bg-[#E9F7EF] text-[#16834A] text-[13px] flex items-center gap-2">
+              <div class="p-3.5 rounded-[14px] bg-[#FEF9E2] text-[#16834A] text-[13px] flex items-center gap-2">
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
                 <span>{{ disputeSuccess() }}</span>
               </div>
@@ -317,7 +317,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="bookAgain()"
-                  class="flex-1 h-[48px] rounded-[14px] bg-[#E6F4EF] text-[#087F5B] text-[14px] font-semibold flex items-center justify-center gap-1.5"
+                  class="flex-1 h-[48px] rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] text-[14px] font-semibold flex items-center justify-center gap-1.5"
                 >
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">replay</mat-icon>
                   <span>Book again</span>
@@ -327,7 +327,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <button
                   type="button"
                   (click)="openDisputeModal()"
-                  class="flex-1 h-[48px] rounded-[14px] bg-white border border-[#DCE8E2] text-[#17211D] text-[14px] font-semibold flex items-center justify-center gap-1.5"
+                  class="flex-1 h-[48px] rounded-[14px] bg-white border border-[#E4DFC8] text-[#111113] text-[14px] font-semibold flex items-center justify-center gap-1.5"
                 >
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#C78316]">gavel</mat-icon>
                   <span>Open dispute</span>
@@ -371,12 +371,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
             class="fixed inset-0 bg-black/45 cursor-default"
           ></button>
           <div class="relative z-10 w-full max-w-sm bg-white rounded-[24px] p-5 space-y-4">
-            <h3 class="text-[18px] font-bold text-[#17211D]">Cancel this booking?</h3>
-            <p class="text-[14px] text-[#75827C]">
+            <h3 class="text-[18px] font-bold text-[#111113]">Cancel this booking?</h3>
+            <p class="text-[14px] text-[#5E5E64]">
               Any paid amount will be refunded to your original payment method. Late cancellations inside 2 hours may incur the {{ store.formatNgn(booking()?.noShowFee ?? 2000) }} no-show fee.
             </p>
             <div>
-              <label for="cancel-reason" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+              <label for="cancel-reason" class="block text-[12px] font-semibold text-[#111113] mb-1">
                 Reason for cancellation
               </label>
               <input
@@ -384,7 +384,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 type="text"
                 [formControl]="cancelReasonControl"
                 placeholder="e.g. Schedule changed"
-                class="w-full h-[46px] px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                class="w-full h-[46px] px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
               />
             </div>
             @if (cancelError()) {
@@ -396,7 +396,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               <button
                 type="button"
                 (click)="showCancelConfirm.set(false)"
-                class="flex-1 h-12 rounded-[12px] border border-[#E8EEEB] text-[#17211D] text-[14px] font-semibold"
+                class="flex-1 h-12 rounded-[12px] border border-[#E6E6DF] text-[#111113] text-[14px] font-semibold"
               >
                 Keep booking
               </button>
@@ -431,12 +431,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
             (ngSubmit)="submitDispute()"
             class="relative z-10 w-full max-w-sm bg-white rounded-[24px] p-5 space-y-4"
           >
-            <h3 class="text-[18px] font-bold text-[#17211D]">Open a dispute</h3>
-            <p class="text-[13px] text-[#75827C]">
-              Let Vokko support review an issue with this booking.
+            <h3 class="text-[18px] font-bold text-[#111113]">Open a dispute</h3>
+            <p class="text-[13px] text-[#5E5E64]">
+              Let blimi support review an issue with this booking.
             </p>
             <div>
-              <label for="dispute-reason" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+              <label for="dispute-reason" class="block text-[12px] font-semibold text-[#111113] mb-1">
                 Issue reason
               </label>
               <input
@@ -444,11 +444,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 type="text"
                 formControlName="reason"
                 placeholder="e.g. Service incomplete or damaged item"
-                class="w-full h-[46px] px-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                class="w-full h-[46px] px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
               />
             </div>
             <div>
-              <label for="dispute-desc" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+              <label for="dispute-desc" class="block text-[12px] font-semibold text-[#111113] mb-1">
                 Description
               </label>
               <textarea
@@ -456,7 +456,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 rows="3"
                 formControlName="description"
                 placeholder="Describe what happened so support can help promptly."
-                class="w-full p-3 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                class="w-full p-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
               ></textarea>
             </div>
             @if (disputeError()) {
@@ -468,14 +468,14 @@ import {VokkoHeader} from '../../shared/vokko-header';
               <button
                 type="button"
                 (click)="showDisputeModal.set(false)"
-                class="flex-1 h-12 rounded-[12px] border border-[#E8EEEB] text-[#17211D] text-[14px] font-semibold"
+                class="flex-1 h-12 rounded-[12px] border border-[#E6E6DF] text-[#111113] text-[14px] font-semibold"
               >
                 Close
               </button>
               <button
                 type="submit"
                 [disabled]="submittingDispute()"
-                class="flex-1 h-12 rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold disabled:opacity-60"
+                class="flex-1 h-12 rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold disabled:opacity-60"
               >
                 {{ submittingDispute() ? 'Submitting...' : 'Submit dispute' }}
               </button>
@@ -567,7 +567,7 @@ export class BookingDetailsPage {
       }
       this.disputeForm.reset();
       this.showDisputeModal.set(false);
-      this.disputeSuccess.set('Dispute submitted to Vokko support for review.');
+      this.disputeSuccess.set('Dispute submitted to blimi support for review.');
     } finally {
       this.submittingDispute.set(false);
     }

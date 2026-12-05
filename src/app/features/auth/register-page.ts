@@ -9,29 +9,36 @@ import {VokkoStore} from '../../core/vokko-store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, RouterLink],
   template: `
-    <main class="min-h-screen bg-[#F8FAF9] px-5 py-6 max-w-md mx-auto">
+    <main class="min-h-screen bg-[#FAFAF7] px-5 py-6 max-w-md mx-auto">
       <div class="flex items-center justify-between mb-5">
         <a
           routerLink="/login"
           aria-label="Back to login"
-          class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#17211D] hover:bg-[#E6F4EF]"
+          class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#111113] hover:bg-[#FEF6D8]"
         >
           <mat-icon>arrow_back</mat-icon>
         </a>
-        <span class="text-[20px] font-extrabold tracking-tight text-[#087F5B]">Vokko</span>
+        <span class="blimi-logo-plate inline-flex items-center px-2.5 py-1 rounded-[10px] border border-[#E6E6DF] shadow-xs">
+          <img
+            src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+            alt="blimi"
+            referrerpolicy="no-referrer"
+            class="h-8 w-auto object-contain block"
+          />
+        </span>
         <div class="w-10"></div>
       </div>
 
       @if (!pendingVerificationEmail()) {
         <div>
-          <h1 class="text-[26px] font-bold text-[#17211D]">Create your account.</h1>
-          <p class="text-[14px] text-[#75827C] mt-1">
+          <h1 class="text-[26px] font-bold text-[#111113]">Create your account.</h1>
+          <p class="text-[14px] text-[#5E5E64] mt-1">
             Book trusted home, laundry, and office care professionals.
           </p>
 
           <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 space-y-4">
             <div>
-              <label for="reg-name" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+              <label for="reg-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
                 Full name
               </label>
               <input
@@ -39,7 +46,7 @@ import {VokkoStore} from '../../core/vokko-store';
                 type="text"
                 formControlName="fullName"
                 placeholder="e.g. Ada Obi"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
               />
               @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
                 <p class="text-[12px] text-[#D64545] mt-1">Please enter your full name.</p>
@@ -47,7 +54,7 @@ import {VokkoStore} from '../../core/vokko-store';
             </div>
 
             <div>
-              <label for="reg-email" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+              <label for="reg-email" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
                 Email address
               </label>
               <input
@@ -55,7 +62,7 @@ import {VokkoStore} from '../../core/vokko-store';
                 type="email"
                 formControlName="email"
                 placeholder="name@example.com"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
               />
               @if (form.controls.email.touched && form.controls.email.invalid) {
                 <p class="text-[12px] text-[#D64545] mt-1">Enter a valid email address.</p>
@@ -63,7 +70,7 @@ import {VokkoStore} from '../../core/vokko-store';
             </div>
 
             <div>
-              <label for="reg-phone" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+              <label for="reg-phone" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
                 Phone number
               </label>
               <input
@@ -71,7 +78,7 @@ import {VokkoStore} from '../../core/vokko-store';
                 type="tel"
                 formControlName="phone"
                 placeholder="+234 800 000 0000"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
               />
               @if (form.controls.phone.touched && form.controls.phone.invalid) {
                 <p class="text-[12px] text-[#D64545] mt-1">Enter your phone number.</p>
@@ -79,7 +86,7 @@ import {VokkoStore} from '../../core/vokko-store';
             </div>
 
             <div>
-              <label for="reg-pass" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+              <label for="reg-pass" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
                 Password
               </label>
               <div class="relative">
@@ -88,13 +95,13 @@ import {VokkoStore} from '../../core/vokko-store';
                   [type]="showPass() ? 'text' : 'password'"
                   formControlName="password"
                   placeholder="Minimum 8 characters"
-                  class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+                  class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
                 />
                 <button
                   type="button"
                   (click)="showPass.set(!showPass())"
                   aria-label="Toggle password visibility"
-                  class="absolute right-1 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#75827C]"
+                  class="absolute right-1 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5E5E64]"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">
                     {{ showPass() ? 'visibility_off' : 'visibility' }}
@@ -107,7 +114,7 @@ import {VokkoStore} from '../../core/vokko-store';
             </div>
 
             <div>
-              <label for="reg-confirm" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+              <label for="reg-confirm" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
                 Confirm password
               </label>
               <input
@@ -115,7 +122,7 @@ import {VokkoStore} from '../../core/vokko-store';
                 [type]="showPass() ? 'text' : 'password'"
                 formControlName="confirmPassword"
                 placeholder="Re-enter password"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
               />
               @if (mismatchError()) {
                 <p class="text-[12px] text-[#D64545] mt-1">Passwords do not match.</p>
@@ -126,15 +133,15 @@ import {VokkoStore} from '../../core/vokko-store';
               <input
                 type="checkbox"
                 formControlName="agreeTerms"
-                class="mt-0.5 w-5 h-5 accent-[#087F5B] rounded"
+                class="mt-0.5 w-5 h-5 accent-[#F5B800] rounded"
               />
-              <span class="text-[13px] text-[#75827C] leading-snug">
-                I agree to Vokko's
-                <a routerLink="/profile/legal/terms" class="text-[#087F5B] font-semibold underline">
+              <span class="text-[13px] text-[#5E5E64] leading-snug">
+                I agree to blimi's
+                <a routerLink="/profile/legal/terms" class="text-[#8A5E00] font-semibold underline">
                   Terms of Service
                 </a>
                 and
-                <a routerLink="/profile/legal/privacy" class="text-[#087F5B] font-semibold underline">
+                <a routerLink="/profile/legal/privacy" class="text-[#8A5E00] font-semibold underline">
                   Privacy Policy
                 </a>.
               </span>
@@ -153,33 +160,33 @@ import {VokkoStore} from '../../core/vokko-store';
             <button
               type="submit"
               [disabled]="submitting()"
-              class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors mt-2 flex items-center justify-center gap-2 disabled:opacity-60"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-bold transition-colors mt-2 flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">person_add</mat-icon>
               <span>{{ submitting() ? 'Creating account...' : 'Create account' }}</span>
             </button>
           </form>
 
-          <p class="text-center text-[14px] text-[#75827C] mt-6">
+          <p class="text-center text-[14px] text-[#5E5E64] mt-6">
             Already have an account?
-            <a routerLink="/login" class="font-semibold text-[#087F5B] hover:underline ml-1">Log in</a>
+            <a routerLink="/login" class="font-semibold text-[#8A5E00] hover:underline ml-1">Log in</a>
           </p>
         </div>
       } @else {
-        <section class="bg-white border border-[#E8EEEB] rounded-[20px] p-5 space-y-4 mt-4">
-          <div class="w-12 h-12 rounded-[14px] bg-[#E6F4EF] text-[#087F5B] flex items-center justify-center">
+        <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-4 mt-4">
+          <div class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center">
             <mat-icon>mark_email_read</mat-icon>
           </div>
           <div>
-            <h1 class="text-[22px] font-bold text-[#17211D]">Verify your email</h1>
-            <p class="text-[14px] text-[#75827C] mt-1">
-              Enter the verification code sent to <strong class="text-[#17211D]">{{ pendingVerificationEmail() }}</strong>.
+            <h1 class="text-[22px] font-bold text-[#111113]">Verify your email</h1>
+            <p class="text-[14px] text-[#5E5E64] mt-1">
+              Enter the verification code sent to <strong class="text-[#111113]">{{ pendingVerificationEmail() }}</strong>.
             </p>
           </div>
 
           <form [formGroup]="otpForm" (ngSubmit)="verifyEmailOtp()" class="space-y-3">
             <div>
-              <label for="reg-otp" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+              <label for="reg-otp" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
                 Verification code
               </label>
               <input
@@ -187,7 +194,7 @@ import {VokkoStore} from '../../core/vokko-store';
                 type="text"
                 formControlName="token"
                 placeholder="Enter code from your email"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-[#F8FAF9] border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px]"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
               />
             </div>
 
@@ -200,7 +207,7 @@ import {VokkoStore} from '../../core/vokko-store';
             <button
               type="submit"
               [disabled]="verifying()"
-              class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">verified</mat-icon>
               <span>{{ verifying() ? 'Verifying...' : 'Verify & continue' }}</span>
@@ -209,7 +216,7 @@ import {VokkoStore} from '../../core/vokko-store';
             <button
               type="button"
               (click)="continueToLogin()"
-              class="w-full h-[46px] rounded-[12px] border border-[#E8EEEB] text-[#75827C] text-[13px] font-semibold"
+              class="w-full h-[46px] rounded-[12px] border border-[#E6E6DF] text-[#5E5E64] text-[13px] font-semibold"
             >
               Go to login
             </button>

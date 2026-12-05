@@ -16,37 +16,29 @@ import {NavMotion, NavTabKey} from './nav-motion';
   imports: [MatIconModule, RouterLink, RouterLinkActive],
   template: `
     <header
-      class="hidden lg:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E8EEEB]"
+      class="hidden lg:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E6E6DF]"
     >
       <div class="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between gap-8">
         <a
           routerLink="/"
-          class="inline-flex flex-col items-start whitespace-nowrap shrink-0 group"
+          aria-label="blimi home"
+          class="inline-flex items-center whitespace-nowrap shrink-0 group"
         >
-          <span class="text-[20px] font-extrabold tracking-tight text-[#087F5B] leading-none">
-            Vokko
-          </span>
-          <svg
-            viewBox="0 0 54 6"
-            fill="none"
-            aria-hidden="true"
-            class="w-[54px] h-[6px] mt-0.5 transition-transform group-hover:scale-x-105 origin-left"
-          >
-            <path
-              d="M 1 3.5 L 40 3.5 C 45 3.5, 49 2.5, 51 1"
-              [attr.stroke]="store.darkMode() ? '#34D399' : '#087F5B'"
-              stroke-width="1.8"
-              stroke-linecap="round"
+          <span class="blimi-logo-plate inline-flex items-center px-2.5 py-1 rounded-[11px] border border-[#E6E6DF] shadow-xs group-hover:border-[#F5B800] transition-colors">
+            <img
+              src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+              alt="blimi"
+              referrerpolicy="no-referrer"
+              class="h-8 w-auto object-contain block"
             />
-            <circle cx="51" cy="1" r="1.2" [attr.fill]="store.darkMode() ? '#34D399' : '#087F5B'" />
-          </svg>
+          </span>
         </a>
 
         <nav aria-label="Desktop navigation" class="flex items-center gap-2">
           <!-- Home -->
           <a
             routerLink="/"
-            routerLinkActive="text-[#087F5B]"
+            routerLinkActive="text-[#8A5E00]"
             [routerLinkActiveOptions]="{exact: true}"
             #rlaTopHome="routerLinkActive"
             data-nav-tab="home"
@@ -54,8 +46,8 @@ import {NavMotion, NavTabKey} from './nav-motion';
             class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
             [class]="
               rlaTopHome.isActive
-                ? 'bg-[#E6F4EF] text-[#087F5B]'
-                : 'text-[#75827C] hover:text-[#17211D] hover:bg-[#F8FAF9]'
+                ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
             "
           >
             <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
@@ -67,15 +59,15 @@ import {NavMotion, NavTabKey} from './nav-motion';
           <!-- Bookings -->
           <a
             routerLink="/bookings"
-            routerLinkActive="text-[#087F5B]"
+            routerLinkActive="text-[#8A5E00]"
             #rlaTopBookings="routerLinkActive"
             data-nav-tab="bookings"
             (click)="animateTab('bookings', $event)"
             class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
             [class]="
               rlaTopBookings.isActive
-                ? 'bg-[#E6F4EF] text-[#087F5B]'
-                : 'text-[#75827C] hover:text-[#17211D] hover:bg-[#F8FAF9]'
+                ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
             "
           >
             <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
@@ -87,15 +79,15 @@ import {NavMotion, NavTabKey} from './nav-motion';
           <!-- Activity -->
           <a
             routerLink="/activity"
-            routerLinkActive="text-[#087F5B]"
+            routerLinkActive="text-[#8A5E00]"
             #rlaTopActivity="routerLinkActive"
             data-nav-tab="activity"
             (click)="animateTab('activity', $event)"
             class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
             [class]="
               rlaTopActivity.isActive
-                ? 'bg-[#E6F4EF] text-[#087F5B]'
-                : 'text-[#75827C] hover:text-[#17211D] hover:bg-[#F8FAF9]'
+                ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
             "
           >
             <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
@@ -103,7 +95,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
             </span>
             <span>Activity</span>
             @if (store.unreadNotificationCount() > 0) {
-              <span class="ig-badge min-w-[18px] h-[18px] px-1 rounded-full bg-[#087F5B] text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
+              <span class="ig-badge min-w-[18px] h-[18px] px-1 rounded-full bg-[#F5B800] text-black text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
                 {{ store.unreadNotificationCount() }}
               </span>
             }
@@ -112,15 +104,15 @@ import {NavMotion, NavTabKey} from './nav-motion';
           <!-- Payments -->
           <a
             routerLink="/wallet"
-            routerLinkActive="text-[#087F5B]"
+            routerLinkActive="text-[#8A5E00]"
             #rlaTopWallet="routerLinkActive"
             data-nav-tab="wallet"
             (click)="animateTab('wallet', $event)"
             class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
             [class]="
               rlaTopWallet.isActive
-                ? 'bg-[#E6F4EF] text-[#087F5B]'
-                : 'text-[#75827C] hover:text-[#17211D] hover:bg-[#F8FAF9]'
+                ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
             "
           >
             <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
@@ -132,23 +124,23 @@ import {NavMotion, NavTabKey} from './nav-motion';
           <!-- Profile -->
           <a
             routerLink="/profile"
-            routerLinkActive="text-[#087F5B]"
+            routerLinkActive="text-[#8A5E00]"
             #rlaTopProfile="routerLinkActive"
             data-nav-tab="profile"
             (click)="animateTab('profile', $event)"
             class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
             [class]="
               rlaTopProfile.isActive
-                ? 'bg-[#E6F4EF] text-[#087F5B]'
-                : 'text-[#75827C] hover:text-[#17211D] hover:bg-[#F8FAF9]'
+                ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
             "
           >
             <span
               class="ig-icon-wrap w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-extrabold overflow-hidden group-hover:scale-110"
               [class]="
                 rlaTopProfile.isActive
-                  ? 'bg-[#087F5B] text-white ring-2 ring-[#087F5B]/35'
-                  : 'bg-[#EEF3F0] text-[#5C6A64]'
+                  ? 'bg-[#F5B800] text-black ring-2 ring-[#F5B800]/35'
+                  : 'bg-[#ECECE5] text-[#47474D]'
               "
             >
               @if (store.profile().photoUrl) {
@@ -173,8 +165,8 @@ import {NavMotion, NavTabKey} from './nav-motion';
             [attr.aria-label]="store.darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
             [attr.aria-pressed]="store.darkMode()"
             [attr.title]="store.darkMode() ? 'Light mode' : 'Dark mode'"
-            class="w-10 h-10 rounded-[12px] bg-[#F8FAF9] border border-[#E8EEEB] hover:border-[#087F5B] hover:bg-[#E6F4EF]/60 active:scale-95 transition-all flex items-center justify-center shrink-0"
-            [class]="store.darkMode() ? 'text-[#FBBF24]' : 'text-[#17211D]'"
+            class="w-10 h-10 rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF] hover:border-[#F5B800] hover:bg-[#FEF6D8]/60 active:scale-95 transition-all flex items-center justify-center shrink-0"
+            [class]="store.darkMode() ? 'text-[#FACC15]' : 'text-[#111113]'"
           >
             <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">
               {{ store.darkMode() ? 'light_mode' : 'dark_mode' }}
@@ -184,7 +176,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
           <button
             type="button"
             (click)="startBooking()"
-            class="min-h-[44px] px-5 rounded-[14px] bg-[#087F5B] hover:bg-[#066447] active:scale-95 text-white text-[14px] font-semibold transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+            class="min-h-[44px] px-5 rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] active:scale-95 text-black text-[14px] font-bold transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-2"
           >
             <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
             <span>Book a service</span>

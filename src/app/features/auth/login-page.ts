@@ -9,29 +9,36 @@ import {VokkoStore} from '../../core/vokko-store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, MatIconModule, RouterLink],
   template: `
-    <main class="min-h-screen bg-[#F8FAF9] px-5 py-6 flex flex-col justify-between max-w-md mx-auto">
+    <main class="min-h-screen bg-[#FAFAF7] px-5 py-6 flex flex-col justify-between max-w-md mx-auto">
       <div>
         <div class="flex items-center justify-between mb-6">
           <button
             type="button"
             (click)="goBack()"
             aria-label="Go back"
-            class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#17211D] hover:bg-[#E6F4EF]"
+            class="-ml-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#111113] hover:bg-[#FEF6D8]"
           >
             <mat-icon>arrow_back</mat-icon>
           </button>
-          <span class="text-[20px] font-extrabold tracking-tight text-[#087F5B]">Vokko</span>
+          <span class="blimi-logo-plate inline-flex items-center px-2.5 py-1 rounded-[10px] border border-[#E6E6DF] shadow-xs">
+            <img
+              src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+              alt="blimi"
+              referrerpolicy="no-referrer"
+              class="h-8 w-auto object-contain block"
+            />
+          </span>
           <div class="w-10"></div>
         </div>
 
-        <h1 class="text-[26px] font-bold text-[#17211D]">Welcome back.</h1>
-        <p class="text-[14px] text-[#75827C] mt-1.5">
+        <h1 class="text-[26px] font-bold text-[#111113]">Welcome back.</h1>
+        <p class="text-[14px] text-[#5E5E64] mt-1.5">
           Sign in to manage your service requests, offers, and bookings.
         </p>
 
         <form [formGroup]="form" (ngSubmit)="submit()" class="mt-7 space-y-4">
           <div>
-            <label for="login-email" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+            <label for="login-email" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
               Email address
             </label>
             <input
@@ -39,7 +46,7 @@ import {VokkoStore} from '../../core/vokko-store';
               type="email"
               formControlName="email"
               placeholder="name@example.com"
-              class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px] text-[#17211D] placeholder:text-[#A0AAA5]"
+              class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113] placeholder:text-[#919198]"
             />
             @if (form.controls.email.touched && form.controls.email.invalid) {
               <p class="text-[12px] text-[#D64545] mt-1">Enter a valid email address.</p>
@@ -47,7 +54,7 @@ import {VokkoStore} from '../../core/vokko-store';
           </div>
 
           <div>
-            <label for="login-password" class="block text-[12px] font-semibold text-[#17211D] mb-1.5">
+            <label for="login-password" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
               Password
             </label>
             <div class="relative">
@@ -56,13 +63,13 @@ import {VokkoStore} from '../../core/vokko-store';
                 [type]="showPassword() ? 'text' : 'password'"
                 formControlName="password"
                 placeholder="Enter your password"
-                class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#E1E9E5] focus:border-[#087F5B] focus:outline-none text-[14px] text-[#17211D] placeholder:text-[#A0AAA5]"
+                class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113] placeholder:text-[#919198]"
               />
               <button
                 type="button"
                 (click)="showPassword.set(!showPassword())"
                 aria-label="Toggle password visibility"
-                class="absolute right-1 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#75827C] hover:text-[#17211D]"
+                class="absolute right-1 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5E5E64] hover:text-[#111113]"
               >
                 <mat-icon class="!text-[20px] !w-5 !h-5">
                   {{ showPassword() ? 'visibility_off' : 'visibility' }}
@@ -78,7 +85,7 @@ import {VokkoStore} from '../../core/vokko-store';
             <button
               type="button"
               (click)="showOtpPanel.set(!showOtpPanel())"
-              class="min-h-[44px] text-[13px] font-semibold text-[#75827C] hover:text-[#087F5B]"
+              class="min-h-[44px] text-[13px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
             >
               Verify Email / Phone OTP
             </button>
@@ -86,14 +93,14 @@ import {VokkoStore} from '../../core/vokko-store';
               type="button"
               [disabled]="sendingForgot()"
               (click)="sendForgotPassword()"
-              class="min-h-[44px] text-[13px] font-semibold text-[#087F5B] hover:underline disabled:opacity-60"
+              class="min-h-[44px] text-[13px] font-semibold text-[#8A5E00] hover:underline disabled:opacity-60"
             >
               {{ sendingForgot() ? 'Sending...' : 'Forgot password?' }}
             </button>
           </div>
 
           @if (forgotMessage()) {
-            <div class="p-3.5 rounded-[12px] bg-[#E9F7EF] text-[#16834A] text-[13px] flex items-center gap-2">
+            <div class="p-3.5 rounded-[12px] bg-[#FEF9E2] text-[#16834A] text-[13px] flex items-center gap-2">
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
               <span>{{ forgotMessage() }}</span>
             </div>
@@ -109,7 +116,7 @@ import {VokkoStore} from '../../core/vokko-store';
           <button
             type="submit"
             [disabled]="submitting()"
-            class="w-full h-[52px] rounded-[14px] bg-[#087F5B] hover:bg-[#066447] text-white text-[15px] font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+            class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-bold transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">login</mat-icon>
             <span>{{ submitting() ? 'Signing in...' : 'Log in' }}</span>
@@ -117,9 +124,9 @@ import {VokkoStore} from '../../core/vokko-store';
         </form>
 
         @if (showOtpPanel()) {
-          <section class="mt-5 p-4 rounded-[16px] bg-white border border-[#E8EEEB] space-y-3">
+          <section class="mt-5 p-4 rounded-[16px] bg-white border border-[#E6E6DF] space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-[14px] font-bold text-[#17211D]">Verify account OTP</h2>
+              <h2 class="text-[14px] font-bold text-[#111113]">Verify account OTP</h2>
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -127,8 +134,8 @@ import {VokkoStore} from '../../core/vokko-store';
                   class="px-2.5 py-1 rounded-full text-[12px] font-semibold border"
                   [class]="
                     otpMode() === 'email'
-                      ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                      : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                      ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                      : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                   "
                 >
                   Email
@@ -139,8 +146,8 @@ import {VokkoStore} from '../../core/vokko-store';
                   class="px-2.5 py-1 rounded-full text-[12px] font-semibold border"
                   [class]="
                     otpMode() === 'phone'
-                      ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                      : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                      ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                      : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                   "
                 >
                   Phone
@@ -150,7 +157,7 @@ import {VokkoStore} from '../../core/vokko-store';
 
             <form [formGroup]="otpForm" (ngSubmit)="submitOtp()" class="space-y-3">
               <div>
-                <label for="otp-target" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+                <label for="otp-target" class="block text-[12px] font-semibold text-[#111113] mb-1">
                   {{ otpMode() === 'email' ? 'Email address' : 'Phone number' }}
                 </label>
                 <input
@@ -158,11 +165,11 @@ import {VokkoStore} from '../../core/vokko-store';
                   [type]="otpMode() === 'email' ? 'email' : 'tel'"
                   formControlName="target"
                   [placeholder]="otpMode() === 'email' ? 'name@example.com' : '+234 800 000 0000'"
-                  class="w-full h-[46px] px-3 rounded-[10px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                  class="w-full h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
                 />
               </div>
               <div>
-                <label for="otp-token" class="block text-[12px] font-semibold text-[#17211D] mb-1">
+                <label for="otp-token" class="block text-[12px] font-semibold text-[#111113] mb-1">
                   Verification code / token
                 </label>
                 <input
@@ -170,7 +177,7 @@ import {VokkoStore} from '../../core/vokko-store';
                   type="text"
                   formControlName="token"
                   placeholder="Enter OTP token"
-                  class="w-full h-[46px] px-3 rounded-[10px] bg-[#F8FAF9] border border-[#E1E9E5] text-[13px] text-[#17211D]"
+                  class="w-full h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
                 />
               </div>
               @if (otpStatus()) {
@@ -184,7 +191,7 @@ import {VokkoStore} from '../../core/vokko-store';
               <button
                 type="submit"
                 [disabled]="verifyingOtp()"
-                class="w-full h-[44px] rounded-[12px] bg-[#E6F4EF] hover:bg-[#B7E4D4]/60 text-[#087F5B] text-[13px] font-semibold disabled:opacity-60"
+                class="w-full h-[44px] rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/60 text-[#8A5E00] text-[13px] font-semibold disabled:opacity-60"
               >
                 {{ verifyingOtp() ? 'Verifying...' : 'Verify OTP' }}
               </button>
@@ -194,9 +201,9 @@ import {VokkoStore} from '../../core/vokko-store';
 
       </div>
 
-      <p class="text-center text-[14px] text-[#75827C] mt-8">
-        New to Vokko?
-        <a routerLink="/register" class="font-semibold text-[#087F5B] hover:underline ml-1">
+      <p class="text-center text-[14px] text-[#5E5E64] mt-8">
+        New to blimi?
+        <a routerLink="/register" class="font-semibold text-[#8A5E00] hover:underline ml-1">
           Create an account
         </a>
       </p>

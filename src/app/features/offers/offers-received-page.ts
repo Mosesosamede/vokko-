@@ -10,7 +10,7 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, VokkoHeader, VokkoMap],
   template: `
-    <div class="min-h-screen bg-[#F8FAF9] pb-12">
+    <div class="min-h-screen bg-[#FAFAF7] pb-12">
       <app-vokko-header
         title="Nearby providers"
         [subtitle]="request()?.serviceName ?? 'Compare options'"
@@ -27,18 +27,18 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                 [pickupPin]="pickupPin()"
                 [providers]="mapMarkers()"
                 (providerSelected)="onMarkerSelected($event)"
-                containerClass="h-[250px] sm:h-[300px] lg:h-[440px] rounded-[22px] shadow-[0_6px_22px_rgba(23,33,29,0.06)]"
+                containerClass="h-[250px] sm:h-[300px] lg:h-[440px] rounded-[22px] shadow-[0_6px_22px_rgba(17,17,19,0.06)]"
               />
-              <div class="bg-white border border-[#E8EEEB] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3">
+              <div class="bg-white border border-[#E6E6DF] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3">
                 <div class="min-w-0">
-                  <p class="text-[13px] font-bold text-[#17211D] truncate">{{ req.serviceName }}</p>
-                  <p class="text-[12px] text-[#75827C] truncate">
+                  <p class="text-[13px] font-bold text-[#111113] truncate">{{ req.serviceName }}</p>
+                  <p class="text-[12px] text-[#5E5E64] truncate">
                     {{ req.address.area }} · Budget {{ store.formatNgn(req.budgetAmount) }}
                   </p>
                 </div>
                 <a
                   routerLink="/book"
-                  class="text-[12px] font-semibold text-[#087F5B] hover:underline shrink-0"
+                  class="text-[12px] font-semibold text-[#8A5E00] hover:underline shrink-0"
                 >
                   Edit request
                 </a>
@@ -49,7 +49,7 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
-                  <p class="text-[14px] font-bold text-[#17211D] tabular-nums">
+                  <p class="text-[14px] font-bold text-[#111113] tabular-nums">
                     {{ sortedOffers().length }} {{ sortedOffers().length === 1 ? 'provider' : 'providers' }} nearby
                   </p>
                   @if (req.backendOrderId && store.customerApi.hasLiveSession()) {
@@ -57,7 +57,7 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                       type="button"
                       [disabled]="refreshing()"
                       (click)="refreshMatches()"
-                      class="min-h-[32px] px-2.5 rounded-full border border-[#DCE8E2] bg-white hover:bg-[#E6F4EF] text-[11px] font-semibold text-[#087F5B] inline-flex items-center gap-1 disabled:opacity-60"
+                      class="min-h-[32px] px-2.5 rounded-full border border-[#E4DFC8] bg-white hover:bg-[#FEF6D8] text-[11px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 disabled:opacity-60"
                     >
                       <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">refresh</mat-icon>
                       <span>{{ refreshing() ? 'Refreshing...' : 'Refresh matches' }}</span>
@@ -71,8 +71,8 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                     class="h-8 px-3 rounded-full text-[12px] font-semibold border whitespace-nowrap"
                     [class]="
                       sortBy() === 'best_fit'
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                     "
                   >
                     Best fit
@@ -83,8 +83,8 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                     class="h-8 px-3 rounded-full text-[12px] font-semibold border whitespace-nowrap"
                     [class]="
                       sortBy() === 'lowest_price'
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                     "
                   >
                     Lowest price
@@ -95,8 +95,8 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                     class="h-8 px-3 rounded-full text-[12px] font-semibold border whitespace-nowrap"
                     [class]="
                       sortBy() === 'nearest'
-                        ? 'bg-[#E6F4EF] border-[#087F5B] text-[#087F5B]'
-                        : 'bg-white border-[#E8EEEB] text-[#75827C]'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                     "
                   >
                     Nearest
@@ -116,46 +116,46 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                     class="bg-white rounded-[18px] p-4 transition-all space-y-3"
                     [class]="
                       selectedOfferId() === offer.id
-                        ? 'border-2 border-[#087F5B] shadow-[0_6px_20px_rgba(8,127,91,0.12)]'
-                        : 'border border-[#E8EEEB] shadow-[0_2px_10px_rgba(23,33,29,0.03)]'
+                        ? 'border-2 border-[#F5B800] shadow-[0_6px_20px_rgba(245,184,0,0.12)]'
+                        : 'border border-[#E6E6DF] shadow-[0_2px_10px_rgba(17,17,19,0.03)]'
                     "
                   >
                     <div class="flex items-start justify-between gap-3">
                       <div class="flex items-center gap-3 min-w-0">
                         <div
-                          class="w-11 h-11 rounded-[12px] border border-[#E8EEEB] flex items-center justify-center font-bold text-[14px] text-[#087F5B] shrink-0"
+                          class="w-11 h-11 rounded-[12px] border border-[#E6E6DF] flex items-center justify-center font-bold text-[14px] text-[#8A5E00] shrink-0"
                           [style.background-color]="prov.brandTint"
                         >
                           {{ prov.initials }}
                         </div>
                         <div class="min-w-0">
                           <div class="flex items-center gap-1.5">
-                            <h2 class="text-[15px] font-bold text-[#17211D] truncate">
+                            <h2 class="text-[15px] font-bold text-[#111113] truncate">
                               {{ prov.name }}
                             </h2>
                             @if (prov.verified) {
-                              <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-[#087F5B] shrink-0">
+                              <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-[#8A5E00] shrink-0">
                                 verified
                               </mat-icon>
                             }
                           </div>
-                          <p class="text-[12px] text-[#75827C] tabular-nums mt-0.5">
+                          <p class="text-[12px] text-[#5E5E64] tabular-nums mt-0.5">
                             @if (offerDistance(offer.distanceKm, prov.id, req.address.area); as dist) {
                               <span>{{ dist }} km away · </span>
                             }
                             <span>★ {{ prov.rating.toFixed(1) }}</span>
                           </p>
-                          <p class="text-[12px] text-[#087F5B] font-medium mt-0.5 truncate">
+                          <p class="text-[12px] text-[#8A5E00] font-medium mt-0.5 truncate">
                             {{ prov.availability }}
                           </p>
                         </div>
                       </div>
 
                       <div class="text-right shrink-0">
-                        <p class="text-[18px] font-extrabold text-[#17211D] tabular-nums">
+                        <p class="text-[18px] font-extrabold text-[#111113] tabular-nums">
                           {{ store.formatNgn(offer.proposedPrice) }}
                         </p>
-                        <p class="text-[11px] font-medium text-[#75827C]">
+                        <p class="text-[11px] font-medium text-[#5E5E64]">
                           {{ offer.proposedPrice <= req.budgetAmount ? 'Within budget' : 'Near budget' }}
                         </p>
                       </div>
@@ -164,13 +164,13 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                     <div class="flex items-center justify-between gap-2 pt-1">
                       <a
                         [routerLink]="['/requests', req.id, 'offers', offer.id, 'counter']"
-                        class="text-[12px] font-semibold text-[#75827C] hover:text-[#087F5B]"
+                        class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
                       >
                         Counteroffer
                       </a>
                       <a
                         [routerLink]="['/requests', req.id, 'offers', offer.id]"
-                        class="min-h-[42px] px-5 rounded-[12px] bg-[#087F5B] hover:bg-[#066447] text-white text-[13px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap"
+                        class="min-h-[42px] px-5 rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[13px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap"
                       >
                         Select
                       </a>
@@ -178,10 +178,10 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                   </article>
                 }
               } @empty {
-                <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-8 text-center space-y-2">
-                  <mat-icon class="!text-[40px] !w-10 !h-10 text-[#A0AAA5]">location_searching</mat-icon>
-                  <h3 class="text-[16px] font-semibold text-[#17211D]">No nearby providers yet</h3>
-                  <p class="text-[13px] text-[#75827C]">
+                <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-8 text-center space-y-2">
+                  <mat-icon class="!text-[40px] !w-10 !h-10 text-[#919198]">location_searching</mat-icon>
+                  <h3 class="text-[16px] font-semibold text-[#111113]">No nearby providers yet</h3>
+                  <p class="text-[13px] text-[#5E5E64]">
                     Try adjusting your area or budget to see more nearby options.
                   </p>
                 </div>
@@ -189,12 +189,12 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
             </div>
           </section>
         } @else {
-          <div class="bg-white border border-[#E8EEEB] rounded-[18px] p-8 text-center space-y-3">
-            <p class="text-[15px] text-[#75827C]">Request not found.</p>
+          <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-8 text-center space-y-3">
+            <p class="text-[15px] text-[#5E5E64]">Request not found.</p>
             <button
               type="button"
               (click)="goHome()"
-              class="h-12 px-5 rounded-[12px] bg-[#087F5B] text-white text-[14px] font-semibold"
+              class="h-12 px-5 rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold"
             >
               Back to home
             </button>

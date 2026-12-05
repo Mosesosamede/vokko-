@@ -27,14 +27,14 @@ import {ProviderBrand} from '../core/models';
         type="button"
         (click)="endCall()"
         aria-label="Close call overlay"
-        class="fixed inset-0 bg-[#17211D]/70 backdrop-blur-sm cursor-default"
+        class="fixed inset-0 bg-[#111113]/70 backdrop-blur-sm cursor-default"
       ></button>
 
-      <div class="relative z-10 w-full max-w-md bg-[#17211D] text-white rounded-t-[28px] sm:rounded-[28px] p-6 pb-8 space-y-6 shadow-[0_20px_48px_rgba(0,0,0,0.35)]">
+      <div class="relative z-10 w-full max-w-md bg-[#111113] text-white rounded-t-[28px] sm:rounded-[28px] p-6 pb-8 space-y-6 shadow-[0_20px_48px_rgba(0,0,0,0.35)]">
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 text-[12px] font-semibold text-[#B7E4D4]">
+          <div class="flex items-center gap-2 text-[12px] font-semibold text-[#FDE68A]">
             <span class="w-2 h-2 rounded-full bg-[#16834A] animate-pulse"></span>
-            <span>Vokko in-app call</span>
+            <span>blimi in-app call</span>
           </div>
           @if (bookingRef()) {
             <span class="text-[12px] text-white/70 tabular-nums">{{ bookingRef() }}</span>
@@ -43,7 +43,7 @@ import {ProviderBrand} from '../core/models';
 
         <div class="flex flex-col items-center text-center space-y-3 py-2">
           <div
-            class="w-20 h-20 rounded-[22px] flex items-center justify-center text-[24px] font-extrabold text-[#087F5B] shadow-md"
+            class="w-20 h-20 rounded-[22px] flex items-center justify-center text-[24px] font-extrabold text-[#8A5E00] shadow-md"
             [style.background-color]="provider().brandTint"
           >
             {{ provider().initials }}
@@ -53,13 +53,13 @@ import {ProviderBrand} from '../core/models';
             <div class="flex items-center justify-center gap-1.5">
               <h2 class="text-[22px] font-bold text-white">{{ provider().name }}</h2>
               @if (provider().verified) {
-                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#B7E4D4]">verified</mat-icon>
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#FDE68A]">verified</mat-icon>
               }
             </div>
             @if (serviceName()) {
               <p class="text-[13px] text-white/75 mt-0.5">{{ serviceName() }}</p>
             }
-            <p class="text-[13px] text-[#B7E4D4] tabular-nums mt-1">{{ provider().phone }}</p>
+            <p class="text-[13px] text-[#FDE68A] tabular-nums mt-1">{{ provider().phone }}</p>
           </div>
 
           <p class="text-[16px] font-semibold text-white tabular-nums pt-1">
@@ -76,7 +76,7 @@ import {ProviderBrand} from '../core/models';
             type="button"
             (click)="muted.set(!muted())"
             class="py-3.5 px-2 rounded-[16px] flex flex-col items-center gap-1.5 transition-colors"
-            [class]="muted() ? 'bg-white text-[#17211D]' : 'bg-white/10 text-white hover:bg-white/15'"
+            [class]="muted() ? 'bg-white text-[#111113]' : 'bg-white/10 text-white hover:bg-white/15'"
           >
             <mat-icon>{{ muted() ? 'mic_off' : 'mic' }}</mat-icon>
             <span class="text-[12px] font-semibold">{{ muted() ? 'Muted' : 'Mute' }}</span>
@@ -86,7 +86,7 @@ import {ProviderBrand} from '../core/models';
             type="button"
             (click)="speaker.set(!speaker())"
             class="py-3.5 px-2 rounded-[16px] flex flex-col items-center gap-1.5 transition-colors"
-            [class]="speaker() ? 'bg-white text-[#17211D]' : 'bg-white/10 text-white hover:bg-white/15'"
+            [class]="speaker() ? 'bg-white text-[#111113]' : 'bg-white/10 text-white hover:bg-white/15'"
           >
             <mat-icon>{{ speaker() ? 'volume_up' : 'phone_in_talk' }}</mat-icon>
             <span class="text-[12px] font-semibold">{{ speaker() ? 'Speaker on' : 'Speaker' }}</span>
