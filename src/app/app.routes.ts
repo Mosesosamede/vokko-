@@ -7,6 +7,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
   },
+  {
+    path: 'dashboard',
+    redirectTo: '',
+    pathMatch: 'full',
+  },
   // Auth & Onboarding
   {
     path: 'splash',

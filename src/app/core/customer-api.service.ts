@@ -1,6 +1,7 @@
 import {HttpClient, HttpErrorResponse, HttpHeaders, HttpParams} from '@angular/common/http';
 import {computed, inject, Injectable, signal} from '@angular/core';
 import {firstValueFrom} from 'rxjs';
+import {resolveVokkoApiUrl} from './api-config';
 import {
   ApiErrorResponse,
   AppwriteRow,
@@ -219,11 +220,12 @@ export class CustomerApiService {
     const retryOn401 = options?.retryOn401 ?? true;
     const headers = this.buildHeaders(withAuth);
     const params = this.toHttpParams(options?.query);
+    const url = resolveVokkoApiUrl(path);
 
     try {
       this.lastError.set(null);
       return await firstValueFrom(
-        this.http.request<T>(method, path, {
+        this.http.request<T>(method, url, {
           body: options?.body,
           headers,
           params,

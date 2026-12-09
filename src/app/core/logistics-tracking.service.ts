@@ -1,17 +1,12 @@
-import {HttpClient} from '@angular/common/http';
 import {inject, Injectable, signal} from '@angular/core';
-import {firstValueFrom} from 'rxjs';
 import {
   BookingLogisticsRecord,
   CustomerLogisticsState,
   LogisticsContactEndpoint,
-  LogisticsCreateDispatchInput,
   LogisticsDispatchEventType,
   LogisticsDispatchLeg,
   LogisticsLegType,
   SupportOverrideRequest,
-  VerifyDeliveryRequest,
-  VerifyPickupRequest,
 } from './logistics.models';
 import {Booking, ProviderBrand} from './models';
 import {VokkoStore} from './vokko-store';
@@ -28,7 +23,6 @@ const TERMINAL_STATES: ReadonlySet<CustomerLogisticsState> = new Set([
 
 @Injectable({providedIn: 'root'})
 export class LogisticsTrackingService {
-  private readonly http = inject(HttpClient);
   private readonly store = inject(VokkoStore);
 
   private readonly legsByBooking = signal<
@@ -38,8 +32,6 @@ export class LogisticsTrackingService {
   readonly loadingBookingIds = signal<Record<string, boolean>>({});
   readonly errorByBooking = signal<Record<string, string | null>>({});
   readonly realtimeConnectedByBooking = signal<Record<string, boolean>>({});
-
-  private eventSources = new Map<string, EventSource>();
 
   constructor() {
     this.restoreFromStorage();
@@ -207,67 +199,13 @@ export class LogisticsTrackingService {
   }
 
   async syncFromBackend(bookingId: string): Promise<void> {
-    if (typeof window === 'undefined') return;
-    this.setBookingLoading(bookingId, true);
+    this.setBookingLoading(bookingId, false);
     this.setBookingError(bookingId, null);
-    try {
-      const response = await firstValueFrom(
-        this.http.get<{
-          bookingId: string;
-          legs?: Partial<Record<LogisticsLegType, LogisticsDispatchLeg>>;
-        }>(`/api/logistics/bookings/${bookingId}`),
-      );
-      if (response.legs && Object.keys(response.legs).length > 0) {
-        this.legsByBooking.update((map) => ({
-          ...map,
-          [bookingId]: {
-            ...(map[bookingId] ?? {}),
-            ...response.legs,
-          },
-        }));
-        this.persistToStorage();
-      }
-    } catch {
-      // Preserve locally persisted state if backend is restarting
-    } finally {
-      this.setBookingLoading(bookingId, false);
-    }
   }
 
   connectRealtimeUpdates(bookingId: string): () => void {
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
-      return () => {
-        this.realtimeConnectedByBooking.update((m) => ({...m, [bookingId]: false}));
-      };
-    }
-
-    this.eventSources.get(bookingId)?.close();
-
-    const source = new EventSource(`/api/logistics/bookings/${bookingId}/stream`);
-    this.eventSources.set(bookingId, source);
-
-    source.addEventListener('connected', () => {
-      this.realtimeConnectedByBooking.update((m) => ({...m, [bookingId]: true}));
-    });
-
-    source.addEventListener('dispatch_update', (evt) => {
-      try {
-        const leg = JSON.parse((evt as MessageEvent<string>).data) as LogisticsDispatchLeg;
-        this.upsertLeg(bookingId, leg);
-      } catch {
-        // Ignore malformed frame
-      }
-    });
-
-    source.onerror = () => {
-      this.realtimeConnectedByBooking.update((m) => ({...m, [bookingId]: false}));
-    };
-
+    this.realtimeConnectedByBooking.update((m) => ({...m, [bookingId]: false}));
     return () => {
-      source.close();
-      if (this.eventSources.get(bookingId) === source) {
-        this.eventSources.delete(bookingId);
-      }
       this.realtimeConnectedByBooking.update((m) => ({...m, [bookingId]: false}));
     };
   }
@@ -293,43 +231,43 @@ export class LogisticsTrackingService {
         : booking.deliveryFee > 0
           ? booking.deliveryFee
           : 1000;
-
-    const payload: LogisticsCreateDispatchInput = {
-      bookingId: booking.id,
-      bookingReference: booking.reference,
-      serviceName: booking.serviceName,
-      priority: booking.bookingMode === 'instant' ? 'priority' : 'standard',
-      legType,
-      scheduledWindowLabel:
-        legType === 'customer_to_provider'
-          ? `${booking.scheduledDate} · ${booking.scheduledSlot}`
-          : 'Return delivery',
-      agreedRiderFee,
+    const now = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const dispatchId = `DSP-${Math.floor(10000 + Math.random() * 89999)}`;
+    const leg: LogisticsDispatchLeg = {
+      ...(existing ?? this.buildScheduledPreviewLeg(booking, provider, legType)),
+      dispatchId,
+      state: 'finding_rider',
+      lastEvent: 'dispatch_requested',
       pickupContact: contacts.pickupContact,
       deliveryContact: contacts.deliveryContact,
+      payout: {
+        agreedRiderFee,
+        currency: 'NGN',
+        payoutStatus: 'not_eligible',
+        payoutProvider: 'Escrow Payout Gateway',
+      },
+      timeline: [
+        ...(existing?.timeline ?? []),
+        {
+          id: `tl-${Date.now()}`,
+          event: 'dispatch_requested',
+          state: 'finding_rider',
+          timestamp: now,
+          label: 'Finding a rider',
+          detail: `Dispatch ${dispatchId} requested for ${booking.reference}.`,
+        },
+      ],
+      updatedAt: now,
     };
 
-    this.setBookingLoading(booking.id, true);
     this.setBookingError(booking.id, null);
-
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{leg: LogisticsDispatchLeg}>('/api/logistics/dispatches', payload),
-      );
-      this.upsertLeg(booking.id, res.leg);
-      this.store.pushLogisticsNotification(
-        legType === 'customer_to_provider' ? 'Finding a rider' : 'Finding a return rider',
-        `Dispatch requested for ${booking.reference}.`,
-        `/bookings/${booking.id}`,
-      );
-      return {ok: true, leg: res.leg};
-    } catch (err: unknown) {
-      const msg = this.extractHttpError(err, 'Could not request dispatch from backend.');
-      this.setBookingError(booking.id, msg);
-      return {ok: false, error: msg};
-    } finally {
-      this.setBookingLoading(booking.id, false);
-    }
+    this.upsertLeg(booking.id, leg);
+    this.store.pushLogisticsNotification(
+      legType === 'customer_to_provider' ? 'Finding a rider' : 'Finding a return rider',
+      `Dispatch requested for ${booking.reference}.`,
+      `/bookings/${booking.id}`,
+    );
+    return {ok: true, leg};
   }
 
   async simulateDispatchEvent(
@@ -348,33 +286,124 @@ export class LogisticsTrackingService {
       return;
     }
 
-    this.setBookingLoading(booking.id, true);
-    this.setBookingError(booking.id, null);
-
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{leg: LogisticsDispatchLeg}>(
-          `/api/logistics/dispatches/${leg.dispatchId}/events`,
-          {
-            bookingId: booking.id,
-            legType,
-            dispatchId: leg.dispatchId,
-            event,
-            liveLocationSupported: options?.liveLocationSupported,
-            distanceFromPickupKm: options?.distanceFromPickupKm,
-            failureReason: options?.failureReason,
-            legSnapshot: leg,
-          },
-        ),
+    const pickupVerified =
+      leg.pickupVerification.status === 'verified' ||
+      leg.pickupVerification.status === 'support_override';
+    if (
+      (event === 'in_transit' || event === 'arrived_at_destination' || event === 'delivered') &&
+      !pickupVerified
+    ) {
+      this.setBookingError(
+        booking.id,
+        'Pickup has not been verified by the customer. Rider cannot leave with items before pickup confirmation.',
       );
-      this.upsertLeg(booking.id, res.leg);
-      this.notifyForStateChange(booking, res.leg);
-    } catch (err: unknown) {
-      const msg = this.extractHttpError(err, 'Backend rejected this dispatch update.');
-      this.setBookingError(booking.id, msg);
-    } finally {
-      this.setBookingLoading(booking.id, false);
+      return;
     }
+
+    const now = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    let nextState: CustomerLogisticsState = leg.state;
+    let nextRider = leg.rider;
+    const liveLocationSupported = options?.liveLocationSupported ?? leg.liveLocationSupported;
+    let pickupVerification = {...leg.pickupVerification};
+    let deliveryVerification = {...leg.deliveryVerification};
+    let label = 'Dispatch updated';
+    let detail = '';
+
+    switch (event) {
+      case 'rider_assigned':
+      case 'rider_accepted':
+        nextState = 'rider_assigned';
+        nextRider = {
+          riderId: leg.rider?.riderId ?? 'rider-01',
+          name: leg.rider?.name ?? 'Assigned Rider',
+          etaMinutes: liveLocationSupported ? 6 : undefined,
+          phoneAuthorized: true,
+          chatSupported: true,
+        };
+        label = 'Rider assigned';
+        detail = `Rider ${nextRider.name} confirmed.`;
+        break;
+      case 'rider_heading_to_pickup':
+        nextState = 'rider_on_the_way';
+        nextRider = {
+          ...(nextRider ?? {
+            riderId: 'rider-01',
+            name: 'Assigned Rider',
+            phoneAuthorized: true,
+            chatSupported: true,
+          }),
+          distanceFromPickupKm: liveLocationSupported ? (options?.distanceFromPickupKm ?? 1.8) : undefined,
+          etaMinutes: liveLocationSupported ? 5 : undefined,
+        };
+        label = 'Your rider is on the way';
+        detail = 'Heading to pickup location.';
+        break;
+      case 'rider_arrived':
+      case 'pickup_requested':
+        nextState = 'awaiting_pickup_confirmation';
+        pickupVerification = {
+          ...pickupVerification,
+          status: 'pending',
+          requestedAt: pickupVerification.requestedAt ?? now,
+          riderLockedFromDeparture: true,
+        };
+        label = 'Pickup verification requested';
+        detail = 'Waiting for customer confirmation before rider departs.';
+        break;
+      case 'in_transit':
+        nextState = 'items_in_transit';
+        label = 'In transit';
+        detail = 'Items are on the way to destination.';
+        break;
+      case 'arrived_at_destination':
+      case 'delivered':
+        nextState = 'awaiting_delivery_confirmation';
+        deliveryVerification = {
+          ...deliveryVerification,
+          status: 'pending',
+          requestedAt: deliveryVerification.requestedAt ?? now,
+        };
+        label = 'Delivery verification requested';
+        detail = 'Waiting for recipient confirmation.';
+        break;
+      case 'dispatch_failed':
+        nextState = 'dispatch_failed';
+        label = 'Dispatch failed';
+        detail = options?.failureReason || 'Logistics dispatch failed.';
+        break;
+      case 'dispatch_cancelled':
+        nextState = 'dispatch_cancelled';
+        label = 'Dispatch cancelled';
+        detail = options?.failureReason || 'Dispatch was cancelled.';
+        break;
+      default:
+        break;
+    }
+
+    const updated: LogisticsDispatchLeg = {
+      ...leg,
+      state: nextState,
+      lastEvent: event,
+      rider: nextRider,
+      liveLocationSupported,
+      pickupVerification,
+      deliveryVerification,
+      timeline: [
+        ...leg.timeline,
+        {
+          id: `tl-${Date.now()}`,
+          event,
+          state: nextState,
+          timestamp: now,
+          label,
+          detail,
+        },
+      ],
+      updatedAt: now,
+    };
+    this.setBookingError(booking.id, null);
+    this.upsertLeg(booking.id, updated);
+    this.notifyForStateChange(booking, updated);
   }
 
   async verifyPickup(
@@ -386,55 +415,57 @@ export class LogisticsTrackingService {
     const leg = this.getLeg(booking.id, legType);
     if (!leg || !leg.dispatchId) return;
 
-    const payload: VerifyPickupRequest & {legSnapshot: LogisticsDispatchLeg} = {
-      bookingId: booking.id,
-      legType,
-      confirmed,
-      actorName: this.store.profile().fullName,
-      disputeReason,
-      legSnapshot: leg,
+    const now = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const nextState: CustomerLogisticsState = confirmed ? 'items_collected' : 'exception_review';
+    const updated: LogisticsDispatchLeg = {
+      ...leg,
+      state: nextState,
+      pickupVerification: {
+        ...leg.pickupVerification,
+        status: confirmed ? 'verified' : 'disputed',
+        confirmedAt: confirmed ? now : undefined,
+        confirmedByName: this.store.profile().fullName,
+        disputeReason: confirmed ? undefined : disputeReason,
+        riderLockedFromDeparture: !confirmed,
+      },
+      timeline: [
+        ...leg.timeline,
+        {
+          id: `tl-${Date.now()}`,
+          event: confirmed ? 'customer_pickup_verified' : 'customer_pickup_disputed',
+          state: nextState,
+          timestamp: now,
+          label: confirmed ? 'Pickup confirmed' : 'Pickup disputed',
+          detail: confirmed
+            ? 'Customer confirmed items picked up.'
+            : disputeReason || 'Customer reported items not picked up.',
+          isError: !confirmed,
+        },
+      ],
+      updatedAt: now,
     };
 
-    this.setBookingLoading(booking.id, true);
     this.setBookingError(booking.id, null);
+    this.upsertLeg(booking.id, updated);
 
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{leg: LogisticsDispatchLeg}>(
-          `/api/logistics/dispatches/${leg.dispatchId}/verify-pickup`,
-          payload,
-        ),
+    if (confirmed) {
+      this.store.syncBookingAfterPickupVerified(booking.id, now);
+      this.store.pushLogisticsNotification(
+        'Pickup verified',
+        `You confirmed items were picked up for ${booking.reference}.`,
+        `/bookings/${booking.id}`,
       );
-      this.upsertLeg(booking.id, res.leg);
-      if (confirmed && res.leg.pickupVerification.confirmedAt) {
-        this.store.syncBookingAfterPickupVerified(
-          booking.id,
-          res.leg.pickupVerification.confirmedAt,
-        );
-        this.store.pushLogisticsNotification(
-          'Pickup verified',
-          `You confirmed items were picked up for ${booking.reference}.`,
-          `/bookings/${booking.id}`,
-        );
-      } else {
-        this.store.submitSupportTicket(
-          `Pickup dispute · ${booking.reference}`,
-          disputeReason || 'Customer reported items were not picked up.',
-          booking.reference,
-        );
-        this.store.pushLogisticsNotification(
-          'Pickup not confirmed',
-          `Rider departure has been blocked and support has been notified for ${booking.reference}.`,
-          `/bookings/${booking.id}`,
-        );
-      }
-    } catch (err: unknown) {
-      this.setBookingError(
-        booking.id,
-        this.extractHttpError(err, 'Unable to record pickup verification.'),
+    } else {
+      this.store.submitSupportTicket(
+        `Pickup dispute · ${booking.reference}`,
+        disputeReason || 'Customer reported items were not picked up.',
+        booking.reference,
       );
-    } finally {
-      this.setBookingLoading(booking.id, false);
+      this.store.pushLogisticsNotification(
+        'Pickup not confirmed',
+        `Rider departure has been blocked and support has been notified for ${booking.reference}.`,
+        `/bookings/${booking.id}`,
+      );
     }
   }
 
@@ -448,58 +479,69 @@ export class LogisticsTrackingService {
     const leg = this.getLeg(booking.id, legType);
     if (!leg || !leg.dispatchId) return;
 
-    const payload: VerifyDeliveryRequest & {legSnapshot: LogisticsDispatchLeg} = {
-      bookingId: booking.id,
-      legType,
-      confirmed,
-      actorName: actor.name,
-      actorRole: actor.role,
-      disputeReason,
-      legSnapshot: leg,
+    const now = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const deliveryRef = `DLV-${Math.floor(10000 + Math.random() * 89999)}`;
+    const nextState: CustomerLogisticsState = confirmed
+      ? legType === 'customer_to_provider'
+        ? 'items_delivered_to_provider'
+        : 'items_delivered_to_recipient'
+      : 'exception_review';
+
+    const updated: LogisticsDispatchLeg = {
+      ...leg,
+      state: nextState,
+      deliveryVerification: {
+        ...leg.deliveryVerification,
+        status: confirmed ? 'verified' : 'disputed',
+        confirmedAt: confirmed ? now : undefined,
+        confirmedByName: actor.name,
+        confirmedByRole: actor.role,
+        deliveryReference: confirmed ? deliveryRef : undefined,
+        disputeReason: confirmed ? undefined : disputeReason,
+      },
+      payout: {
+        ...leg.payout,
+        payoutStatus: confirmed ? 'eligible' : 'paused_dispute',
+      },
+      timeline: [
+        ...leg.timeline,
+        {
+          id: `tl-${Date.now()}`,
+          event: confirmed ? 'recipient_delivery_verified' : 'recipient_delivery_disputed',
+          state: nextState,
+          timestamp: now,
+          label: confirmed ? 'Delivery confirmed' : 'Delivery disputed',
+          detail: confirmed
+            ? `Confirmed by ${actor.name} (${deliveryRef}).`
+            : disputeReason || 'Recipient reported items not received. Payout paused.',
+          isError: !confirmed,
+        },
+      ],
+      updatedAt: now,
     };
 
-    this.setBookingLoading(booking.id, true);
     this.setBookingError(booking.id, null);
+    this.upsertLeg(booking.id, updated);
 
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{leg: LogisticsDispatchLeg}>(
-          `/api/logistics/dispatches/${leg.dispatchId}/verify-delivery`,
-          payload,
-        ),
+    if (confirmed) {
+      this.store.syncBookingAfterDeliveryVerified(booking.id, legType, now);
+      await this.store.captureOrderPayment(booking.id, actor.role);
+      this.store.pushLogisticsNotification(
+        'Delivery confirmed',
+        `Items confirmed received by ${actor.name} (${deliveryRef}).`,
+        `/bookings/${booking.id}/track`,
       );
-      this.upsertLeg(booking.id, res.leg);
-      if (confirmed && res.leg.deliveryVerification.confirmedAt) {
-        this.store.syncBookingAfterDeliveryVerified(
-          booking.id,
-          legType,
-          res.leg.deliveryVerification.confirmedAt,
-        );
-        await this.store.captureOrderPayment(booking.id, actor.role);
-        this.store.pushLogisticsNotification(
-          'Delivery confirmed',
-          `Items confirmed received by ${actor.name} (${res.leg.deliveryVerification.deliveryReference ?? 'Verified'}).`,
-          `/bookings/${booking.id}/track`,
-        );
-      } else {
-        this.store.submitSupportTicket(
-          `Delivery dispute · ${booking.reference}`,
-          disputeReason || 'Recipient reported items were not received. Payout paused.',
-          booking.reference,
-        );
-        this.store.pushLogisticsNotification(
-          'Delivery disputed · Payout paused',
-          `Rider payout is paused while support reviews ${booking.reference}.`,
-          `/bookings/${booking.id}`,
-        );
-      }
-    } catch (err: unknown) {
-      this.setBookingError(
-        booking.id,
-        this.extractHttpError(err, 'Unable to record delivery confirmation.'),
+    } else {
+      this.store.submitSupportTicket(
+        `Delivery dispute · ${booking.reference}`,
+        disputeReason || 'Recipient reported items were not received. Payout paused.',
+        booking.reference,
       );
-    } finally {
-      this.setBookingLoading(booking.id, false);
+      this.store.pushLogisticsNotification(
+        'Delivery disputed · Payout paused',
+        `Rider payout is paused while support reviews ${booking.reference}.`,
+        `/bookings/${booking.id}`,
+      );
     }
   }
 
@@ -507,34 +549,47 @@ export class LogisticsTrackingService {
     const leg = this.getLeg(booking.id, legType);
     if (!leg || !leg.dispatchId) return;
 
-    this.setBookingLoading(booking.id, true);
-    this.setBookingError(booking.id, null);
-
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{leg: LogisticsDispatchLeg}>(
-          `/api/logistics/dispatches/${leg.dispatchId}/release-payout`,
-          {
-            bookingId: booking.id,
-            legType,
-            legSnapshot: leg,
-          },
-        ),
-      );
-      this.upsertLeg(booking.id, res.leg);
-      this.store.pushLogisticsNotification(
-        'Rider payout released',
-        `Backend confirmed ${this.store.formatNgn(res.leg.payout.agreedRiderFee)} payout (${res.leg.payout.transactionReference}).`,
-        `/bookings/${booking.id}`,
-      );
-    } catch (err: unknown) {
+    const deliveryVerified =
+      leg.deliveryVerification.status === 'verified' ||
+      leg.deliveryVerification.status === 'support_override';
+    if (!deliveryVerified) {
       this.setBookingError(
         booking.id,
-        this.extractHttpError(err, 'Payout release rejected by backend.'),
+        'Rider payout cannot be released before delivery verification is confirmed.',
       );
-    } finally {
-      this.setBookingLoading(booking.id, false);
+      return;
     }
+
+    const now = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const txRef = `PAY-${Math.floor(10000 + Math.random() * 89999)}`;
+    const updated: LogisticsDispatchLeg = {
+      ...leg,
+      payout: {
+        ...leg.payout,
+        payoutStatus: 'released',
+        processedAt: now,
+        transactionReference: txRef,
+      },
+      timeline: [
+        ...leg.timeline,
+        {
+          id: `tl-${Date.now()}`,
+          event: 'payout_released',
+          state: leg.state,
+          timestamp: now,
+          label: 'Rider payout released',
+          detail: `${this.store.formatNgn(leg.payout.agreedRiderFee)} released (${txRef}).`,
+        },
+      ],
+      updatedAt: now,
+    };
+    this.setBookingError(booking.id, null);
+    this.upsertLeg(booking.id, updated);
+    this.store.pushLogisticsNotification(
+      'Rider payout released',
+      `Confirmed ${this.store.formatNgn(updated.payout.agreedRiderFee)} payout (${txRef}).`,
+      `/bookings/${booking.id}`,
+    );
   }
 
   async submitSupportOverride(
@@ -547,37 +602,69 @@ export class LogisticsTrackingService {
     const leg = this.getLeg(booking.id, legType);
     if (!leg || !leg.dispatchId) return;
 
-    this.setBookingLoading(booking.id, true);
-    this.setBookingError(booking.id, null);
+    const now = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    let pickupVerification = {...leg.pickupVerification};
+    let deliveryVerification = {...leg.deliveryVerification};
+    let payout = {...leg.payout};
+    let nextState = leg.state;
+    let exceptionType: LogisticsDispatchLeg['activeException'] extends infer T
+      ? T extends {type: infer E}
+        ? E
+        : never
+      : never = 'pickup_not_happened';
 
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{leg: LogisticsDispatchLeg}>(
-          `/api/logistics/dispatches/${leg.dispatchId}/support-override`,
-          {
-            bookingId: booking.id,
-            legType,
-            overrideType,
-            agentName,
-            reason,
-            legSnapshot: leg,
-          },
-        ),
-      );
-      this.upsertLeg(booking.id, res.leg);
-      this.store.pushLogisticsNotification(
-        'Support override recorded',
-        `Audit log updated by ${agentName} for ${booking.reference}.`,
-        `/bookings/${booking.id}`,
-      );
-    } catch (err: unknown) {
-      this.setBookingError(
-        booking.id,
-        this.extractHttpError(err, 'Support override rejected by backend.'),
-      );
-    } finally {
-      this.setBookingLoading(booking.id, false);
+    if (overrideType === 'pickup_override') {
+      pickupVerification = {...pickupVerification, status: 'support_override', riderLockedFromDeparture: false};
+      nextState = 'items_collected';
+      exceptionType = 'pickup_non_response';
+    } else if (overrideType === 'delivery_override') {
+      deliveryVerification = {...deliveryVerification, status: 'support_override', confirmedAt: now};
+      payout = {...payout, payoutStatus: 'eligible'};
+      nextState = legType === 'customer_to_provider' ? 'items_delivered_to_provider' : 'items_delivered_to_recipient';
+      exceptionType = 'delivery_non_response';
+    } else {
+      payout = {...payout, payoutStatus: 'eligible'};
+      exceptionType = 'delivery_disputed';
     }
+
+    const auditRecord = {
+      id: `aud-${Date.now()}`,
+      action: overrideType,
+      actorName: agentName,
+      actorRole: 'support_agent' as const,
+      reason,
+      exceptionType,
+      supportTicketRef: `SUP-${Math.floor(10000 + Math.random() * 89999)}`,
+      timestamp: now,
+    };
+
+    const updated: LogisticsDispatchLeg = {
+      ...leg,
+      state: nextState,
+      pickupVerification,
+      deliveryVerification,
+      payout,
+      auditTrail: [...leg.auditTrail, auditRecord],
+      timeline: [
+        ...leg.timeline,
+        {
+          id: `tl-${Date.now()}`,
+          event: 'support_override',
+          state: nextState,
+          timestamp: now,
+          label: 'Support override recorded',
+          detail: `${agentName}: ${reason}`,
+        },
+      ],
+      updatedAt: now,
+    };
+    this.setBookingError(booking.id, null);
+    this.upsertLeg(booking.id, updated);
+    this.store.pushLogisticsNotification(
+      'Support override recorded',
+      `Audit log updated by ${agentName} for ${booking.reference}.`,
+      `/bookings/${booking.id}`,
+    );
   }
 
   refreshLegContactsFromBooking(booking: Booking, provider: ProviderBrand): void {
@@ -598,21 +685,6 @@ export class LogisticsTrackingService {
     for (const map of Object.values(this.legsByBooking())) {
       if (map.customer_to_provider) localLegs.push(map.customer_to_provider);
       if (map.provider_to_customer) localLegs.push(map.provider_to_customer);
-    }
-    if (typeof window === 'undefined') return localLegs;
-
-    try {
-      const res = await firstValueFrom(
-        this.http.get<{deliveries: LogisticsDispatchLeg[]}>('/api/logistics/provider/incoming'),
-      );
-      if (res.deliveries?.length) {
-        for (const d of res.deliveries) {
-          this.upsertLeg(d.bookingId, d);
-        }
-        return res.deliveries;
-      }
-    } catch {
-      // Fallback to local legs snapshot
     }
     return localLegs;
   }
@@ -737,11 +809,6 @@ export class LogisticsTrackingService {
 
   private setBookingError(bookingId: string, error: string | null): void {
     this.errorByBooking.update((m) => ({...m, [bookingId]: error}));
-  }
-
-  private extractHttpError(err: unknown, fallback: string): string {
-    const httpErr = err as {error?: {error?: string}; message?: string};
-    return httpErr?.error?.error || fallback;
   }
 
   private notifyForStateChange(booking: Booking, leg: LogisticsDispatchLeg): void {

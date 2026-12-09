@@ -1,6 +1,4 @@
-import {HttpClient} from '@angular/common/http';
 import {computed, inject, Injectable, signal} from '@angular/core';
-import {firstValueFrom} from 'rxjs';
 import {
   CreateAddressDto,
   CreateOrderDto,
@@ -83,7 +81,6 @@ function createEmptyDraft(addressId = ''): BookingDraft {
 
 @Injectable({providedIn: 'root'})
 export class VokkoStore {
-  private readonly http = inject(HttpClient);
   readonly customerApi = inject(CustomerApiService);
   readonly categories = signal<ServiceCategory[]>([]);
   readonly services = signal<ServiceItem[]>([]);
@@ -1343,30 +1340,7 @@ export class VokkoStore {
   }
 
   async syncWalletFromBackend(): Promise<void> {
-    if (typeof window === 'undefined' || !this.customerApi.hasLiveSession()) return;
-    try {
-      const res = await firstValueFrom(
-        this.http.get<{
-          availableBalance: number;
-          reservedBalance: number;
-          reservations: WalletReservation[];
-          settlements: SettlementRecord[];
-        }>('/api/wallet'),
-      );
-      if (typeof res.availableBalance === 'number') {
-        this.walletAvailableBalance.set(res.availableBalance);
-        this.walletReservedBalance.set(res.reservedBalance);
-      }
-      if (res.reservations?.length) {
-        this.walletReservations.set(res.reservations);
-      }
-      if (res.settlements?.length) {
-        this.walletSettlements.set(res.settlements);
-      }
-      this.persist();
-    } catch {
-      // Preserve local wallet state while backend restarts
-    }
+    // Wallet endpoints are managed client-side until customer wallet APIs are wired
   }
 
   async topUpWallet(
@@ -1379,22 +1353,6 @@ export class VokkoStore {
     }
     this.walletBusy.set(true);
     try {
-      const res = await firstValueFrom(
-        this.http.post<{
-          availableBalance: number;
-          reservedBalance: number;
-          transaction: TransactionRecord;
-        }>('/api/wallet/topup', {amount: cleanAmount, methodLabel}),
-      );
-      this.walletAvailableBalance.set(res.availableBalance);
-      this.walletReservedBalance.set(res.reservedBalance);
-      if (res.transaction) {
-        this.transactions.update((list) => [res.transaction, ...list]);
-      }
-      this.persist();
-      return {ok: true};
-    } catch {
-      // Local fallback only when offline
       this.walletAvailableBalance.update((v) => v + cleanAmount);
       this.transactions.update((list) => [
         {
@@ -1843,57 +1801,22 @@ export class VokkoStore {
     const bookingRef = `VK-BK-${Math.floor(3100 + Math.random() * 6800)}`;
 
     this.walletBusy.set(true);
-    let reservation: WalletReservation | undefined;
+    const ts = 'Just now';
+    const txRef = `RES-${Math.floor(10000 + Math.random() * 89999)}-VK`;
+    const reservation: WalletReservation = {
+      id: `wres-${Date.now()}`,
+      bookingId,
+      bookingReference: bookingRef,
+      amount: amounts.totalAmount,
+      status: 'reserved',
+      transactionRef: txRef,
+      createdAt: ts,
+      updatedAt: ts,
+    };
     try {
-      const reserveRes = await firstValueFrom(
-        this.http.post<{
-          reservation: WalletReservation;
-          availableBalance: number;
-          reservedBalance: number;
-          transaction?: TransactionRecord;
-        }>('/api/wallet/reserve', {
-          bookingId,
-          bookingReference: bookingRef,
-          amount: amounts.totalAmount,
-          description: `Wallet reservation for ${req.serviceName}`,
-        }),
-      );
-      reservation = reserveRes.reservation;
-      this.walletAvailableBalance.set(reserveRes.availableBalance);
-      this.walletReservedBalance.set(reserveRes.reservedBalance);
-      if (reservation) {
-        this.walletReservations.update((list) => [reservation!, ...list]);
-      }
-      if (reserveRes.transaction) {
-        this.transactions.update((list) => [reserveRes.transaction!, ...list]);
-      }
-    } catch (err: unknown) {
-      const httpErr = err as {status?: number; error?: {error?: string; shortfall?: number}};
-      if (httpErr?.status === 402) {
-        this.walletBusy.set(false);
-        return {
-          ok: false,
-          insufficientFunds: true,
-          shortfall: httpErr.error?.shortfall ?? amounts.totalAmount - available,
-          error: 'Insufficient wallet balance',
-        };
-      }
-      // Offline fallback: preserve wallet reservation rule cleanly
-      const ts = 'Just now';
-      const txRef = `RES-${Math.floor(10000 + Math.random() * 89999)}-VK`;
-      reservation = {
-        id: `wres-${Date.now()}`,
-        bookingId,
-        bookingReference: bookingRef,
-        amount: amounts.totalAmount,
-        status: 'reserved',
-        transactionRef: txRef,
-        createdAt: ts,
-        updatedAt: ts,
-      };
       this.walletAvailableBalance.update((v) => Math.max(0, v - amounts.totalAmount));
       this.walletReservedBalance.update((v) => v + amounts.totalAmount);
-      this.walletReservations.update((list) => [reservation!, ...list]);
+      this.walletReservations.update((list) => [reservation, ...list]);
       this.transactions.update((list) => [
         {
           id: `txn-res-${Date.now()}`,
@@ -1902,10 +1825,10 @@ export class VokkoStore {
           bookingReference: bookingRef,
           description: `Wallet hold for ${req.serviceName}`,
           amount: amounts.totalAmount,
-          dateLabel: 'Just now',
+          dateLabel: ts,
           methodLabel: 'blimi Wallet (Reserved)',
           type: 'wallet_reservation',
-          walletEntryId: reservation!.id,
+          walletEntryId: reservation.id,
           status: 'reserved',
         },
         ...list,
@@ -2073,64 +1996,62 @@ export class VokkoStore {
     }
 
     const riderFee = (booking.pickupFee ?? 0) + (booking.deliveryFee ?? 0);
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{
-          idempotentHit?: boolean;
-          reservation?: WalletReservation;
-          settlement?: SettlementRecord;
-          availableBalance: number;
-          reservedBalance: number;
-          transaction?: TransactionRecord;
-        }>('/api/wallet/capture', {
-          bookingId,
-          bookingReference: booking.reference,
-          agreedPrice: booking.agreedPrice,
-          riderFee,
-          platformFee: booking.platformFee,
-          confirmedByRole,
-        }),
-      );
+    const totalAmount = booking.reservedAmount ?? this.getBookingTotal(booking);
+    const commission = Math.round(booking.agreedPrice * 0.1);
+    const providerSettlement = Math.max(0, booking.agreedPrice - commission);
+    const ts = 'Just now';
+    const settleRef = `SET-${Math.floor(10000 + Math.random() * 89999)}-VK`;
 
-      this.walletAvailableBalance.set(res.availableBalance);
-      this.walletReservedBalance.set(res.reservedBalance);
-      if (res.reservation) {
-        this.walletReservations.update((list) => {
-          const exists = list.some((r) => r.bookingId === bookingId);
-          return exists
-            ? list.map((r) => (r.bookingId === bookingId ? res.reservation! : r))
-            : [res.reservation!, ...list];
-        });
-      }
-      if (res.settlement) {
-        this.walletSettlements.update((list) => {
-          const exists = list.some((s) => s.bookingId === bookingId);
-          return exists
-            ? list.map((s) => (s.bookingId === bookingId ? res.settlement! : s))
-            : [res.settlement!, ...list];
-        });
-      }
-      if (res.transaction && !res.idempotentHit) {
-        this.transactions.update((list) => [res.transaction!, ...list]);
-      }
+    this.walletReservedBalance.update((v) => Math.max(0, v - totalAmount));
+    this.walletReservations.update((list) =>
+      list.map((r) => (r.bookingId === bookingId ? {...r, status: 'captured', updatedAt: ts} : r)),
+    );
 
-      this.bookings.update((list) =>
-        list.map((b) =>
-          b.id === bookingId
-            ? {
-                ...b,
-                paymentStatus: 'paid',
-                providerSettledAmount: res.settlement?.providerSettlement,
-                riderSettledAmount: res.settlement?.riderLogisticsSettlement,
-                commissionAmount: res.settlement?.platformCommission,
-              }
-            : b,
-        ),
-      );
-      this.persist();
-    } catch {
-      // Idempotent guard only completes if delivery not disputed
-    }
+    const settlement: SettlementRecord = {
+      id: `settle-${Date.now()}`,
+      bookingId,
+      bookingReference: booking.reference,
+      grossAmount: totalAmount,
+      platformCommission: commission,
+      providerSettlement,
+      riderLogisticsSettlement: riderFee,
+      status: 'settled',
+      transactionRef: settleRef,
+      settledAt: ts,
+    };
+    this.walletSettlements.update((list) => {
+      const exists = list.some((s) => s.bookingId === bookingId);
+      return exists ? list.map((s) => (s.bookingId === bookingId ? settlement : s)) : [settlement, ...list];
+    });
+    this.transactions.update((list) => [
+      {
+        id: `txn-cap-${Date.now()}`,
+        reference: settleRef,
+        bookingId,
+        bookingReference: booking.reference,
+        description: `Settled payment for ${booking.serviceName} (${confirmedByRole.replaceAll('_', ' ')})`,
+        amount: totalAmount,
+        dateLabel: ts,
+        methodLabel: 'blimi Wallet (Captured)',
+        type: 'order_capture',
+        status: 'successful',
+      },
+      ...list,
+    ]);
+    this.bookings.update((list) =>
+      list.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              paymentStatus: 'paid',
+              providerSettledAmount: providerSettlement,
+              riderSettledAmount: riderFee,
+              commissionAmount: commission,
+            }
+          : b,
+      ),
+    );
+    this.persist();
   }
 
   advanceBookingProgress(bookingId: string): void {
@@ -2192,33 +2113,30 @@ export class VokkoStore {
 
   cancelBooking(bookingId: string): void {
     const existing = this.getBooking(bookingId);
-    if (existing?.paymentStatus === 'reserved' && typeof window !== 'undefined') {
-      void firstValueFrom(
-        this.http.post<{
-          released: boolean;
-          availableBalance: number;
-          reservedBalance: number;
-          transaction?: TransactionRecord;
-        }>('/api/wallet/release', {
+    if (existing?.paymentStatus === 'reserved') {
+      const amt = existing.reservedAmount ?? this.getBookingTotal(existing);
+      this.walletReservedBalance.update((v) => Math.max(0, v - amt));
+      this.walletAvailableBalance.update((v) => v + amt);
+      this.walletReservations.update((list) =>
+        list.map((r) =>
+          r.bookingId === bookingId ? {...r, status: 'released', updatedAt: 'Just now'} : r,
+        ),
+      );
+      this.transactions.update((list) => [
+        {
+          id: `txn-rel-${Date.now()}`,
+          reference: `REL-${Math.floor(10000 + Math.random() * 89999)}-VK`,
           bookingId,
-          reason: `Reservation released on cancellation (${existing.reference})`,
-        }),
-      )
-        .then((res) => {
-          this.walletAvailableBalance.set(res.availableBalance);
-          this.walletReservedBalance.set(res.reservedBalance);
-          if (res.transaction) {
-            this.transactions.update((list) => [res.transaction!, ...list]);
-          }
-          this.persist();
-        })
-        .catch(() => {
-          // Local release fallback
-          const amt = existing.reservedAmount ?? this.getBookingTotal(existing);
-          this.walletReservedBalance.update((v) => Math.max(0, v - amt));
-          this.walletAvailableBalance.update((v) => v + amt);
-          this.persist();
-        });
+          bookingReference: existing.reference,
+          description: `Reservation released on cancellation (${existing.reference})`,
+          amount: amt,
+          dateLabel: 'Just now',
+          methodLabel: 'blimi Wallet (Released)',
+          type: 'reservation_release',
+          status: 'released',
+        },
+        ...list,
+      ]);
     }
 
     if (existing?.backendBookingId && this.customerApi.hasLiveSession()) {
