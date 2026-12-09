@@ -35,9 +35,13 @@ app.use(express.json({limit: '1mb'}));
 // Vokko Customer Backend Proxy (/api/v1/* -> VOKKO_API_BASE_URL)
 // Strictly scoped to Customer endpoints (excluding wallet & logistics per user).
 // ============================================================================
-const VOKKO_API_BASE_URL = (
-  process.env['VOKKO_API_BASE_URL'] || 'https://vokko-api-staging.onrender.com'
-).replace(/\/+$/, '');
+function getVokkoApiBaseUrl(): string {
+  return (
+    process.env['VOKKO_API_BASE_URL'] || 'https://vokko-api-staging.onrender.com'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+}
 
 const CUSTOMER_ALLOWED_V1_PATTERNS: RegExp[] = [
   /^\/api\/v1\/health$/,
@@ -104,7 +108,7 @@ app.use('/api/v1', async (req, res) => {
   let upstreamBase: URL;
   let targetUrl: URL;
   try {
-    upstreamBase = new URL(VOKKO_API_BASE_URL);
+    upstreamBase = new URL(getVokkoApiBaseUrl());
     const queryIndex = req.originalUrl.indexOf('?');
     const search = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
     targetUrl = new URL(`${fullPath}${search}`, upstreamBase);
