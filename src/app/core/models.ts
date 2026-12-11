@@ -33,13 +33,15 @@ export interface ItemVariationGroup {
   id: string;
   label: string;
   options: ItemVariationOption[];
-  source: 'catalogue' | 'configured';
+  source: 'catalogue';
 }
 
 export interface SelectedOrderItem {
   serviceId: string;
   productId: string;
   categoryId: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
   productName: string;
   unitLabel?: string;
   estimatedUnitPrice?: number;
@@ -49,6 +51,17 @@ export interface SelectedOrderItem {
   notes?: string;
 }
 
+export interface ServiceSubcategory {
+  id: string;
+  categoryId: string;
+  slug?: string;
+  name: string;
+  shortDescription?: string;
+  image?: string;
+  keywords?: string[];
+  sortOrder?: number;
+}
+
 export interface ServiceCategory {
   id: string;
   slug?: string;
@@ -56,12 +69,15 @@ export interface ServiceCategory {
   shortDescription: string;
   icon: string;
   image: string;
+  sortOrder?: number;
 }
 
 export interface ServiceItem {
   id: string;
   slug?: string;
   categoryId: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
   name: string;
   shortDescription: string;
   unitLabel?: string;
@@ -69,7 +85,11 @@ export interface ServiceItem {
   budgetGuidance?: { min: number; max: number };
   durationEstimate: string;
   image: string;
+  imageUrls?: string[];
+  hasExplicitImage?: boolean;
+  keywords?: string[];
   popular?: boolean;
+  sortOrder?: number;
   questions: ServiceQuestion[];
   supportedOperations?: ServiceOperation[];
   variationGroup?: ItemVariationGroup;

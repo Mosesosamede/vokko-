@@ -189,12 +189,16 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 @if (isItemizedCategory()) {
                   <app-category-item-selector
                     [categoryName]="currentCategory()?.name ?? 'Laundry'"
+                    [subcategories]="categorySubcategories()"
                     [items]="categoryServices()"
                     [selectedItems]="draftSelectedItems()"
                     [summary]="selectionSummary()"
                     [catalogueStatus]="store.catalogueStatus()"
                     [catalogueError]="store.catalogueError()"
+                    [usingCache]="store.catalogueUsingCache()"
+                    [isOffline]="store.isOffline()"
                     [preselectedServiceId]="draft().serviceId"
+                    [searchProducts]="searchCategoryProducts"
                     (itemQuantityChange)="onItemQuantityChange($event)"
                     (variationQuantityChange)="onVariationQuantityChange($event)"
                     (operationChange)="onItemOperationChange($event)"
@@ -984,9 +988,14 @@ export class BookingFlowPage implements OnInit {
   });
 
   readonly currentCategory = computed(() => this.store.getCategory(this.draft().categoryId));
+  readonly categorySubcategories = computed(() =>
+    this.store.getSubcategoriesForCategory(this.draft().categoryId),
+  );
   readonly categoryServices = computed(() =>
     this.store.services().filter((s) => s.categoryId === this.draft().categoryId),
   );
+  readonly searchCategoryProducts = (query: string) =>
+    this.store.searchCatalogueProducts(this.draft().categoryId, query);
   readonly selectedService = computed(() => this.store.getService(this.draft().serviceId));
   readonly preselectedProvider = computed(() => {
     const id = this.draft().preselectedProviderId;

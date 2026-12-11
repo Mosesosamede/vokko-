@@ -414,13 +414,35 @@ export interface POSTCustomerStorageSignedDownloadResponse {
 // ============================================================================
 // Customer Categories, Products & Services
 // ============================================================================
+export interface CustomerSubcategoryRow {
+  id?: string;
+  $id?: string;
+  name?: string;
+  slug?: string;
+  description?: string;
+  image_url?: string | null;
+  imageUrl?: string | null;
+  is_active?: boolean;
+  isActive?: boolean;
+  sort_order?: number;
+  sortOrder?: number;
+  keywords?: string[];
+  tags?: string[];
+  [key: string]: unknown;
+}
+
 export interface CustomerCategoryRow {
   id: string;
   name?: string;
   slug?: string;
   description?: string;
   image_url?: string | null;
-  subcategories: Record<string, unknown>[];
+  imageUrl?: string | null;
+  is_active?: boolean;
+  isActive?: boolean;
+  sort_order?: number;
+  sortOrder?: number;
+  subcategories: CustomerSubcategoryRow[];
   [key: string]: unknown;
 }
 
@@ -430,6 +452,8 @@ export interface CustomerProductSummaryRef {
   id: string;
   name: string;
   slug: string;
+  image_url?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface CustomerProductRow extends AppwriteRow {
@@ -437,10 +461,18 @@ export interface CustomerProductRow extends AppwriteRow {
   slug?: string;
   description?: string;
   default_unit?: string;
-  image_urls?: string[];
+  image_urls?: string[] | string;
+  imageUrls?: string[] | string;
   category_id?: string;
   subcategory_id?: string;
   base_price_kobo?: number;
+  is_active?: boolean;
+  isActive?: boolean;
+  sort_order?: number;
+  sortOrder?: number;
+  keywords?: string[];
+  tags?: string[];
+  search_keywords?: string[];
   supported_operations?: ServiceOperation[];
   supportedOperations?: ServiceOperation[];
   attributes?: Record<string, unknown>;
@@ -485,7 +517,7 @@ export interface CustomerServiceOfferingRow extends AppwriteRow {
     name: string;
     description: string;
     default_unit: string;
-    image_urls: string[];
+    image_urls: string[] | string;
   } | null;
   category: {
     id: string;

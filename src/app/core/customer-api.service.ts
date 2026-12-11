@@ -1,6 +1,6 @@
 import {HttpClient, HttpErrorResponse, HttpHeaders, HttpParams} from '@angular/common/http';
 import {computed, inject, Injectable, signal} from '@angular/core';
-import {firstValueFrom} from 'rxjs';
+import {firstValueFrom, timeout, TimeoutError} from 'rxjs';
 import {resolveVokkoApiUrl} from './api-config';
 import {
   ApiErrorResponse,
@@ -127,6 +127,16 @@ export function extractApiError(err: unknown, path = '/api/v1/customer'): ApiErr
       timestamp: new Date().toISOString(),
     };
   }
+  if (err instanceof TimeoutError) {
+    return {
+      success: false,
+      statusCode: 408,
+      errorCode: 'RequestTimeout',
+      message: 'Connection timed out. Check your network and try again.',
+      path,
+      timestamp: new Date().toISOString(),
+    };
+  }
   if (err && typeof err === 'object' && 'message' in err) {
     const msg = (err as {message: unknown}).message;
     return {
@@ -224,13 +234,13 @@ export class CustomerApiService {
 
     try {
       this.lastError.set(null);
-      return await firstValueFrom(
-        this.http.request<T>(method, url, {
-          body: options?.body,
-          headers,
-          params,
-        }),
-      );
+      const req$ = this.http.request<T>(method, url, {
+        body: options?.body,
+        headers,
+        params,
+      });
+      // Apply client timeout on safe read requests; never silently retry transactional POST mutations.
+      return await firstValueFrom(method === 'GET' ? req$.pipe(timeout(15000)) : req$);
     } catch (err: unknown) {
       const apiErr = extractApiError(err, path);
       if (withAuth && retryOn401 && apiErr.statusCode === 401 && this._refreshToken()) {

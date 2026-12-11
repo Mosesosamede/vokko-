@@ -104,7 +104,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                         @for (item of req.selectedItems; track item.serviceId) {
                           <li class="flex items-start justify-between gap-2">
                             <span class="font-semibold text-[#111113]">
-                              {{ item.productName }}
+                              @if (item.subcategoryName) {<span class="text-[#5E5E64] font-medium">{{ item.subcategoryName }} · </span>}{{ item.productName }}
                               @if (itemVariationText(item); as varText) {
                                 <span class="font-normal text-[#5E5E64]">({{ varText }})</span>
                               }

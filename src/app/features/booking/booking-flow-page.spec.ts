@@ -16,7 +16,14 @@ const MOCK_CATEGORIES = [
     slug: 'laundry-dry-cleaning',
     description: 'Wash, press, and dry clean',
     image_url: null,
-    subcategories: [],
+    is_active: true,
+    subcategories: [
+      {id: 'sub-caps', name: 'Caps', slug: 'caps', sort_order: 1, is_active: true},
+      {id: 'sub-shirts', name: 'Shirts', slug: 'shirts', sort_order: 2, is_active: true},
+      {id: 'sub-trousers', name: 'Trousers', slug: 'trousers', sort_order: 3, is_active: true},
+      {id: 'sub-agbada', name: 'Agbada', slug: 'agbada', sort_order: 4, is_active: true},
+      {id: 'sub-inactive', name: 'Archived Hats', slug: 'archived', sort_order: 99, is_active: false},
+    ],
   },
   {
     id: 'cat-cleaning',
@@ -24,6 +31,7 @@ const MOCK_CATEGORIES = [
     slug: 'home-cleaning',
     description: 'Standard and deep home cleaning',
     image_url: null,
+    is_active: true,
     subcategories: [],
   },
 ];
@@ -31,82 +39,75 @@ const MOCK_CATEGORIES = [
 const MOCK_PRODUCTS = {
   items: [
     {
-      id: 'prod-caps',
-      $id: 'prod-caps',
-      name: 'Caps',
-      slug: 'caps',
-      description: 'Caps laundry care',
+      id: 'prod-cap',
+      $id: 'prod-cap',
+      name: 'Cap',
+      slug: 'cap',
+      description: 'Structured baseball or native cap',
       default_unit: 'piece',
       base_price_kobo: 50000,
+      is_active: true,
       category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
+      subcategory: {id: 'sub-caps', name: 'Caps', slug: 'caps'},
     },
     {
-      id: 'prod-shirts',
-      $id: 'prod-shirts',
-      name: 'Shirts',
-      slug: 'shirts',
-      description: 'Shirts wash & iron',
+      id: 'prod-hat',
+      $id: 'prod-hat',
+      name: 'Hat',
+      slug: 'hat',
+      description: 'Fedora or sun hat care',
+      default_unit: 'piece',
+      base_price_kobo: 70000,
+      is_active: true,
+      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
+      subcategory: {id: 'sub-caps', name: 'Caps', slug: 'caps'},
+    },
+    {
+      id: 'prod-shirt',
+      $id: 'prod-shirt',
+      name: 'Classic Shirt',
+      slug: 'classic-shirt',
+      description: 'Button-down shirt wash & iron',
       default_unit: 'piece',
       base_price_kobo: 80000,
       supported_operations: ['wash_and_iron', 'iron', 'dry_clean'],
+      colors: ['Black', 'White', 'Blue'],
+      is_active: true,
       category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
+      subcategory: {id: 'sub-shirts', name: 'Shirts', slug: 'shirts'},
     },
     {
-      id: 'prod-trousers',
-      $id: 'prod-trousers',
-      name: 'Trousers',
-      slug: 'trousers',
+      id: 'prod-trouser',
+      $id: 'prod-trouser',
+      name: 'Dress Trouser',
+      slug: 'dress-trouser',
       description: 'Trousers press & care',
       default_unit: 'piece',
       base_price_kobo: 100000,
+      is_active: true,
       category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
-    },
-    {
-      id: 'prod-dresses',
-      $id: 'prod-dresses',
-      name: 'Dresses',
-      slug: 'dresses',
-      description: 'Dress laundry care',
-      default_unit: 'piece',
-      base_price_kobo: 150000,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
+      subcategory: {id: 'sub-trousers', name: 'Trousers', slug: 'trousers'},
     },
     {
       id: 'prod-agbada',
       $id: 'prod-agbada',
-      name: 'Agbada',
-      slug: 'agbada',
-      description: 'Agbada specialist cleaning',
-      default_unit: 'piece',
+      name: '3-Piece Agbada',
+      slug: '3-piece-agbada',
+      description: 'Full ceremonial Agbada cleaning',
+      default_unit: 'set',
       base_price_kobo: 300000,
+      is_active: true,
       category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
+      subcategory: {id: 'sub-agbada', name: 'Agbada', slug: 'agbada'},
     },
     {
-      id: 'prod-native',
-      $id: 'prod-native',
-      name: 'Native wears',
-      slug: 'native-wears',
-      description: 'Native attire wash & starch',
-      default_unit: 'piece',
-      base_price_kobo: 180000,
+      id: 'prod-archived',
+      $id: 'prod-archived',
+      name: 'Inactive Discontinued Garment',
+      slug: 'inactive-garment',
+      is_active: false,
       category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
-    },
-    {
-      id: 'prod-jackets',
-      $id: 'prod-jackets',
-      name: 'Jackets',
-      slug: 'jackets',
-      description: 'Jacket dry cleaning',
-      default_unit: 'piece',
-      base_price_kobo: 220000,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: null,
+      subcategory: {id: 'sub-caps', name: 'Caps', slug: 'caps'},
     },
     {
       id: 'prod-home-clean',
@@ -116,14 +117,15 @@ const MOCK_PRODUCTS = {
       description: 'Full home cleaning',
       default_unit: 'session',
       base_price_kobo: 1500000,
+      is_active: true,
       category: {id: 'cat-cleaning', name: 'Home Cleaning', slug: 'home-cleaning'},
       subcategory: null,
     },
   ],
-  pagination: {page: 1, limit: 100, total: 8, totalPages: 1},
+  pagination: {page: 1, limit: 100, total: 7, totalPages: 1},
 };
 
-describe('BookingFlowPage itemized selection & variations', () => {
+describe('BookingFlowPage catalogue subcategories, popup selection, search, and order submission', () => {
   let httpMock: HttpTestingController;
   let store: VokkoStore;
   let api: CustomerApiService;
@@ -133,9 +135,7 @@ describe('BookingFlowPage itemized selection & variations', () => {
     const catReq = httpMock.expectOne(url('/customer/categories'));
     catReq.flush(MOCK_CATEGORIES);
 
-    const prodReq = httpMock.expectOne(
-      (req) => req.url === url('/customer/products'),
-    );
+    const prodReq = httpMock.expectOne((req) => req.url === url('/customer/products'));
     prodReq.flush(MOCK_PRODUCTS);
 
     const svcReq = httpMock.expectOne(url('/customer/services'));
@@ -156,7 +156,6 @@ describe('BookingFlowPage itemized selection & variations', () => {
     store = TestBed.inject(VokkoStore);
     router = TestBed.inject(Router);
 
-    // Establish an active customer session and default address
     api.setSession({
       accessToken: 'test-token',
       refreshToken: 'test-refresh',
@@ -187,7 +186,7 @@ describe('BookingFlowPage itemized selection & variations', () => {
     httpMock.verify();
   });
 
-  it('supports selecting 10 caps, splitting shirts by colour, multi-item totals, removal at zero, and zero extra API calls on quantity edits', async () => {
+  it('displays active subcategories, opens popup modal per subcategory, preserves multi-subcategory selections, and removes at zero', async () => {
     const fixture = TestBed.createComponent(BookingFlowPage);
     fixture.detectChanges();
     await flushInitialCatalogueRequests();
@@ -197,128 +196,185 @@ describe('BookingFlowPage itemized selection & variations', () => {
 
     const host = fixture.nativeElement as HTMLElement;
 
-    // 1. Displays laundry items from catalogue
-    expect(host.textContent).toContain('Caps');
-    expect(host.textContent).toContain('Shirts');
-    expect(host.textContent).toContain('Trousers');
-    expect(host.textContent).toContain('Agbada');
-    expect(host.textContent).toContain('Jackets');
+    // 1. Displays active subcategories only (hides inactive subcategories)
+    const subGrid = host.querySelector('[data-testid="subcategory-grid"]') as HTMLElement;
+    expect(subGrid).not.toBeNull();
+    expect(subGrid.textContent).toContain('Caps');
+    expect(subGrid.textContent).toContain('Shirts');
+    expect(subGrid.textContent).toContain('Agbada');
+    expect(subGrid.textContent).not.toContain('Archived Hats');
 
-    // 2. Select 10 caps
-    const capsCard = host.querySelector('[data-item-id="prod-caps"]') as HTMLElement;
-    const addCapsBtn = capsCard.querySelector('button[aria-label="Add Caps"]') as HTMLButtonElement;
-    addCapsBtn.click();
+    // 2. Clicking Caps opens SubcategoryProductsModal showing only Caps items (Cap, Hat)
+    const capsSubCard = subGrid.querySelector('[data-subcategory-id="sub-caps"]') as HTMLButtonElement;
+    capsSubCard.click();
     fixture.detectChanges();
 
-    const capsInput = capsCard.querySelector('input[aria-label="Caps quantity"]') as HTMLInputElement;
-    capsInput.value = '10';
-    capsInput.dispatchEvent(new Event('input'));
+    const capsModal = host.querySelector('[data-testid="subcategory-products-modal"]') as HTMLElement;
+    expect(capsModal).not.toBeNull();
+    expect(capsModal.textContent).toContain('Cap');
+    expect(capsModal.textContent).toContain('Hat');
+    expect(capsModal.textContent).not.toContain('Classic Shirt');
+    expect(capsModal.textContent).not.toContain('Inactive Discontinued Garment');
+
+    // Select 10 Caps inside popup
+    const capItemCard = capsModal.querySelector('[data-modal-item-id="prod-cap"]') as HTMLElement;
+    (capItemCard.querySelector('button[aria-label="Add Cap"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    // 3. Split Shirts into 2 Black and 1 White (Total shirts: 3)
-    const shirtsCard = host.querySelector('[data-item-id="prod-shirts"]') as HTMLElement;
-    const chooseColourBtn = shirtsCard.querySelector('button[aria-expanded]') as HTMLButtonElement;
-    chooseColourBtn.click();
+    const capInput = capItemCard.querySelector('input[aria-label="Cap quantity"]') as HTMLInputElement;
+    capInput.value = '10';
+    capInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const blackInc = shirtsCard.querySelector(
-      'button[aria-label="Increase Black Shirts quantity"]',
+    // Close modal -> selections preserved and shown on Caps tile
+    (capsModal.querySelector('button[aria-label="Close items popup"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="subcategory-products-modal"]')).toBeNull();
+    expect(capsSubCard.textContent).toContain('10 selected');
+
+    // 3. Open Shirts subcategory -> select 2 Black + 1 White from backend-provided colour variations
+    const shirtsSubCard = subGrid.querySelector('[data-subcategory-id="sub-shirts"]') as HTMLButtonElement;
+    shirtsSubCard.click();
+    fixture.detectChanges();
+
+    const shirtsModal = host.querySelector('[data-testid="subcategory-products-modal"]') as HTMLElement;
+    const shirtCard = shirtsModal.querySelector('[data-modal-item-id="prod-shirt"]') as HTMLElement;
+    (shirtCard.querySelector('button[aria-expanded]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const blackInc = shirtCard.querySelector(
+      'button[aria-label="Increase Black Classic Shirt quantity"]',
     ) as HTMLButtonElement;
     blackInc.click();
     fixture.detectChanges();
     blackInc.click();
     fixture.detectChanges();
 
-    const whiteInc = shirtsCard.querySelector(
-      'button[aria-label="Increase White Shirts quantity"]',
+    const whiteInc = shirtCard.querySelector(
+      'button[aria-label="Increase White Classic Shirt quantity"]',
     ) as HTMLButtonElement;
     whiteInc.click();
     fixture.detectChanges();
 
-    expect(shirtsCard.textContent).toContain('Total shirts: 3');
-
-    // Add 1 Blue shirt & 2 Trousers => 10 caps + 4 shirts + 2 trousers = 16 items
-    const blueInc = shirtsCard.querySelector(
-      'button[aria-label="Increase Blue Shirts quantity"]',
-    ) as HTMLButtonElement;
-    blueInc.click();
+    expect(shirtCard.textContent).toContain('Total: 3');
+    (shirtsModal.querySelector('button[aria-label="Close items popup"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const trousersCard = host.querySelector('[data-item-id="prod-trousers"]') as HTMLElement;
-    const addTrousersBtn = trousersCard.querySelector(
-      'button[aria-label="Add Trousers"]',
-    ) as HTMLButtonElement;
-    addTrousersBtn.click();
-    fixture.detectChanges();
-    const incTrousersBtn = trousersCard.querySelector(
-      'button[aria-label="Increase Trousers quantity"]',
-    ) as HTMLButtonElement;
-    incTrousersBtn.click();
-    fixture.detectChanges();
-
+    // Running summary updates immediately across both subcategories
     const summary = host.querySelector('[data-testid="selection-summary"]') as HTMLElement;
-    expect(summary.textContent).toContain('16 items across 3 types');
+    expect(summary.textContent).toContain('13 items across 2 types');
+    expect(summary.textContent).toContain('Caps');
+    expect(summary.textContent).toContain('Cap');
+    expect(summary.textContent).toContain('Shirts');
     expect(summary.textContent).toContain('Black: 2');
     expect(summary.textContent).toContain('White: 1');
-    expect(summary.textContent).toContain('Blue: 1');
 
-    // 4. Decrease Blue shirt back to 0 => removed from breakdown; invalid input prevented
-    const blueDec = shirtsCard.querySelector(
-      'button[aria-label="Decrease Blue Shirts quantity"]',
-    ) as HTMLButtonElement;
-    blueDec.click();
+    // Removing Cap via summary remove button sets selection count cleanly
+    (summary.querySelector('button[aria-label="Remove Cap"]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(summary.textContent).toContain('15 items across 3 types');
-    expect(summary.textContent).not.toContain('Blue: 1');
+    expect(summary.textContent).toContain('3 items across 1 type');
+    expect(summary.textContent).not.toContain('Cap × 10');
 
-    const updatedCapsInput = host.querySelector(
-      'input[aria-label="Caps quantity"]',
-    ) as HTMLInputElement;
-    updatedCapsInput.value = '-5';
-    updatedCapsInput.dispatchEvent(new Event('input'));
-    updatedCapsInput.dispatchEvent(new Event('blur'));
-    fixture.detectChanges();
-    expect(store.activeDraftSelectionSummary().lines.some((l) => l.item.serviceId === 'prod-caps')).toBe(
-      false,
-    );
-
-    // Zero additional catalogue HTTP requests triggered during category/quantity edits
+    // Zero redundant catalogue reloads during selection edits
     httpMock.expectNone(url('/customer/products'));
     httpMock.expectNone(url('/customer/categories'));
   });
 
-  it('preserves draft across navigation, submits exact CreateOrderDto payload, and deduplicates double clicks', async () => {
+  it('supports responsive catalogue search with parent subcategory identification, direct add, and debounced server query', async () => {
+    const fixture = TestBed.createComponent(BookingFlowPage);
+    fixture.detectChanges();
+    await flushInitialCatalogueRequests();
+
+    store.initBookingDraft({categoryId: 'cat-laundry', reset: true});
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const searchInput = host.querySelector('#category-item-search') as HTMLInputElement;
+    expect(searchInput.placeholder).toBe('Search clothes, e.g. Agbada');
+
+    searchInput.value = 'Agbada';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Instant local match appears showing parent subcategory and direct Add control
+    const agbadaResult = host.querySelector('[data-item-id="prod-agbada"]') as HTMLElement;
+    expect(agbadaResult).not.toBeNull();
+    expect(agbadaResult.textContent).toContain('3-Piece Agbada');
+    expect(agbadaResult.textContent).toContain('Agbada');
+
+    (agbadaResult.querySelector('button[aria-label="Add 3-Piece Agbada"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const summary = host.querySelector('[data-testid="selection-summary"]') as HTMLElement;
+    expect(summary.textContent).toContain('1 item across 1 type');
+    expect(summary.textContent).toContain('3-Piece Agbada');
+
+    // Wait past debounce threshold -> fires single debounced query to /api/v1/customer/products
+    await new Promise((r) => setTimeout(r, 320));
+    const searchReq = httpMock.expectOne(
+      (req) =>
+        req.url === url('/customer/products') &&
+        req.params.get('search') === 'Agbada' &&
+        req.params.get('categoryId') === 'cat-laundry',
+    );
+    searchReq.flush({items: [MOCK_PRODUCTS.items[4]], pagination: {page: 1, limit: 50, total: 1, totalPages: 1}});
+
+    // Empty results state for non-matching query
+    searchInput.value = 'NonexistentGarmentXYZ';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No matching items found');
+
+    await new Promise((r) => setTimeout(r, 320));
+    const emptySearchReq = httpMock.expectOne(
+      (req) =>
+        req.url === url('/customer/products') &&
+        req.params.get('search') === 'NonexistentGarmentXYZ',
+    );
+    emptySearchReq.flush({items: [], pagination: {page: 1, limit: 50, total: 0, totalPages: 1}});
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No matching items found');
+  });
+
+  it('preserves draft across navigation, omits subcategoryId when items span multiple subcategories, prevents double-submit, and keeps selections if submission fails', async () => {
     const fixture1 = TestBed.createComponent(BookingFlowPage);
     fixture1.detectChanges();
     await flushInitialCatalogueRequests();
 
     store.initBookingDraft({categoryId: 'cat-laundry', reset: true});
-    const shirts = store.getService('prod-shirts')!;
-    const caps = store.getService('prod-caps')!;
-    store.setDraftItemQuantity(caps, 10);
-    store.setDraftItemVariationQuantity(shirts, 'black', 2);
-    store.setDraftItemVariationQuantity(shirts, 'white', 1);
+    store.setDraftItemQuantity(store.getService('prod-cap')!, 10);
+    store.setDraftItemVariationQuantity(store.getService('prod-shirt')!, 'black', 2);
+    store.setDraftItemVariationQuantity(store.getService('prod-shirt')!, 'white', 1);
     fixture1.destroy();
 
-    // Re-open BookingFlowPage (simulating return navigation) without losing draft
     const fixture2 = TestBed.createComponent(BookingFlowPage);
     fixture2.detectChanges();
     await fixture2.whenStable();
 
     expect(store.activeDraftSelectionSummary().totalItemCount).toBe(13);
 
-    // Walk through steps to Step 5: itemized laundry should NOT show custom budget input
     const component = fixture2.componentInstance;
     component.completeItemizedStep1();
     component.selectAddressAndAdvance(store.addresses()[0].id);
     component.completeStep3();
     component.chooseTimingPreset('today');
     fixture2.detectChanges();
+
     const host2 = fixture2.nativeElement as HTMLElement;
     expect(host2.querySelector('#budget-input')).toBeNull();
     expect(host2.textContent).toContain('Provider-calculated item pricing');
 
-    // Prevent double-submit when Find providers is clicked twice rapidly
+    // First failed POST attempt preserves customer selections intact
+    const pFail = component.findProviders();
+    const failedPost = httpMock.expectOne(url('/customer/orders'));
+    failedPost.flush({message: 'Server busy'}, {status: 503, statusText: 'Service Unavailable'});
+    await pFail;
+    fixture2.detectChanges();
+    expect(component.submitError()).toBeTruthy();
+    expect(store.activeDraftSelectionSummary().totalItemCount).toBe(13);
+
+    // Second submission succeeds and deduplicates rapid double clicks
     const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const p1 = component.findProviders();
     const p2 = component.findProviders();
@@ -326,10 +382,11 @@ describe('BookingFlowPage itemized selection & variations', () => {
     const orderPost = httpMock.expectOne(url('/customer/orders'));
     expect(orderPost.request.method).toBe('POST');
     expect(orderPost.request.body.categoryId).toBe('cat-laundry');
+    expect(orderPost.request.body.subcategoryId).toBeUndefined();
     expect(orderPost.request.body.items).toEqual([
-      {productId: 'prod-caps', quantity: 10},
+      {productId: 'prod-cap', quantity: 10},
       {
-        productId: 'prod-shirts',
+        productId: 'prod-shirt',
         quantity: 3,
         serviceOperation: 'wash_and_iron',
         notes: 'Colour: Black × 2, White × 1',
@@ -350,14 +407,12 @@ describe('BookingFlowPage itemized selection & variations', () => {
 
     await Promise.all([p1, p2]);
     expect(navSpy).toHaveBeenCalledWith(['/requests', 'ord-123', 'offers']);
-    expect(api.hasLiveSession()).toBe(true);
   });
 
-  it('handles catalogue load error with retry and preserves non-itemized cleaning flow', async () => {
+  it('caches only public catalogue data, recovers via retry on error, and keeps non-itemized cleaning budget flow intact', async () => {
     const fixture = TestBed.createComponent(BookingFlowPage);
     fixture.detectChanges();
 
-    // Simulate failed initial catalogue calls
     httpMock
       .expectOne(url('/customer/categories'))
       .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
@@ -369,11 +424,17 @@ describe('BookingFlowPage itemized selection & variations', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(store.catalogueStatus()).toBe('error');
 
-    // Retry loads successfully and non-itemized Home Cleaning retains budget controls
     fixture.componentInstance.retryCatalogueLoad();
     await flushInitialCatalogueRequests();
-
     expect(store.catalogueStatus()).toBe('ready');
+
+    // Public cache contains categories/subcategories/services only (no auth/wallet/PII)
+    const cachedRaw = localStorage.getItem('blimi_public_catalogue_cache_v1');
+    expect(cachedRaw).not.toBeNull();
+    expect(cachedRaw).not.toContain('test-token');
+    expect(cachedRaw).not.toContain('customer@blimi.test');
+
+    // Non-itemized Home Cleaning retains budget controls
     fixture.componentInstance.selectCategory('cat-cleaning');
     fixture.componentInstance.selectServiceAndAdvance('prod-home-clean');
     fixture.componentInstance.selectAddressAndAdvance(store.addresses()[0].id);

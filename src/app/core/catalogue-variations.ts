@@ -9,15 +9,10 @@ import {
   SelectedOrderItem,
   ServiceCategory,
   ServiceItem,
+  ServiceSubcategory,
 } from './models';
 
 export const MAX_ITEM_QUANTITY = 999;
-
-export interface ItemVariationRule {
-  id: string;
-  match: (slugOrName: string) => boolean;
-  group: ItemVariationGroup;
-}
 
 const COLOUR_SWATCHES: Record<string, string> = {
   black: '#111113',
@@ -32,30 +27,6 @@ const COLOUR_SWATCHES: Record<string, string> = {
   beige: '#D6D3C9',
   cream: '#FEF3C7',
 };
-
-// Configurable per-catalogue-item variation rules.
-// Only items matched here (or carrying explicit variation options on the backend API payload)
-// expose variation selectors. Items such as Caps, Trousers, Jackets stay single-quantity items.
-export const ITEM_VARIATION_RULES: ItemVariationRule[] = [
-  {
-    id: 'shirt-colours',
-    match: (text: string) => {
-      const normalized = text.toLowerCase();
-      return /\b(t-?shirt|tshirt|shirt|shirts|polo)\b/.test(normalized) && !/\bskirt\b/.test(normalized);
-    },
-    group: {
-      id: 'colour',
-      label: 'Colour',
-      source: 'configured',
-      options: [
-        {id: 'black', label: 'Black', swatchHex: '#111113'},
-        {id: 'white', label: 'White', swatchHex: '#FFFFFF'},
-        {id: 'blue', label: 'Blue', swatchHex: '#2563EB'},
-        {id: 'other', label: 'Other colours'},
-      ],
-    },
-  },
-];
 
 function slugifyOptionId(label: string): string {
   const cleaned = label
@@ -170,27 +141,11 @@ export function extractVariationGroupFromProduct(
   return undefined;
 }
 
+// Strict backend-only resolution: never invent product variations when absent from backend data.
 export function resolveProductVariationGroup(
   product: CustomerProductRow,
 ): ItemVariationGroup | undefined {
-  const fromCatalogue = extractVariationGroupFromProduct(product);
-  if (fromCatalogue) {
-    return fromCatalogue;
-  }
-
-  const descriptor = `${product.slug ?? ''} ${product.name ?? ''}`.trim();
-  if (!descriptor) return undefined;
-
-  for (const rule of ITEM_VARIATION_RULES) {
-    if (rule.match(descriptor)) {
-      return {
-        ...rule.group,
-        options: rule.group.options.map((opt) => ({...opt})),
-      };
-    }
-  }
-
-  return undefined;
+  return extractVariationGroupFromProduct(product);
 }
 
 export function sanitizeItemQuantity(raw: unknown): number {
@@ -299,6 +254,7 @@ export function buildOrderItemNotes(
 export interface OrderSummaryLineItem {
   item: SelectedOrderItem;
   quantity: number;
+  subcategoryName?: string;
   variations: VariationBreakdownEntry[];
   operationLabel?: string;
   estimatedLineTotal: number | null;
@@ -343,6 +299,7 @@ export function computeCategorySelectionSummary(
     lines.push({
       item: {...item, quantity: qty},
       quantity: qty,
+      subcategoryName: item.subcategoryName ?? service?.subcategoryName,
       variations: getVariationBreakdown(item, service?.variationGroup),
       operationLabel: item.serviceOperation
         ? formatServiceOperationLabel(item.serviceOperation)
@@ -398,6 +355,39 @@ export function buildOrderPayloadItems(
   return Array.from(merged.values());
 }
 
+export function resolveSingleOrderSubcategoryId(
+  items: SelectedOrderItem[],
+  servicesById: ReadonlyMap<string, ServiceItem>,
+): string | undefined {
+  const subIds = new Set<string>();
+  for (const item of items) {
+    const service = servicesById.get(item.serviceId);
+    const qty = computeSelectedItemQuantity(item, service?.variationGroup);
+    if (qty <= 0) continue;
+    const subId = item.subcategoryId ?? service?.backendSubcategoryId ?? service?.subcategoryId;
+    if (subId) {
+      subIds.add(subId);
+    }
+  }
+  return subIds.size === 1 ? Array.from(subIds)[0] : undefined;
+}
+
+export function matchesCatalogueSearchQuery(item: ServiceItem, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [
+    item.name,
+    item.slug ?? '',
+    item.shortDescription,
+    item.subcategoryName ?? '',
+    ...(item.keywords ?? []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return tokens.every((tok) => hay.includes(tok));
+}
+
 export function isLaundryOrDryCleaningText(text: string): boolean {
   const normalized = text.toLowerCase();
   return (
@@ -412,12 +402,16 @@ export function isLaundryOrDryCleaningText(text: string): boolean {
 export function isItemizedServiceCategory(
   category?: ServiceCategory,
   categoryServices: ServiceItem[] = [],
+  categorySubcategories: ServiceSubcategory[] = [],
 ): boolean {
   if (category) {
     const descriptor = `${category.id} ${category.slug ?? ''} ${category.name}`;
     if (isLaundryOrDryCleaningText(descriptor)) {
       return true;
     }
+  }
+  if (categorySubcategories.length > 0) {
+    return true;
   }
   return categoryServices.some((svc) => Boolean(svc.variationGroup));
 }

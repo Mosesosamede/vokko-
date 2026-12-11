@@ -79,7 +79,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       <div class="flex flex-wrap gap-1.5">
                         @for (item of req.selectedItems; track item.serviceId) {
                           <span class="px-2.5 py-1 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] text-[12px] font-semibold text-[#111113] tabular-nums">
-                            {{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
+                            @if (item.subcategoryName) {<span>{{ item.subcategoryName }} · </span>}{{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
                           </span>
                         }
                       </div>

@@ -54,7 +54,7 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                   <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#E6E6DF]/70">
                     @for (item of req.selectedItems; track item.serviceId) {
                       <span class="px-2 py-0.5 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] text-[11px] font-semibold text-[#111113] tabular-nums">
-                        {{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
+                        @if (item.subcategoryName) {<span>{{ item.subcategoryName }} · </span>}{{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
                       </span>
                     }
                   </div>
