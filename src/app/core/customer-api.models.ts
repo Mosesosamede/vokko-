@@ -4,6 +4,15 @@
 
 export type UserRole = 'customer' | 'individual_provider' | 'company_provider' | 'admin';
 
+export type ServiceOperation =
+  | 'standard'
+  | 'wash'
+  | 'iron'
+  | 'wash_and_iron'
+  | 'dry_clean'
+  | 'starch_and_press'
+  | 'stain_treatment';
+
 export type LocationVerificationStatus =
   | 'unverified'
   | 'geocoded'
@@ -432,6 +441,15 @@ export interface CustomerProductRow extends AppwriteRow {
   category_id?: string;
   subcategory_id?: string;
   base_price_kobo?: number;
+  supported_operations?: ServiceOperation[];
+  supportedOperations?: ServiceOperation[];
+  attributes?: Record<string, unknown>;
+  variations?: unknown;
+  variants?: unknown;
+  options?: unknown;
+  colors?: string[];
+  colours?: string[];
+  sizes?: string[];
   category: CustomerProductSummaryRef | null;
   subcategory: CustomerProductSummaryRef | null;
 }
@@ -450,6 +468,7 @@ export type GETCustomerProductsProductIdResponse = CustomerProductRow;
 
 export interface CustomerServiceOfferingRow extends AppwriteRow {
   unit_price_kobo?: number;
+  service_operation?: ServiceOperation;
   estimated_duration_minutes?: number | null;
   pickup_supported?: boolean;
   delivery_supported?: boolean;
@@ -482,6 +501,7 @@ export type GETCustomerServicesResponse = CustomerServiceOfferingRow[];
 // ============================================================================
 export interface OrderItemInputDto {
   productId: string;
+  serviceOperation?: ServiceOperation;
   quantity: number;
   notes?: string;
 }
@@ -553,6 +573,7 @@ export interface OrderMatchLineItem {
   productId: string;
   productSlug: string;
   productName: string;
+  serviceOperation?: ServiceOperation;
   providerProductPriceId: string;
   quantity: number;
   unitPriceKobo: number;

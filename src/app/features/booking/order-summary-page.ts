@@ -2,8 +2,9 @@ import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@ang
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
+import {getVariationBreakdown} from '../../core/catalogue-variations';
 import {LogisticsTrackingService} from '../../core/logistics-tracking.service';
-import {DeliveryRecipient} from '../../core/models';
+import {DeliveryRecipient, SelectedOrderItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
 
@@ -70,6 +71,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       <p class="text-[12px] text-[#5E5E64] truncate mt-0.5">{{ req.address.street }}</p>
                     </div>
                   </div>
+                  @if (req.selectedItems && req.selectedItems.length > 0) {
+                    <div class="pt-3 border-t border-[#E6E6DF] space-y-1.5">
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">
+                        Items ({{ req.totalItemCount ?? req.selectedItems.length }})
+                      </p>
+                      <div class="flex flex-wrap gap-1.5">
+                        @for (item of req.selectedItems; track item.serviceId) {
+                          <span class="px-2.5 py-1 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] text-[12px] font-semibold text-[#111113] tabular-nums">
+                            {{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  }
                 </section>
 
                 <!-- Optional Delivery Recipient (for pickup & return services) -->
@@ -389,6 +404,12 @@ export class OrderSummaryPage {
     const rec = this.recommendedTopUp();
     return Array.from(new Set([rec, 5000, 15000, 30000])).sort((a, b) => a - b);
   });
+
+  itemVariationText(item: SelectedOrderItem): string {
+    const svc = this.store.getService(item.serviceId);
+    const breakdown = getVariationBreakdown(item, svc?.variationGroup);
+    return breakdown.map((b) => `${b.label}: ${b.quantity}`).join(', ');
+  }
 
   constructor() {
     this.route.paramMap.subscribe((p) => {

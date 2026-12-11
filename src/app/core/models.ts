@@ -1,3 +1,5 @@
+import {ServiceOperation} from './customer-api.models';
+
 export type QuestionType =
   | 'text'
   | 'number'
@@ -21,8 +23,35 @@ export interface ServiceQuestion {
   };
 }
 
+export interface ItemVariationOption {
+  id: string;
+  label: string;
+  swatchHex?: string;
+}
+
+export interface ItemVariationGroup {
+  id: string;
+  label: string;
+  options: ItemVariationOption[];
+  source: 'catalogue' | 'configured';
+}
+
+export interface SelectedOrderItem {
+  serviceId: string;
+  productId: string;
+  categoryId: string;
+  productName: string;
+  unitLabel?: string;
+  estimatedUnitPrice?: number;
+  serviceOperation?: ServiceOperation;
+  quantity: number;
+  variationQuantities: Record<string, number>;
+  notes?: string;
+}
+
 export interface ServiceCategory {
   id: string;
+  slug?: string;
   name: string;
   shortDescription: string;
   icon: string;
@@ -31,15 +60,19 @@ export interface ServiceCategory {
 
 export interface ServiceItem {
   id: string;
+  slug?: string;
   categoryId: string;
   name: string;
   shortDescription: string;
+  unitLabel?: string;
   startingPrice?: number;
   budgetGuidance?: { min: number; max: number };
   durationEstimate: string;
   image: string;
   popular?: boolean;
   questions: ServiceQuestion[];
+  supportedOperations?: ServiceOperation[];
+  variationGroup?: ItemVariationGroup;
   backendCategoryId?: string;
   backendProductId?: string;
   backendSubcategoryId?: string;
@@ -153,6 +186,9 @@ export interface ServiceRequest {
   scheduledSlot: string;
   flexibleSchedule: boolean;
   budgetAmount: number;
+  selectedItems?: SelectedOrderItem[];
+  totalItemCount?: number;
+  estimatedSubtotal?: number;
   createdAt: string;
   status: 'open' | 'accepted' | 'cancelled';
   backendOrderId?: string;
@@ -331,6 +367,7 @@ export interface BookingDraft {
   serviceId: string;
   bookingMode: BookingMode;
   preselectedProviderId?: string;
+  selectedItemsByCategory: Record<string, SelectedOrderItem[]>;
   answers: Record<string, string | number | boolean | string[]>;
   additionalDetails: string;
   specialInstructions: string;

@@ -12,8 +12,10 @@ import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router} from '@angular/router';
 import {animate} from 'motion';
-import {BookingMode} from '../../core/models';
+import {ServiceOperation} from '../../core/customer-api.models';
+import {BookingMode, ServiceItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
+import {CategoryItemSelector} from '../../shared/category-item-selector';
 import {coordsForArea, MapPin, VokkoMap} from '../../shared/vokko-map';
 
 type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
@@ -21,7 +23,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 @Component({
   selector: 'app-booking-flow-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, VokkoMap],
+  imports: [ReactiveFormsModule, MatIconModule, VokkoMap, CategoryItemSelector],
   template: `
     <div class="min-h-screen bg-[#FAFAF7] pb-28">
       <!-- Compact Top Bar + Animated Step Progress -->
@@ -136,10 +138,16 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                 >
                   What service do you need?
                 </p>
-                @if (activeStep() !== 1 && selectedService(); as svc) {
-                  <p class="text-[14px] font-bold text-[#111113] truncate tabular-nums">
-                    {{ svc.name }} · From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
-                  </p>
+                @if (activeStep() !== 1) {
+                  @if (isItemizedCategory()) {
+                    <p class="text-[14px] font-bold text-[#111113] truncate tabular-nums">
+                      {{ collapsedStep1Summary() }}
+                    </p>
+                  } @else if (selectedService(); as svc) {
+                    <p class="text-[14px] font-bold text-[#111113] truncate tabular-nums">
+                      {{ svc.name }} · From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
+                    </p>
+                  }
                 }
               </div>
             </div>
@@ -177,34 +185,53 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   }
                 </div>
 
-                <!-- Services inside selected category -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  @for (svc of categoryServices(); track svc.id) {
-                    <button
-                      type="button"
-                      (click)="selectServiceAndAdvance(svc.id)"
-                      class="min-h-[58px] px-3.5 py-2.5 rounded-[14px] border text-left flex items-center justify-between gap-2"
-                      [class]="
-                        draft().serviceId === svc.id
-                          ? 'bg-[#FEF6D8]/85 border-[1.5px] border-[#F5B800]'
-                          : 'bg-white border-[#E6E6DF] hover:border-[#F5B800]/60 hover:bg-[#FAFAF7]'
-                      "
-                    >
-                      <div class="min-w-0">
-                        <p class="text-[14px] font-bold text-[#111113] truncate">{{ svc.name }}</p>
-                        <p class="text-[12px] text-[#5E5E64] tabular-nums">
-                          From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
-                        </p>
-                      </div>
-                      <mat-icon
-                        class="!text-[19px] !w-[19px] !h-[19px] shrink-0"
-                        [class]="draft().serviceId === svc.id ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'"
+                <!-- Services or itemized catalogue inside selected category -->
+                @if (isItemizedCategory()) {
+                  <app-category-item-selector
+                    [categoryName]="currentCategory()?.name ?? 'Laundry'"
+                    [items]="categoryServices()"
+                    [selectedItems]="draftSelectedItems()"
+                    [summary]="selectionSummary()"
+                    [catalogueStatus]="store.catalogueStatus()"
+                    [catalogueError]="store.catalogueError()"
+                    [preselectedServiceId]="draft().serviceId"
+                    (itemQuantityChange)="onItemQuantityChange($event)"
+                    (variationQuantityChange)="onVariationQuantityChange($event)"
+                    (operationChange)="onItemOperationChange($event)"
+                    (removeItem)="onRemoveDraftItem($event)"
+                    (clearCategory)="onClearCategoryItems()"
+                    (retryLoad)="retryCatalogueLoad()"
+                    (continueRequested)="completeItemizedStep1()"
+                  />
+                } @else {
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    @for (svc of categoryServices(); track svc.id) {
+                      <button
+                        type="button"
+                        (click)="selectServiceAndAdvance(svc.id)"
+                        class="min-h-[58px] px-3.5 py-2.5 rounded-[14px] border text-left flex items-center justify-between gap-2"
+                        [class]="
+                          draft().serviceId === svc.id
+                            ? 'bg-[#FEF6D8]/85 border-[1.5px] border-[#F5B800]'
+                            : 'bg-white border-[#E6E6DF] hover:border-[#F5B800]/60 hover:bg-[#FAFAF7]'
+                        "
                       >
-                        {{ draft().serviceId === svc.id ? 'check_circle' : 'arrow_forward_ios' }}
-                      </mat-icon>
-                    </button>
-                  }
-                </div>
+                        <div class="min-w-0">
+                          <p class="text-[14px] font-bold text-[#111113] truncate">{{ svc.name }}</p>
+                          <p class="text-[12px] text-[#5E5E64] tabular-nums">
+                            From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
+                          </p>
+                        </div>
+                        <mat-icon
+                          class="!text-[19px] !w-[19px] !h-[19px] shrink-0"
+                          [class]="draft().serviceId === svc.id ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'"
+                        >
+                          {{ draft().serviceId === svc.id ? 'check_circle' : 'arrow_forward_ios' }}
+                        </mat-icon>
+                      </button>
+                    }
+                  </div>
+                }
               </div>
             </div>
           </div>
@@ -717,11 +744,11 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     class="font-bold truncate"
                     [class]="activeStep() === 5 ? 'text-[#111113] text-[15px]' : 'text-[#5E5E64] text-[12px]'"
                   >
-                    What is your budget?
+                    {{ isItemizedCategory() ? 'Pricing & order total' : 'What is your budget?' }}
                   </p>
                   @if (activeStep() !== 5) {
-                    <p class="text-[14px] font-extrabold text-[#8A5E00] tabular-nums">
-                      {{ store.formatNgn(draft().budgetAmount ?? 15000) }}
+                    <p class="text-[14px] font-extrabold text-[#8A5E00] tabular-nums truncate">
+                      {{ collapsedStep5Summary() }}
                     </p>
                   }
                 </div>
@@ -740,51 +767,109 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             <div class="vokko-accordion" [class.is-open]="activeStep() === 5">
               <div class="vokko-accordion-inner">
                 <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E6E6DF]/80">
-                  @if (selectedService()?.budgetGuidance; as guide) {
-                    <p class="text-[12px] text-[#5E5E64] tabular-nums">
-                      Typical range: {{ store.formatNgn(guide.min) }} – {{ store.formatNgn(guide.max) }}
-                    </p>
-                  }
+                  @if (isItemizedCategory()) {
+                    <div class="p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-bold text-[#111113]">
+                          Provider-calculated item pricing
+                        </span>
+                        <span class="text-[12px] font-semibold text-[#8A5E00] tabular-nums">
+                          {{ selectionSummary().totalItemCount }} items
+                        </span>
+                      </div>
 
-                  <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                    @for (amt of budgetChips(); track amt) {
-                      <button
-                        type="button"
-                        (click)="setBudgetAndAdvance(amt)"
-                        class="min-h-[40px] px-3.5 rounded-[11px] border text-[13px] font-bold tabular-nums whitespace-nowrap shrink-0"
-                        [class]="
-                          (draft().budgetAmount ?? 0) === amt
-                            ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
-                            : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#F5B800]/60'
-                        "
-                      >
-                        {{ store.formatNgn(amt) }}
-                      </button>
-                    }
-                  </div>
+                      @if (selectionSummary().lines.length > 0) {
+                        <ul class="space-y-1.5 text-[12px]">
+                          @for (line of selectionSummary().lines; track line.item.serviceId) {
+                            <li class="flex items-start justify-between gap-2">
+                              <div class="min-w-0">
+                                <span class="font-semibold text-[#111113]">
+                                  {{ line.item.productName }} × {{ line.quantity }}
+                                </span>
+                                @if (line.variations.length > 0) {
+                                  <span class="text-[#5E5E64]">
+                                    (
+                                    @for (v of line.variations; track v.optionId; let last = $last) {
+                                      <span>{{ v.label }}: {{ v.quantity }}</span>@if (!last) {<span>, </span>}
+                                    }
+                                    )
+                                  </span>
+                                }
+                              </div>
+                              @if (line.estimatedLineTotal !== null) {
+                                <span class="font-semibold text-[#111113] tabular-nums shrink-0">
+                                  ~{{ store.formatNgn(line.estimatedLineTotal) }}
+                                </span>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      }
 
-                  <div class="flex items-center gap-2">
-                    <span class="h-12 px-3.5 rounded-[13px] bg-[#FAFAF7] border border-[#DDDCD4] flex items-center text-[16px] font-bold text-[#5E5E64]">
-                      ₦
-                    </span>
-                    <label for="budget-input" class="sr-only">Custom budget amount</label>
-                    <input
-                      id="budget-input"
-                      type="number"
-                      [value]="draft().budgetAmount ?? 15000"
-                      (input)="onBudgetInput($event)"
-                      min="3000"
-                      step="500"
-                      class="flex-1 h-12 px-3.5 rounded-[13px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[18px] font-extrabold text-[#111113] tabular-nums"
-                    />
+                      <p class="text-[12px] text-[#5E5E64] leading-relaxed">
+                        @if (selectionSummary().estimatedSubtotal !== null) {
+                          Estimated from lowest catalogue unit rates (from {{ store.formatNgn(selectionSummary().estimatedSubtotal!) }}). Final order totals are calculated on the server using each provider's predefined item prices.
+                        } @else {
+                          Final order totals are calculated on the server using each matched provider's predefined item prices.
+                        }
+                      </p>
+                    </div>
+
                     <button
                       type="button"
+                      [disabled]="selectionSummary().totalItemCount === 0"
                       (click)="confirmBudget()"
-                      class="h-12 px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold shrink-0"
+                      class="w-full h-11 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold disabled:opacity-45"
                     >
-                      Done
+                      Continue to review
                     </button>
-                  </div>
+                  } @else {
+                    @if (selectedService()?.budgetGuidance; as guide) {
+                      <p class="text-[12px] text-[#5E5E64] tabular-nums">
+                        Typical range: {{ store.formatNgn(guide.min) }} – {{ store.formatNgn(guide.max) }}
+                      </p>
+                    }
+
+                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                      @for (amt of budgetChips(); track amt) {
+                        <button
+                          type="button"
+                          (click)="setBudgetAndAdvance(amt)"
+                          class="min-h-[40px] px-3.5 rounded-[11px] border text-[13px] font-bold tabular-nums whitespace-nowrap shrink-0"
+                          [class]="
+                            (draft().budgetAmount ?? 0) === amt
+                              ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                              : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113] hover:border-[#F5B800]/60'
+                          "
+                        >
+                          {{ store.formatNgn(amt) }}
+                        </button>
+                      }
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <span class="h-12 px-3.5 rounded-[13px] bg-[#FAFAF7] border border-[#DDDCD4] flex items-center text-[16px] font-bold text-[#5E5E64]">
+                        ₦
+                      </span>
+                      <label for="budget-input" class="sr-only">Custom budget amount</label>
+                      <input
+                        id="budget-input"
+                        type="number"
+                        [value]="draft().budgetAmount ?? 15000"
+                        (input)="onBudgetInput($event)"
+                        min="3000"
+                        step="500"
+                        class="flex-1 h-12 px-3.5 rounded-[13px] bg-[#FAFAF7] border border-[#DDDCD4] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[18px] font-extrabold text-[#111113] tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        (click)="confirmBudget()"
+                        class="h-12 px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold shrink-0"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  }
                 </div>
               </div>
             </div>
@@ -798,14 +883,23 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             class="vokko-pop-in bg-gradient-to-br from-[#111113] to-[#1F1F24] text-white border border-[#F5B800]/35 rounded-[22px] p-5 shadow-[0_10px_28px_rgba(245,184,0,0.28)] space-y-4"
           >
             <div class="flex items-start justify-between gap-3">
-              <div>
+              <div class="min-w-0">
                 <p class="text-[12px] font-semibold text-white/80">Everything is set</p>
                 <h2 class="text-[19px] font-extrabold leading-snug mt-0.5">
-                  {{ selectedService()?.name ?? 'Service request' }}{{ selectedAddress()?.area ? ' in ' + selectedAddress()!.area : '' }}
+                  @if (isItemizedCategory()) {
+                    {{ currentCategory()?.name ?? 'Laundry' }} ({{ selectionSummary().totalItemCount }} items){{ selectedAddress()?.area ? ' in ' + selectedAddress()!.area : '' }}
+                  } @else {
+                    {{ selectedService()?.name ?? 'Service request' }}{{ selectedAddress()?.area ? ' in ' + selectedAddress()!.area : '' }}
+                  }
                 </h2>
                 <p class="text-[13px] text-white/85 mt-1 tabular-nums">
-                  {{ draft().scheduledDate }} · {{ draft().scheduledSlot }} · Budget {{ store.formatNgn(draft().budgetAmount ?? 15000) }}
+                  {{ draft().scheduledDate }} · {{ draft().scheduledSlot }} · {{ collapsedStep5Summary() }}
                 </p>
+                @if (isItemizedCategory() && selectionSummary().lines.length > 0) {
+                  <p class="text-[12px] text-white/75 mt-1.5 truncate">
+                    {{ collapsedStep1Summary() }}
+                  </p>
+                }
               </div>
               <span class="w-10 h-10 rounded-[12px] bg-[#F5B800]/15 text-[#FACC15] flex items-center justify-center shrink-0">
                 <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">near_me</mat-icon>
@@ -820,7 +914,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
             <button
               type="button"
-              [disabled]="submitting()"
+              [disabled]="!canSubmitRequest()"
               (click)="findProviders()"
               class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-extrabold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition-colors"
             >
@@ -841,17 +935,21 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-[11px] font-semibold text-[#5E5E64] truncate">
-                  {{ selectedService()?.name ?? 'Select service' }}{{ selectedAddress()?.area ? ' · ' + selectedAddress()!.area : '' }}
+                  @if (isItemizedCategory()) {
+                    {{ collapsedStep1Summary() }}{{ selectedAddress()?.area ? ' · ' + selectedAddress()!.area : '' }}
+                  } @else {
+                    {{ selectedService()?.name ?? 'Select service' }}{{ selectedAddress()?.area ? ' · ' + selectedAddress()!.area : '' }}
+                  }
                 </p>
-                <p class="text-[16px] font-extrabold text-[#8A5E00] tabular-nums">
-                  {{ store.formatNgn(draft().budgetAmount ?? 15000) }}
+                <p class="text-[16px] font-extrabold text-[#8A5E00] tabular-nums truncate">
+                  {{ collapsedStep5Summary() }}
                 </p>
               </div>
               <button
                 type="button"
-                [disabled]="submitting()"
+                [disabled]="!canSubmitRequest()"
                 (click)="findProviders()"
-                class="min-h-[46px] px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                class="min-h-[46px] px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 shrink-0"
               >
                 <span>{{ submitting() ? 'Matching...' : 'Find providers' }}</span>
                 <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">arrow_forward</mat-icon>
@@ -899,6 +997,37 @@ export class BookingFlowPage implements OnInit {
     () => this.store.addresses().find((a) => a.id === this.draft().addressId) ?? this.store.activeAddress(),
   );
 
+  readonly isItemizedCategory = computed(() =>
+    this.store.isCategoryItemized(this.draft().categoryId),
+  );
+  readonly draftSelectedItems = this.store.activeDraftSelectedItems;
+  readonly selectionSummary = this.store.activeDraftSelectionSummary;
+
+  readonly collapsedStep1Summary = computed(() => {
+    const summary = this.selectionSummary();
+    if (summary.totalItemCount === 0) {
+      return 'Select items and quantities';
+    }
+    const preview = summary.lines
+      .slice(0, 2)
+      .map((l) => `${l.quantity} × ${l.item.productName}`)
+      .join(', ');
+    const extra = summary.lines.length > 2 ? ` +${summary.lines.length - 2} more` : '';
+    return `${preview}${extra} (${summary.totalItemCount} total)`;
+  });
+
+  readonly collapsedStep5Summary = computed(() => {
+    if (this.isItemizedCategory()) {
+      const sub = this.selectionSummary().estimatedSubtotal;
+      return sub !== null ? `Est. from ${this.store.formatNgn(sub)}` : 'Provider item rates';
+    }
+    return this.store.formatNgn(this.draft().budgetAmount ?? 15000);
+  });
+
+  readonly canSubmitRequest = computed(
+    () => !this.submitting() && (!this.isItemizedCategory() || this.selectionSummary().totalItemCount > 0),
+  );
+
   readonly isPickupService = computed(() =>
     this.store.isLaundryCategory(this.draft().categoryId),
   );
@@ -922,8 +1051,8 @@ export class BookingFlowPage implements OnInit {
 
   readonly quickPrompts = computed(() => {
     const cat = this.draft().categoryId;
-    if (cat === 'laundry' || cat === 'dry-cleaning') {
-      return ['Wash, fold & press 20 items', '2 suits + delicate fabrics', 'Bedding & curtains pickup'];
+    if (this.isPickupService()) {
+      return ['Wash, fold & press', '2 suits + delicate fabrics', 'Bedding & curtains pickup'];
     }
     if (cat === 'sofa-cleaning') {
       return ['3-seater fabric sofa steam clean', 'L-shaped sectional + cushions'];
@@ -943,6 +1072,8 @@ export class BookingFlowPage implements OnInit {
   });
 
   ngOnInit(): void {
+    void this.store.ensureCatalogueLoaded();
+
     const qp = this.route.snapshot.queryParamMap;
     const categoryId = qp.get('categoryId') ?? undefined;
     const serviceId = qp.get('serviceId') ?? undefined;
@@ -950,9 +1081,22 @@ export class BookingFlowPage implements OnInit {
 
     if (categoryId || serviceId || providerId) {
       this.store.initBookingDraft({categoryId, serviceId, providerId});
+    } else if (!this.draft().categoryId && this.store.categories().length > 0) {
+      this.store.initBookingDraft();
     }
     if (this.draft().bookingMode === 'instant') {
       this.timingPreset.set('now');
+    }
+
+    if (this.isItemizedCategory() && this.selectionSummary().totalItemCount > 0) {
+      const done: number[] = [1];
+      let highest: RequestStep = 2;
+      if (this.selectedAddress()) {
+        done.push(2);
+        highest = 3;
+      }
+      this.completedSteps.set(done);
+      this.highestStep.set(highest);
     }
   }
 
@@ -981,7 +1125,7 @@ export class BookingFlowPage implements OnInit {
   }
 
   private animateCardPop(step: RequestStep): void {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const root = this.flowContainer()?.nativeElement;
     if (!root) return;
@@ -992,7 +1136,7 @@ export class BookingFlowPage implements OnInit {
       {opacity: [0.55, 1], y: [14, 0], scale: [0.985, 1]},
       {duration: 0.34, ease: [0.22, 1, 0.36, 1]},
     );
-    card.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    card.scrollIntoView?.({behavior: 'smooth', block: 'nearest'});
   }
 
   goBack(): void {
@@ -1008,15 +1152,57 @@ export class BookingFlowPage implements OnInit {
   selectCategory(categoryId: string): void {
     const firstSvc = this.store.services().find((s) => s.categoryId === categoryId);
     const isLaundry = this.store.isLaundryCategory(categoryId);
+    this.submitError.set(null);
     this.store.updateBookingDraft({
       categoryId,
-      serviceId: firstSvc?.id ?? this.draft().serviceId,
+      serviceId: firstSvc?.id ?? '',
       budgetAmount: firstSvc?.budgetGuidance?.min ?? firstSvc?.startingPrice ?? 15000,
       answers: {
         ...this.draft().answers,
         ...(isLaundry ? {pickupDelivery: true} : {}),
       },
     });
+  }
+
+  onItemQuantityChange(evt: {service: ServiceItem; quantity: number}): void {
+    this.submitError.set(null);
+    this.store.setDraftItemQuantity(evt.service, evt.quantity);
+  }
+
+  onVariationQuantityChange(evt: {
+    service: ServiceItem;
+    optionId: string;
+    quantity: number;
+  }): void {
+    this.submitError.set(null);
+    this.store.setDraftItemVariationQuantity(evt.service, evt.optionId, evt.quantity);
+  }
+
+  onItemOperationChange(evt: {service: ServiceItem; operation: ServiceOperation}): void {
+    this.store.setDraftItemOperation(evt.service, evt.operation);
+  }
+
+  onRemoveDraftItem(serviceId: string): void {
+    this.submitError.set(null);
+    this.store.removeDraftItem(this.draft().categoryId, serviceId);
+  }
+
+  onClearCategoryItems(): void {
+    this.submitError.set(null);
+    this.store.clearDraftCategoryItems(this.draft().categoryId);
+  }
+
+  retryCatalogueLoad(): void {
+    void this.store.ensureCatalogueLoaded(true);
+  }
+
+  completeItemizedStep1(): void {
+    if (this.selectionSummary().totalItemCount <= 0) {
+      this.submitError.set('Please select at least one item before continuing.');
+      return;
+    }
+    this.submitError.set(null);
+    this.advanceFrom(1);
   }
 
   selectServiceAndAdvance(serviceId: string): void {

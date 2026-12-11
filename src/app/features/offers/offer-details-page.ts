@@ -1,6 +1,8 @@
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, RouterLink} from '@angular/router';
+import {getVariationBreakdown} from '../../core/catalogue-variations';
+import {SelectedOrderItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {ProviderCallModal} from '../../shared/provider-call-modal';
 import {VokkoHeader} from '../../shared/vokko-header';
@@ -93,6 +95,26 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       {{ req.scheduledDate }} · {{ req.scheduledSlot }}
                     </span>
                   </div>
+                  @if (req.selectedItems && req.selectedItems.length > 0) {
+                    <div class="pt-2 border-t border-[#E6E6DF] space-y-1.5">
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">
+                        Selected items ({{ req.totalItemCount ?? req.selectedItems.length }})
+                      </p>
+                      <ul class="space-y-1 text-[13px]">
+                        @for (item of req.selectedItems; track item.serviceId) {
+                          <li class="flex items-start justify-between gap-2">
+                            <span class="font-semibold text-[#111113]">
+                              {{ item.productName }}
+                              @if (itemVariationText(item); as varText) {
+                                <span class="font-normal text-[#5E5E64]">({{ varText }})</span>
+                              }
+                            </span>
+                            <span class="font-bold text-[#8A5E00] tabular-nums shrink-0">× {{ item.quantity }}</span>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
                   @if (req.additionalDetails.trim()) {
                     <div class="pt-2 border-t border-[#E6E6DF]">
                       <p class="text-[12px] font-semibold text-[#5E5E64]">Notes</p>
@@ -102,15 +124,19 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </div>
               </section>
 
-              <!-- Quiet Counteroffer Option (preserves negotiation workflow) -->
+              <!-- Quiet Counteroffer Option (for non-itemized negotiation flows only) -->
               <div class="flex items-center justify-between px-1">
-                <a
-                  [routerLink]="['/requests', req.id, 'offers', off.id, 'counter']"
-                  class="text-[13px] font-semibold text-[#8A5E00] hover:underline inline-flex items-center gap-1"
-                >
-                  <mat-icon class="!text-[16px] !w-4 !h-4">tune</mat-icon>
-                  <span>Propose a different price (Counteroffer)</span>
-                </a>
+                @if (!req.selectedItems?.length) {
+                  <a
+                    [routerLink]="['/requests', req.id, 'offers', off.id, 'counter']"
+                    class="text-[13px] font-semibold text-[#8A5E00] hover:underline inline-flex items-center gap-1"
+                  >
+                    <mat-icon class="!text-[16px] !w-4 !h-4">tune</mat-icon>
+                    <span>Propose a different price (Counteroffer)</span>
+                  </a>
+                } @else {
+                  <span class="text-[12px] text-[#5E5E64]">Price calculated from provider item rates</span>
+                }
                 <a
                   [routerLink]="['/providers', prov.id]"
                   class="text-[13px] font-semibold text-[#5E5E64] hover:text-[#111113]"
@@ -169,6 +195,12 @@ export class OfferDetailsPage {
     const val = prov.distanceByArea[req.address.area];
     return typeof val === 'number' ? val : null;
   });
+
+  itemVariationText(item: SelectedOrderItem): string {
+    const svc = this.store.getService(item.serviceId);
+    const breakdown = getVariationBreakdown(item, svc?.variationGroup);
+    return breakdown.map((b) => `${b.label}: ${b.quantity}`).join(', ');
+  }
 
   constructor() {
     this.route.paramMap.subscribe((p) => {

@@ -1,6 +1,8 @@
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
+import {getVariationBreakdown} from '../../core/catalogue-variations';
+import {SelectedOrderItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
 import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/vokko-map';
@@ -29,19 +31,34 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                 (providerSelected)="onMarkerSelected($event)"
                 containerClass="h-[250px] sm:h-[300px] lg:h-[440px] rounded-[22px] shadow-[0_6px_22px_rgba(17,17,19,0.06)]"
               />
-              <div class="bg-white border border-[#E6E6DF] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-[13px] font-bold text-[#111113] truncate">{{ req.serviceName }}</p>
-                  <p class="text-[12px] text-[#5E5E64] truncate">
-                    {{ req.address.area }} · Budget {{ store.formatNgn(req.budgetAmount) }}
-                  </p>
+              <div class="bg-white border border-[#E6E6DF] rounded-[16px] px-4 py-3 space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-[13px] font-bold text-[#111113] truncate">{{ req.serviceName }}</p>
+                    <p class="text-[12px] text-[#5E5E64] truncate tabular-nums">
+                      @if (req.selectedItems?.length) {
+                        {{ req.address.area }} · {{ req.totalItemCount ?? req.selectedItems?.length }} items · Provider rates
+                      } @else {
+                        {{ req.address.area }} · Budget {{ store.formatNgn(req.budgetAmount) }}
+                      }
+                    </p>
+                  </div>
+                  <a
+                    routerLink="/book"
+                    class="text-[12px] font-semibold text-[#8A5E00] hover:underline shrink-0"
+                  >
+                    Edit request
+                  </a>
                 </div>
-                <a
-                  routerLink="/book"
-                  class="text-[12px] font-semibold text-[#8A5E00] hover:underline shrink-0"
-                >
-                  Edit request
-                </a>
+                @if (req.selectedItems && req.selectedItems.length > 0) {
+                  <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#E6E6DF]/70">
+                    @for (item of req.selectedItems; track item.serviceId) {
+                      <span class="px-2 py-0.5 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] text-[11px] font-semibold text-[#111113] tabular-nums">
+                        {{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
+                      </span>
+                    }
+                  </div>
+                }
               </div>
             </div>
 
@@ -156,18 +173,26 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                           {{ store.formatNgn(offer.proposedPrice) }}
                         </p>
                         <p class="text-[11px] font-medium text-[#5E5E64]">
-                          {{ offer.proposedPrice <= req.budgetAmount ? 'Within budget' : 'Near budget' }}
+                          @if (req.selectedItems?.length) {
+                            Provider item rates
+                          } @else {
+                            {{ offer.proposedPrice <= req.budgetAmount ? 'Within budget' : 'Near budget' }}
+                          }
                         </p>
                       </div>
                     </div>
 
                     <div class="flex items-center justify-between gap-2 pt-1">
-                      <a
-                        [routerLink]="['/requests', req.id, 'offers', offer.id, 'counter']"
-                        class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
-                      >
-                        Counteroffer
-                      </a>
+                      @if (!req.selectedItems?.length) {
+                        <a
+                          [routerLink]="['/requests', req.id, 'offers', offer.id, 'counter']"
+                          class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
+                        >
+                          Counteroffer
+                        </a>
+                      } @else {
+                        <span class="text-[11px] text-[#5E5E64]">Calculated from catalogue rates</span>
+                      }
                       <a
                         [routerLink]="['/requests', req.id, 'offers', offer.id]"
                         class="min-h-[42px] px-5 rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[13px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap"
@@ -309,6 +334,12 @@ export class OffersReceivedPage {
     } finally {
       this.refreshing.set(false);
     }
+  }
+
+  itemVariationText(item: SelectedOrderItem): string {
+    const svc = this.store.getService(item.serviceId);
+    const breakdown = getVariationBreakdown(item, svc?.variationGroup);
+    return breakdown.map((b) => `${b.label}: ${b.quantity}`).join(', ');
   }
 
   onMarkerSelected(offerId: string): void {
