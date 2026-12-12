@@ -37,12 +37,12 @@ import {ServiceCard} from '../../shared/service-card';
           <div class="relative flex items-end w-full">
             <!-- Left: Greeting + Name + Straight Underline -->
             <div class="min-w-0 shrink flex flex-col">
-              <span class="lg:hidden blimi-logo-plate inline-flex items-center px-2 py-0.5 rounded-[9px] border border-[#E6E6DF] mb-1.5 w-fit">
+              <span class="lg:hidden blimi-logo-plate w-[36px] h-[36px] inline-flex items-center justify-center rounded-[9px] border border-[#E6E6DF] mb-1.5 bg-[#111113] p-1">
                 <img
-                  src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+                  src="/blimi.png"
                   alt="blimi"
                   referrerpolicy="no-referrer"
-                  class="h-6 w-auto object-contain block"
+                  class="w-full h-full object-contain block"
                 />
               </span>
               <p class="text-[12px] font-medium text-[#5E5E64] leading-tight">{{ greeting() }}</p>

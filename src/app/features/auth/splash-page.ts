@@ -31,13 +31,13 @@ import {VokkoStore} from '../../core/vokko-store';
       <div class="relative z-10 flex flex-col items-center text-center max-w-sm w-full">
         <div
           #brandHeader
-          class="blimi-logo-plate rounded-[28px] px-6 py-4 border border-[#E6E6DF] shadow-[0_18px_48px_rgba(17,17,19,0.14)]"
+          class="blimi-logo-plate w-[76px] h-[76px] sm:w-[88px] sm:h-[88px] rounded-[22px] border border-[#E6E6DF] shadow-[0_18px_48px_rgba(17,17,19,0.14)] bg-[#111113] flex items-center justify-center p-1.5"
         >
           <img
-            src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+            src="/blimi.png"
             alt="blimi"
             referrerpolicy="no-referrer"
-            class="w-auto max-w-[230px] sm:max-w-[260px] max-h-[160px] h-auto object-contain block mx-auto"
+            class="w-full h-full object-contain block"
           />
         </div>
 

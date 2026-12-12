@@ -85,8 +85,8 @@
 
 /* Crisp light backdrop for the BLIMI logo image across both light and dark modes */
 .blimi-logo-plate {
-  background-color: #FFFFFF;
-  color: #111113;
+  background-color: #111113;
+  color: #FAFAFA;
 }
 
 @layer utilities {

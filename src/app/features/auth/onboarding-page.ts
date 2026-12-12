@@ -10,12 +10,12 @@ import {IMG_HERO} from '../../core/media-assets';
   template: `
     <main class="min-h-screen bg-[#FAFAF7] flex flex-col justify-between max-w-2xl mx-auto px-5 py-6">
       <div class="flex items-center justify-between">
-        <span class="blimi-logo-plate inline-flex items-center px-2.5 py-1 rounded-[10px] border border-[#E6E6DF] shadow-xs">
+        <span class="blimi-logo-plate w-[38px] h-[38px] inline-flex items-center justify-center rounded-[10px] border border-[#E6E6DF] shadow-xs bg-[#111113] p-1">
           <img
-            src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+            src="/blimi.png"
             alt="blimi"
             referrerpolicy="no-referrer"
-            class="h-8 w-auto object-contain block"
+            class="w-full h-full object-contain block"
           />
         </span>
         <button

@@ -20,12 +20,12 @@ import {VokkoStore} from '../../core/vokko-store';
           >
             <mat-icon>arrow_back</mat-icon>
           </button>
-          <span class="blimi-logo-plate inline-flex items-center px-2.5 py-1 rounded-[10px] border border-[#E6E6DF] shadow-xs">
+          <span class="blimi-logo-plate w-[38px] h-[38px] inline-flex items-center justify-center rounded-[10px] border border-[#E6E6DF] shadow-xs bg-[#111113] p-1">
             <img
-              src="https://i.ibb.co/BKKYbg5m/Blimi-app.png"
+              src="/blimi.png"
               alt="blimi"
               referrerpolicy="no-referrer"
-              class="h-8 w-auto object-contain block"
+              class="w-full h-full object-contain block"
             />
           </span>
           <div class="w-10"></div>
