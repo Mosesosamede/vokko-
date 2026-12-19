@@ -235,38 +235,6 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
               }
             </div>
 
-            <!-- Women / Men tabs when Both selected -->
-            @if (!isSharedOnly() && genderChoice() === 'both') {
-              <div class="grid grid-cols-2 gap-2 bg-white border border-[#E6E6DF] rounded-[14px] p-1">
-                <button
-                  type="button"
-                  (click)="activeGenderTab.set('women')"
-                  class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
-                  [class]="activeGenderTab() === 'women' ? 'bg-[#F5B800] text-black' : 'text-[#5E5E64] hover:text-[#111113]'"
-                >
-                  <span>Women</span>
-                  @if (womenItemCount() > 0) {
-                    <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
-                      {{ womenItemCount() }}
-                    </span>
-                  }
-                </button>
-                <button
-                  type="button"
-                  (click)="activeGenderTab.set('men')"
-                  class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
-                  [class]="activeGenderTab() === 'men' ? 'bg-[#F5B800] text-black' : 'text-[#5E5E64] hover:text-[#111113]'"
-                >
-                  <span>Men</span>
-                  @if (menItemCount() > 0) {
-                    <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
-                      {{ menItemCount() }}
-                    </span>
-                  }
-                </button>
-              </div>
-            }
-
             <!-- Search bar -->
             <div class="relative">
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#5E5E64] absolute left-3.5 top-1/2 -translate-y-1/2">
@@ -280,6 +248,38 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
                 class="w-full h-[44px] pl-10 pr-4 rounded-[13px] bg-white border border-[#E6E6DF] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
               />
             </div>
+
+            <!-- Women / Men tabs when Both selected (under search bar) -->
+            @if (!isSharedOnly() && genderChoice() === 'both') {
+              <div class="grid grid-cols-2 gap-2 bg-white border border-[#E6E6DF] rounded-[14px] p-1">
+                <button
+                  type="button"
+                  (click)="activeGenderTab.set('men')"
+                  class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+                  [class]="activeGenderTab() === 'men' ? 'bg-[#F5B800] text-black' : 'text-[#5E5E64] hover:text-[#111113]'"
+                >
+                  <span>Men</span>
+                  @if (menItemCount() > 0) {
+                    <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
+                      {{ menItemCount() }}
+                    </span>
+                  }
+                </button>
+                <button
+                  type="button"
+                  (click)="activeGenderTab.set('women')"
+                  class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+                  [class]="activeGenderTab() === 'women' ? 'bg-[#F5B800] text-black' : 'text-[#5E5E64] hover:text-[#111113]'"
+                >
+                  <span>Women</span>
+                  @if (womenItemCount() > 0) {
+                    <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
+                      {{ womenItemCount() }}
+                    </span>
+                  }
+                </button>
+              </div>
+            }
 
             <!-- Loading skeleton -->
             @if (store.catalogueStatus() === 'loading') {
@@ -635,7 +635,7 @@ export class LaundryPage implements OnInit {
   readonly topMode = signal<LaundryTopMode>('laundry');
   readonly activeLaundryService = signal<LaundryServiceOption | null>(null);
   readonly genderChoice = signal<GenderChoice | null>(null);
-  readonly activeGenderTab = signal<'women' | 'men'>('women');
+  readonly activeGenderTab = signal<'women' | 'men'>('men');
   readonly genderModalOpen = signal(false);
   readonly searchQuery = signal('');
 
@@ -823,10 +823,10 @@ export class LaundryPage implements OnInit {
 
   confirmGender(choice: GenderChoice): void {
     this.genderChoice.set(choice);
-    if (choice === 'men') {
-      this.activeGenderTab.set('men');
-    } else {
+    if (choice === 'women') {
       this.activeGenderTab.set('women');
+    } else {
+      this.activeGenderTab.set('men');
     }
     this.genderModalOpen.set(false);
   }
