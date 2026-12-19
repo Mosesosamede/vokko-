@@ -117,23 +117,32 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
                 <!-- Provider Line Items (authoritative backend unit price & line total) -->
                 @if (off.lineItems && off.lineItems.length > 0) {
-                  <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
+                  <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-4">
                     <h3 class="text-[16px] font-bold text-[#111113]">Provider pricing breakdown</h3>
-                    <div class="space-y-2">
-                      @for (line of off.lineItems; track line.productId + '-' + (line.serviceOperation ?? '')) {
-                        <div class="flex items-center justify-between gap-3 text-[13px]">
-                          <div class="min-w-0">
-                            <p class="font-semibold text-[#111113] truncate">{{ line.productName }}</p>
-                            <p class="text-[11px] text-[#5E5E64] tabular-nums">
-                              Unit: {{ store.formatNgn(Math.round(line.unitPriceKobo / 100)) }} × {{ line.quantity }}
-                            </p>
-                          </div>
-                          <span class="font-bold text-[#111113] tabular-nums shrink-0">
-                            {{ store.formatNgn(Math.round(line.lineTotalKobo / 100)) }}
-                          </span>
+                    @for (section of groupedLineItems(); track section.group) {
+                      <div class="space-y-2">
+                        @if (groupedLineItems().length > 1 || section.group !== 'shared') {
+                          <p class="text-[12px] font-bold uppercase tracking-wide text-[#8A5E00]">
+                            {{ section.label }}
+                          </p>
+                        }
+                        <div class="space-y-2">
+                          @for (line of section.items; track line.productId + '-' + (line.serviceOperation ?? '')) {
+                            <div class="flex items-center justify-between gap-3 text-[13px]">
+                              <div class="min-w-0">
+                                <p class="font-semibold text-[#111113] truncate">{{ line.productName }}</p>
+                                <p class="text-[11px] text-[#5E5E64] tabular-nums">
+                                  Unit: {{ store.formatNgn(Math.round(line.unitPriceKobo / 100)) }} × {{ line.quantity }}
+                                </p>
+                              </div>
+                              <span class="font-bold text-[#111113] tabular-nums shrink-0">
+                                {{ store.formatNgn(Math.round(line.lineTotalKobo / 100)) }}
+                              </span>
+                            </div>
+                          }
                         </div>
-                      }
-                    </div>
+                      </div>
+                    }
                   </section>
                 }
 
@@ -438,8 +447,8 @@ export class OrderSummaryPage {
   readonly groupedItems = computed(() => {
     const items = this.request()?.selectedItems ?? [];
     const order: {group: LaundryGenderGroup; label: string}[] = [
-      {group: 'women', label: 'Women'},
-      {group: 'men', label: 'Men'},
+      {group: 'women', label: 'Female'},
+      {group: 'men', label: 'Male'},
       {group: 'shared', label: 'Shared'},
     ];
     return order
@@ -448,6 +457,34 @@ export class OrderSummaryPage {
         items: items
           .filter((i) => (i.genderGroup ?? 'shared') === sec.group)
           .map((item, idx) => ({key: `${item.serviceId}-${sec.group}-${idx}`, item})),
+      }))
+      .filter((sec) => sec.items.length > 0);
+  });
+
+  readonly groupedLineItems = computed(() => {
+    const off = this.offer();
+    const req = this.request();
+    if (!off?.lineItems || !req) return [];
+
+    const itemGenderMap = new Map<string, LaundryGenderGroup>();
+    for (const sel of req.selectedItems ?? []) {
+      itemGenderMap.set(sel.productId, sel.genderGroup ?? 'shared');
+      itemGenderMap.set(sel.serviceId, sel.genderGroup ?? 'shared');
+    }
+
+    const order: {group: LaundryGenderGroup; label: string}[] = [
+      {group: 'women', label: 'Female'},
+      {group: 'men', label: 'Male'},
+      {group: 'shared', label: 'Shared'},
+    ];
+
+    return order
+      .map((sec) => ({
+        ...sec,
+        items: off.lineItems!.filter((line) => {
+          const g = itemGenderMap.get(line.productId) ?? 'shared';
+          return g === sec.group;
+        }),
       }))
       .filter((sec) => sec.items.length > 0);
   });

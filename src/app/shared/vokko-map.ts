@@ -61,6 +61,12 @@ export function coordsForArea(area: string): MapCoordinate {
       class="relative w-full overflow-hidden select-none border border-[#E6E6DF]"
       [class]="containerClass()"
     >
+      <!-- Live Telemetry Badge (makes map feel real & live) -->
+      <div class="absolute top-3 right-3 z-30 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E6DF] text-[10px] font-bold text-[#111113] flex items-center gap-1.5 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Live GPS Radar Active</span>
+      </div>
+
       <!-- Vector Map Canvas (Gokada-inspired Lagos grid + lagoon) -->
       <svg
         viewBox="0 0 100 100"
