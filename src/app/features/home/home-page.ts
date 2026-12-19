@@ -278,11 +278,71 @@ import {ServiceCard} from '../../shared/service-card';
           </div>
         </section>
 
-        <!-- 4. Service Categories (Row 1 always shown; Row 2 auto-collapses after 5s & on scroll up) -->
+        <!-- 4. Three Main Launch Service Cards -->
         <section class="space-y-2.5">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Explore services</h2>
+              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Our main services</h2>
+              <span class="w-5 h-1 rounded-full bg-[#FDE68A] inline-block" aria-hidden="true"></span>
+            </div>
+            <a
+              routerLink="/categories"
+              class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
+            >
+              See all
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <a
+              routerLink="/services/laundry"
+              class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
+            >
+              <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
+                <mat-icon class="!text-[24px] !w-6 !h-6">local_laundry_service</mat-icon>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-[15px] font-bold text-[#111113]">Laundry &amp; Dry Cleaning</p>
+                <p class="text-[12px] text-[#5E5E64] mt-0.5">Wash &amp; fold, wash &amp; iron, pressing, bedding, and dry cleaning.</p>
+              </div>
+              <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
+            </a>
+
+            <a
+              routerLink="/services/home-cleaning"
+              class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
+            >
+              <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
+                <mat-icon class="!text-[24px] !w-6 !h-6">cleaning_services</mat-icon>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-[15px] font-bold text-[#111113]">Home Cleaning</p>
+                <p class="text-[12px] text-[#5E5E64] mt-0.5">Regular, deep, move-in/out, kitchen, bathroom, and office cleaning.</p>
+              </div>
+              <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
+            </a>
+
+            <a
+              routerLink="/services/upholstery"
+              class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
+            >
+              <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
+                <mat-icon class="!text-[24px] !w-6 !h-6">weekend</mat-icon>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-[15px] font-bold text-[#111113]">Sofa &amp; Rug Cleaning</p>
+                <p class="text-[12px] text-[#5E5E64] mt-0.5">Sofas, rugs, carpets, mattresses, curtains, and car upholstery.</p>
+              </div>
+              <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
+            </a>
+          </div>
+        </section>
+
+        <!-- 4b. Service Categories (Row 1 always shown; Row 2 auto-collapses after 5s & on scroll up) -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <h2 class="text-[19px] lg:text-[21px] font-bold text-[#111113]">Explore categories</h2>
               <span class="w-5 h-1 rounded-full bg-[#FDE68A] inline-block" aria-hidden="true"></span>
             </div>
             <a

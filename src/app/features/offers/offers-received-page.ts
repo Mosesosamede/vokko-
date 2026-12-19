@@ -96,6 +96,18 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                   </button>
                   <button
                     type="button"
+                    (click)="sortBy.set('nearest')"
+                    class="h-8 px-3 rounded-full text-[12px] font-semibold border whitespace-nowrap"
+                    [class]="
+                      sortBy() === 'nearest'
+                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
+                        : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
+                    "
+                  >
+                    Nearest
+                  </button>
+                  <button
+                    type="button"
                     (click)="sortBy.set('lowest_price')"
                     class="h-8 px-3 rounded-full text-[12px] font-semibold border whitespace-nowrap"
                     [class]="
@@ -108,15 +120,15 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                   </button>
                   <button
                     type="button"
-                    (click)="sortBy.set('nearest')"
+                    (click)="sortBy.set('highest_price')"
                     class="h-8 px-3 rounded-full text-[12px] font-semibold border whitespace-nowrap"
                     [class]="
-                      sortBy() === 'nearest'
+                      sortBy() === 'highest_price'
                         ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
                         : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
                     "
                   >
-                    Nearest
+                    Highest price
                   </button>
                 </div>
               </div>
@@ -158,41 +170,42 @@ import {coordsForArea, MapPin, MapProviderMarker, VokkoMap} from '../../shared/v
                           </div>
                           <p class="text-[12px] text-[#5E5E64] tabular-nums mt-0.5">
                             @if (offerDistance(offer.distanceKm, prov.id, req.address.area); as dist) {
-                              <span>{{ dist }} km away · </span>
+                              <span>{{ dist }} km away</span>
                             }
-                            <span>★ {{ prov.rating.toFixed(1) }}</span>
+                            @if (prov.rating > 0) {
+                              <span>@if (offerDistance(offer.distanceKm, prov.id, req.address.area)) { · }★ {{ prov.rating.toFixed(1) }}</span>
+                            } @else {
+                              <span>@if (offerDistance(offer.distanceKm, prov.id, req.address.area)) { · }No ratings yet</span>
+                            }
                           </p>
                           <p class="text-[12px] text-[#8A5E00] font-medium mt-0.5 truncate">
-                            {{ prov.availability }}
+                            {{ offer.isAvailable === true ? 'Available today' : offer.isAvailable === false ? 'Scheduled slots' : prov.availability }}
                           </p>
                         </div>
                       </div>
 
                       <div class="text-right shrink-0">
                         <p class="text-[18px] font-extrabold text-[#111113] tabular-nums">
-                          {{ store.formatNgn(offer.proposedPrice) }}
+                          {{ store.formatNgn(displayPrice(offer)) }}
                         </p>
                         <p class="text-[11px] font-medium text-[#5E5E64]">
-                          @if (req.selectedItems?.length) {
-                            Provider item rates
+                          @if (offer.platformFeeKobo !== undefined && offer.platformFeeKobo > 0) {
+                            Incl. {{ store.formatNgn(Math.round(offer.platformFeeKobo / 100)) }} fee
                           } @else {
-                            {{ offer.proposedPrice <= req.budgetAmount ? 'Within budget' : 'Near budget' }}
+                            Provider subtotal
                           }
                         </p>
                       </div>
                     </div>
 
                     <div class="flex items-center justify-between gap-2 pt-1">
-                      @if (!req.selectedItems?.length) {
-                        <a
-                          [routerLink]="['/requests', req.id, 'offers', offer.id, 'counter']"
-                          class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
-                        >
-                          Counteroffer
-                        </a>
-                      } @else {
-                        <span class="text-[11px] text-[#5E5E64]">Calculated from catalogue rates</span>
-                      }
+                      <span class="text-[11px] text-[#5E5E64]">
+                        @if (offer.lineItems?.length) {
+                          {{ offer.lineItems!.length }} priced {{ offer.lineItems!.length === 1 ? 'item' : 'items' }}
+                        } @else {
+                          Catalogue provider rates
+                        }
+                      </span>
                       <a
                         [routerLink]="['/requests', req.id, 'offers', offer.id]"
                         class="min-h-[42px] px-5 rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[13px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap"
@@ -234,8 +247,9 @@ export class OffersReceivedPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly Math = Math;
   readonly requestId = signal(this.route.snapshot.paramMap.get('requestId') ?? '');
-  readonly sortBy = signal<'best_fit' | 'lowest_price' | 'nearest'>('best_fit');
+  readonly sortBy = signal<'best_fit' | 'lowest_price' | 'highest_price' | 'nearest'>('best_fit');
   readonly selectedOfferId = signal<string | null>(null);
   readonly refreshing = signal(false);
   readonly refreshError = signal<string | null>(null);
@@ -249,17 +263,30 @@ export class OffersReceivedPage {
       .filter((o) => o.status !== 'declined');
     const sort = this.sortBy();
     if (sort === 'lowest_price') {
-      return [...list].sort((a, b) => a.proposedPrice - b.proposedPrice);
+      return [...list].sort((a, b) => this.displayPrice(a) - this.displayPrice(b));
+    }
+    if (sort === 'highest_price') {
+      return [...list].sort((a, b) => this.displayPrice(b) - this.displayPrice(a));
     }
     if (sort === 'nearest' && req) {
       return [...list].sort((a, b) => {
-        const da = this.offerDistance(a.distanceKm, a.providerId, req.address.area) ?? 99;
-        const db = this.offerDistance(b.distanceKm, b.providerId, req.address.area) ?? 99;
+        const da = this.offerDistance(a.distanceKm, a.providerId, req.address.area) ?? Number.MAX_SAFE_INTEGER;
+        const db = this.offerDistance(b.distanceKm, b.providerId, req.address.area) ?? Number.MAX_SAFE_INTEGER;
         return da - db;
       });
     }
-    return list;
+    return [...list].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
   });
+
+  displayPrice(offer: {proposedPrice: number; estimatedTotalKobo?: number; subtotalKobo?: number}): number {
+    if (typeof offer.estimatedTotalKobo === 'number' && offer.estimatedTotalKobo > 0) {
+      return Math.round(offer.estimatedTotalKobo / 100);
+    }
+    if (typeof offer.subtotalKobo === 'number' && offer.subtotalKobo > 0) {
+      return Math.round(offer.subtotalKobo / 100);
+    }
+    return offer.proposedPrice;
+  }
 
   readonly pickupPin = computed<MapPin>(() => {
     const area = this.request()?.address.area ?? 'Victoria Island';

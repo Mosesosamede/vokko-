@@ -1,4 +1,7 @@
-import {ServiceOperation} from './customer-api.models';
+import {OrderMatchLineItem, ServiceOperation} from './customer-api.models';
+
+export type LaundryGenderGroup = 'women' | 'men' | 'shared';
+export type FulfilmentMode = 'pickup_delivery' | 'self_dropoff';
 
 export type QuestionType =
   | 'text'
@@ -49,6 +52,9 @@ export interface SelectedOrderItem {
   quantity: number;
   variationQuantities: Record<string, number>;
   notes?: string;
+  genderGroup?: LaundryGenderGroup;
+  serviceOptionSlug?: string;
+  serviceGroupLabel?: string;
 }
 
 export interface ServiceSubcategory {
@@ -178,6 +184,14 @@ export interface ServiceOffer {
   subtotalKobo?: number;
   platformFeeKobo?: number;
   estimatedTotalKobo?: number;
+  lineItems?: OrderMatchLineItem[];
+  verificationStatus?: string;
+  isAvailable?: boolean;
+  matchScore?: number;
+  ratingAvg?: number;
+  reviewCount?: number;
+  completedJobsCount?: number;
+  providerType?: string;
 }
 
 export type BookingMode = 'book' | 'instant';
@@ -202,6 +216,8 @@ export interface ServiceRequest {
   photos: string[];
   address: SavedAddress;
   deliveryRecipient?: DeliveryRecipient;
+  deliveryAddress?: SavedAddress;
+  fulfilmentMode?: FulfilmentMode;
   scheduledDate: string;
   scheduledSlot: string;
   flexibleSchedule: boolean;
@@ -212,6 +228,7 @@ export interface ServiceRequest {
   createdAt: string;
   status: 'open' | 'accepted' | 'cancelled';
   backendOrderId?: string;
+  backendStatus?: string;
 }
 
 export type BookingStatus =
@@ -254,7 +271,9 @@ export interface Booking {
   bookingMode?: BookingMode;
   providerId: string;
   address: SavedAddress;
+  deliveryAddress?: SavedAddress;
   deliveryRecipient?: DeliveryRecipient;
+  fulfilmentMode?: FulfilmentMode;
   scheduledDate: string;
   scheduledSlot: string;
   agreedPrice: number;
@@ -264,7 +283,13 @@ export interface Booking {
   platformFee: number;
   noShowFee: number;
   noShowFeeApplied: number;
+  agreedPriceKobo?: number;
+  platformFeeKobo?: number;
+  deliveryFeeKobo?: number;
+  totalReservedKobo?: number;
   paymentStatus: 'pending' | 'reserved' | 'paid' | 'failed' | 'refunded';
+  backendPaymentStatus?: string;
+  backendStatus?: string;
   walletReservationId?: string;
   reservedAmount?: number;
   providerSettledAmount?: number;
@@ -280,6 +305,9 @@ export interface Booking {
   createdAt: string;
   backendBookingId?: string;
   backendOrderId?: string;
+  backendItems?: Record<string, unknown>[];
+  backendHistory?: Record<string, unknown>[];
+  backendDispatches?: Record<string, unknown>[];
 }
 
 export interface PaymentMethod {
@@ -393,6 +421,8 @@ export interface BookingDraft {
   specialInstructions: string;
   photos: string[];
   addressId: string;
+  deliveryAddressId?: string;
+  fulfilmentMode?: FulfilmentMode;
   deliveryRecipient?: DeliveryRecipient;
   scheduledDate: string;
   scheduledSlot: string;

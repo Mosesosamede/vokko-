@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, OnInit, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
@@ -227,7 +227,7 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
     </div>
   `,
 })
-export class WalletPage {
+export class WalletPage implements OnInit {
   readonly store = inject(VokkoStore);
 
   readonly showAddFunds = signal(false);
@@ -238,6 +238,10 @@ export class WalletPage {
     () => this.store.walletReservations().filter((r) => r.status === 'reserved').length,
   );
 
+  ngOnInit(): void {
+    void this.store.syncWalletFromBackend();
+  }
+
   onAmountInput(event: Event): void {
     const val = Number((event.target as HTMLInputElement).value);
     if (!Number.isNaN(val)) {
@@ -247,15 +251,20 @@ export class WalletPage {
 
   async confirmTopUp(): Promise<void> {
     this.topUpError.set(null);
-    const defaultMethod =
-      this.store.paymentMethods().find((m) => m.isDefault) ?? this.store.paymentMethods()[0];
-    const label = defaultMethod ? `${defaultMethod.brand} •••• ${defaultMethod.last4}` : 'Card';
-    const res = await this.store.topUpWallet(this.topUpAmount(), label);
+    const res = await this.store.topUpWallet(this.topUpAmount());
     if (!res.ok) {
-      this.topUpError.set(res.error ?? 'Could not add funds.');
+      this.topUpError.set(res.error ?? 'Could not initialize wallet funding payment.');
       return;
     }
-    this.showAddFunds.set(false);
+    if (res.checkoutUrl) {
+      window.location.assign(res.checkoutUrl);
+      return;
+    }
+    this.topUpError.set(
+      res.reference
+        ? `Funding initialized (Ref: ${res.reference}). Complete payment on Kora Pay, then refresh.`
+        : 'Funding initialized, awaiting payment confirmation from server.',
+    );
   }
 
   txnIconStyle(status: string): string {

@@ -759,3 +759,209 @@ export interface FlagReviewDto {
 }
 
 export type POSTCustomerReviewsReviewIdReportResponse = AppwriteRow;
+
+// ============================================================================
+// Customer Wallet (/api/v1/customer/wallet*)
+// ============================================================================
+export interface GETCustomerWalletResponse {
+  id: string;
+  user_id: string;
+  currency: string;
+  available_balance_kobo: number;
+  reserved_balance_kobo: number;
+  total_earned_kobo: number;
+  status: string;
+  updated_at: string;
+}
+
+export interface CustomerWalletTransactionRow extends AppwriteRow {
+  ledger_entries: AppwriteRow[];
+}
+
+export type GETCustomerWalletTransactionsResponse = CustomerWalletTransactionRow[];
+export type GETCustomerWalletRefundsResponse = AppwriteRow[];
+
+// ============================================================================
+// Customer Payments & Kora Pay (/api/v1/customer/payments*)
+// ============================================================================
+export interface InitBookingPaymentDto {
+  idempotencyKey: string;
+  callbackUrl?: string;
+}
+
+export interface CustomerPaymentRow extends AppwriteRow {
+  reference?: string;
+  payment_reference?: string;
+  authorization_url?: string;
+  checkout_url?: string;
+  payment_url?: string;
+  authorizationUrl?: string;
+  checkoutUrl?: string;
+  paymentUrl?: string;
+  status?: string;
+  payment_state?: CustomerPaymentState;
+  settlement_state?: CustomerSettlementState;
+  amount_kobo?: number;
+  currency?: string;
+}
+
+export type POSTCustomerPaymentsBookingsBookingIdInitializeResponse = CustomerPaymentRow;
+
+export interface InitWalletFundingPaymentDto {
+  amountKobo: number;
+  idempotencyKey: string;
+  callbackUrl?: string;
+}
+
+export type POSTCustomerPaymentsFundWalletResponse = CustomerPaymentRow;
+
+export type CustomerPaymentState =
+  | 'payment_initiated'
+  | 'payment_successful'
+  | 'payment_failed'
+  | 'refunded'
+  | 'partially_refunded';
+
+export type CustomerSettlementState = 'unsettled' | 'funds_settled' | 'funds_available';
+
+export type GETCustomerPaymentsVerifyReferenceResponse =
+  | {
+      alreadyVerified: boolean;
+      payment: CustomerPaymentRow;
+      verified?: null;
+      status?: null;
+      paymentState?: null;
+      settlementState?: null;
+      reference?: null;
+    }
+  | {
+      verified: boolean;
+      status: string;
+      paymentState: CustomerPaymentState;
+      settlementState: CustomerSettlementState;
+      reference: string;
+      payment: CustomerPaymentRow;
+      alreadyVerified?: null;
+    }
+  | {
+      verified: boolean;
+      status: 'failed' | 'pending';
+      settlementState: CustomerSettlementState;
+      reference: string;
+      alreadyVerified?: null;
+      payment?: null;
+      paymentState?: null;
+    };
+
+export interface BankDirectoryItem {
+  name: string;
+  slug: string;
+  code: string;
+  country?: string;
+}
+
+export type GETCustomerPaymentsBanksResponse = BankDirectoryItem[];
+export type GETCustomerPaymentsResponse = CustomerPaymentRow[];
+
+// ============================================================================
+// Customer Logistics (/api/v1/customer/logistics*)
+// ============================================================================
+export type LogisticsLeg = 'customer_to_provider' | 'provider_to_customer';
+
+export interface RequestLogisticsQuoteDto {
+  bookingId: string;
+  leg: LogisticsLeg;
+}
+
+export interface LogisticsQuoteOption {
+  quoteId: string;
+  providerName: string;
+  serviceLevel: string;
+  deliveryFeeKobo: number;
+  estimatedPickupAt: string;
+  estimatedDeliveryAt: string;
+  expiresAt: string;
+}
+
+export type POSTCustomerLogisticsQuotesResponse = LogisticsQuoteOption[];
+
+export interface FundLogisticsAllocationDto {
+  bookingId: string;
+  leg: LogisticsLeg;
+  idempotencyKey: string;
+  amountKobo?: number;
+}
+
+export type POSTCustomerLogisticsAllocationsFundResponse = AppwriteRow;
+
+export interface CreateDispatchDto {
+  bookingId: string;
+  leg: LogisticsLeg;
+  quoteId: string;
+}
+
+export interface DispatchRiderInfo {
+  externalRiderId: string;
+  name: string;
+  phone: string | null;
+  vehicleType: string | null;
+  vehiclePlate: string | null;
+  photoUrl: string | null;
+}
+
+export interface POSTCustomerLogisticsDispatchesResponse {
+  dispatch: AppwriteRow;
+  allocation: AppwriteRow;
+  rider: DispatchRiderInfo | null;
+}
+
+export interface ConfirmPickupDto {
+  pin?: string;
+  notes?: string;
+}
+
+export type POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse = AppwriteRow;
+
+export interface ConfirmDeliveryDto {
+  pin?: string;
+  notes?: string;
+}
+
+export interface POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse {
+  booking: AppwriteRow;
+  capture: {
+    earning: AppwriteRow | null;
+    holdUntil: string;
+    transactionId?: string | null;
+    reference?: string | null;
+  };
+}
+
+export interface CancelDispatchDto {
+  reason: string;
+}
+
+export type POSTCustomerLogisticsDispatchesDispatchIdCancelResponse = AppwriteRow;
+
+// ============================================================================
+// Customer Tracking (/api/v1/customer/tracking*)
+// ============================================================================
+export interface GETCustomerTrackingBookingsBookingIdResponse {
+  dispatchReference: string;
+  leg: LogisticsLeg | string;
+  status: string;
+  riderName: string;
+  estimatedPickupArrival: string | null;
+  estimatedDeliveryArrival: string | null;
+  riderLocation: {
+    latitude: number | null;
+    longitude: number | null;
+    updatedAt: string | null;
+  } | null;
+  callEnabled: boolean;
+  callPhoneNumber: string | null;
+  chatEnabled: boolean;
+  chatChannelId: string | null;
+  trackingUrl: string | null;
+}
+

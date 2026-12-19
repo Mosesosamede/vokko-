@@ -1,7 +1,9 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, OnInit, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
-import {DEFAULT_DELIVERY_FEE, DEFAULT_PICKUP_FEE, VokkoStore} from '../../core/vokko-store';
+import {LogisticsQuoteOption} from '../../core/customer-api.models';
+import {CustomerApiService, formatApiErrorMessage} from '../../core/customer-api.service';
+import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
 
 @Component({
@@ -13,206 +15,188 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <app-vokko-header title="Checkout" [backRoute]="'/bookings/' + bookingId()" />
 
       @if (booking(); as bk) {
-        @if (provider(); as prov) {
-          <main class="max-w-xl mx-auto px-5 py-6 space-y-5">
-            <!-- Booking Summary -->
-            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
+        <main class="max-w-xl mx-auto px-5 py-6 space-y-5">
+          <!-- Booking Summary -->
+          <section class="bg-white border border-[#E6E6DF] rounded-[18px] p-5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[12px] font-semibold text-[#5E5E64] tabular-nums">{{ bk.reference }}</p>
+              <span class="px-2.5 py-0.5 rounded-lg bg-[#FEF6D8] text-[#8A5E00] text-[11px] font-bold">
+                {{ bk.backendPaymentStatus || bk.paymentStatus }}
+              </span>
+            </div>
+            <h2 class="text-[18px] font-bold text-[#111113]">{{ bk.serviceName }}</h2>
+            <p class="text-[13px] text-[#5E5E64]">
+              {{ provider()?.name || 'Matched provider' }} · {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
+            </p>
+            <p class="text-[12px] text-[#5E5E64]">
+              Fulfilment: {{ bk.pickupDeliveryIncluded ? 'Provider Pickup & Delivery' : 'Self Drop-off & Collection' }}
+            </p>
+          </section>
+
+          <!-- Authoritative Backend Logistics Quotes (only callable after booking exists) -->
+          @if (bk.pickupDeliveryIncluded && bk.backendBookingId) {
+            <section class="bg-white border border-[#E6E6DF] rounded-[18px] p-5 space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-[12px] font-semibold text-[#5E5E64] tabular-nums">{{ bk.reference }}</p>
-                @if (store.isLaundryCategory(bk.categoryId)) {
-                  <span class="text-[12px] font-semibold text-[#8A5E00]">
-                    {{ bk.pickupDeliveryIncluded ? 'Pickup & delivery active' : 'Drop-off service' }}
-                  </span>
-                }
-              </div>
-              <h2 class="text-[18px] font-bold text-[#111113]">{{ bk.serviceName }}</h2>
-              <p class="text-[14px] text-[#5E5E64]">
-                {{ prov.name }} · {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
-              </p>
-            </section>
-
-            <!-- Laundry Pickup & Delivery Selector -->
-            @if (store.isLaundryCategory(bk.categoryId)) {
-              <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-start gap-2.5">
-                    <mat-icon class="text-[#8A5E00] mt-0.5">local_shipping</mat-icon>
-                    <div>
-                      <p class="text-[15px] font-semibold text-[#111113]">Pickup & delivery</p>
-                      <p class="text-[12px] text-[#5E5E64]">
-                        Doorstep rider pickup ({{ store.formatNgn(defaultPickupFee) }}) and return delivery ({{ store.formatNgn(defaultDeliveryFee) }})
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="store.toggleBookingPickupDelivery(bk.id)"
-                    [attr.aria-pressed]="bk.pickupDeliveryIncluded"
-                    class="min-h-[40px] px-3.5 rounded-[12px] text-[13px] font-semibold shrink-0 transition-colors"
-                    [class]="
-                      bk.pickupDeliveryIncluded
-                        ? 'bg-[#FEF6D8] text-[#8A5E00] border border-[#F5B800]'
-                        : 'bg-[#FAFAF7] text-[#111113] border border-[#E6E6DF]'
-                    "
-                  >
-                    {{ bk.pickupDeliveryIncluded ? 'Included' : 'Add (+₦2,000)' }}
-                  </button>
-                </div>
-              </section>
-            }
-
-            <!-- Price Breakdown -->
-            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
-              <h3 class="text-[15px] font-semibold text-[#111113]">Fee & payment breakdown</h3>
-              <div class="space-y-2.5 text-[14px]">
-                <div class="flex justify-between">
-                  <span class="text-[#5E5E64]">Service fee</span>
-                  <span class="font-semibold text-[#111113] tabular-nums">
-                    {{ store.formatNgn(bk.agreedPrice) }}
-                  </span>
-                </div>
-
-                @if (bk.pickupDeliveryIncluded || store.isLaundryCategory(bk.categoryId)) {
-                  <div class="flex justify-between">
-                    <span class="text-[#5E5E64]">Pickup fee</span>
-                    <span class="font-semibold text-[#111113] tabular-nums">
-                      {{ store.formatNgn(bk.pickupFee) }}
-                    </span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-[#5E5E64]">Delivery fee</span>
-                    <span class="font-semibold text-[#111113] tabular-nums">
-                      {{ store.formatNgn(bk.deliveryFee) }}
-                    </span>
-                  </div>
-                }
-
-                <div class="flex justify-between">
-                  <span class="text-[#5E5E64]">Platform charge (platform fee)</span>
-                  <span class="font-semibold text-[#111113] tabular-nums">
-                    {{ store.formatNgn(bk.platformFee) }}
-                  </span>
-                </div>
-
-                <div class="flex justify-between items-start gap-3">
-                  <div>
-                    <span class="text-[#5E5E64]">No-show fee</span>
-                    <p class="text-[11px] text-[#919198]">
-                      {{ store.formatNgn(bk.noShowFee) }} applies if unavailable at scheduled arrival/pickup
-                    </p>
-                  </div>
-                  <span
-                    class="font-semibold tabular-nums shrink-0"
-                    [class]="bk.noShowFeeApplied > 0 ? 'text-[#C78316]' : 'text-[#111113]'"
-                  >
-                    {{ store.formatNgn(bk.noShowFeeApplied) }}
-                  </span>
-                </div>
-
-                <div class="pt-3 border-t border-[#E6E6DF] flex justify-between items-center">
-                  <span class="text-[16px] font-bold text-[#111113]">Total payable</span>
-                  <span class="text-[22px] font-extrabold text-[#8A5E00] tabular-nums">
-                    {{ store.formatNgn(totalPayable()) }}
-                  </span>
-                </div>
+                <h3 class="text-[15px] font-bold text-[#111113]">Delivery quotes</h3>
+                <button
+                  type="button"
+                  [disabled]="loadingQuotes()"
+                  (click)="loadLogisticsQuotes(bk.backendBookingId!)"
+                  class="text-[12px] font-semibold text-[#8A5E00] hover:underline disabled:opacity-50"
+                >
+                  {{ loadingQuotes() ? 'Loading...' : 'Refresh quotes' }}
+                </button>
               </div>
 
-              <button
-                type="button"
-                (click)="store.toggleBookingNoShowFee(bk.id)"
-                class="w-full pt-3 mt-1 border-t border-[#E6E6DF] flex items-center justify-between text-[13px] text-[#5E5E64]"
-              >
-                <span>Include no-show fee settlement (+{{ store.formatNgn(bk.noShowFee) }})</span>
-                <mat-icon [class]="bk.noShowFeeApplied > 0 ? 'text-[#8A5E00]' : 'text-[#919198]'">
-                  {{ bk.noShowFeeApplied > 0 ? 'check_box' : 'check_box_outline_blank' }}
-                </mat-icon>
-              </button>
-            </section>
-
-            <!-- Payment Method Selector -->
-            <section class="space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-[15px] font-semibold text-[#111113]">Select payment method</h3>
-                <a routerLink="/payments/methods" class="text-[13px] font-semibold text-[#8A5E00]">
-                  Manage
-                </a>
-              </div>
-
-              <div class="space-y-2.5">
-                @for (pm of store.paymentMethods(); track pm.id) {
-                  <button
-                    type="button"
-                    (click)="selectedMethodId.set(pm.id)"
-                    class="w-full text-left p-4 rounded-[16px] border flex items-center justify-between gap-3 transition-all"
-                    [class]="
-                      selectedMethodId() === pm.id
-                        ? 'bg-[#FEF6D8] border-[1.5px] border-[#F5B800]'
-                        : 'bg-white border-[#E6E6DF]'
-                    "
-                  >
-                    <div class="flex items-center gap-3">
-                      <mat-icon class="text-[#8A5E00]">
-                        {{ pm.type === 'card' ? 'credit_card' : 'account_balance' }}
-                      </mat-icon>
+              @if (quoteError()) {
+                <p class="text-[12px] text-[#5E5E64] bg-[#FAFAF7] border border-[#E6E6DF] rounded-[12px] p-3">
+                  {{ quoteError() }}
+                </p>
+              } @else if (quotes().length > 0) {
+                <div class="space-y-2">
+                  @for (q of quotes(); track q.quoteId) {
+                    <div class="p-3 rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF] flex items-center justify-between gap-3">
                       <div>
-                        <p class="text-[14px] font-semibold text-[#111113]">
-                          {{ pm.brand }} •••• {{ pm.last4 }}
-                        </p>
-                        <p class="text-[12px] text-[#5E5E64]">{{ pm.expiryOrBank }}</p>
+                        <p class="text-[13px] font-bold text-[#111113]">{{ q.providerName }}</p>
+                        <p class="text-[11px] text-[#5E5E64]">{{ q.serviceLevel }}</p>
                       </div>
+                      <span class="text-[14px] font-extrabold text-[#111113] tabular-nums">
+                        {{ store.formatNgn(Math.round(q.deliveryFeeKobo / 100)) }}
+                      </span>
                     </div>
-                    <mat-icon [class]="selectedMethodId() === pm.id ? 'text-[#8A5E00]' : 'text-[#E4DFC8]'">
-                      {{ selectedMethodId() === pm.id ? 'radio_button_checked' : 'radio_button_unchecked' }}
-                    </mat-icon>
-                  </button>
-                }
-              </div>
+                  }
+                </div>
+              } @else if (!loadingQuotes()) {
+                <p class="text-[12px] text-[#5E5E64]">
+                  No active delivery quotes returned by the logistics provider yet.
+                </p>
+              }
             </section>
+          }
 
-            <!-- Outcome preview toggle for testing failure state -->
+          <!-- Authoritative Fee Breakdown -->
+          <section class="bg-white border border-[#E6E6DF] rounded-[18px] p-5 space-y-3">
+            <h3 class="text-[15px] font-bold text-[#111113]">Payment breakdown</h3>
+            <div class="space-y-2.5 text-[14px]">
+              <div class="flex justify-between">
+                <span class="text-[#5E5E64]">Provider service subtotal</span>
+                <span class="font-semibold text-[#111113] tabular-nums">
+                  {{ store.formatNgn(bk.agreedPrice) }}
+                </span>
+              </div>
+
+              @if (bk.pickupDeliveryIncluded) {
+                <div class="flex justify-between">
+                  <span class="text-[#5E5E64]">Logistics / delivery fee</span>
+                  <span class="font-semibold text-[#111113] tabular-nums">
+                    @if (bk.deliveryFeeKobo !== undefined && bk.deliveryFeeKobo > 0) {
+                      {{ store.formatNgn(Math.round(bk.deliveryFeeKobo / 100)) }}
+                    } @else if (bk.pickupFee + bk.deliveryFee > 0) {
+                      {{ store.formatNgn(bk.pickupFee + bk.deliveryFee) }}
+                    } @else {
+                      Pending backend quote
+                    }
+                  </span>
+                </div>
+              }
+
+              <div class="flex justify-between">
+                <span class="text-[#5E5E64]">Vokko platform fee</span>
+                <span class="font-semibold text-[#111113] tabular-nums">
+                  @if (bk.platformFeeKobo !== undefined) {
+                    {{ store.formatNgn(Math.round(bk.platformFeeKobo / 100)) }}
+                  } @else {
+                    Calculated by backend
+                  }
+                </span>
+              </div>
+
+              <div class="pt-3 border-t border-[#E6E6DF] flex justify-between items-center">
+                <span class="text-[16px] font-bold text-[#111113]">Total payable</span>
+                <span class="text-[22px] font-extrabold text-[#8A5E00] tabular-nums">
+                  {{ store.formatNgn(totalPayable()) }}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Secure Kora Pay Checkout Info -->
+          <section class="bg-[#FEF6D8]/55 border border-[#FDE68A] rounded-[18px] p-4 flex items-start gap-3">
+            <mat-icon class="!text-[20px] !w-5 !h-5 text-[#8A5E00] shrink-0 mt-0.5">verified_user</mat-icon>
+            <div class="text-[12px] text-[#6E4900] space-y-1">
+              <p class="font-bold">Protected Kora Pay checkout</p>
+              <p>
+                Payment amount and settlement status are initialized and verified exclusively by the Vokko backend. Duplicate taps are blocked with an idempotency key.
+              </p>
+            </div>
+          </section>
+
+          @if (payError()) {
+            <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[13px] font-semibold text-[#D64545]">
+              {{ payError() }}
+            </div>
+          }
+
+          @if (existingRef()) {
+            <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-[12px] text-[#5E5E64]">Payment reference</p>
+                <p class="text-[13px] font-bold text-[#111113] truncate tabular-nums">{{ existingRef() }}</p>
+              </div>
+              <a
+                [routerLink]="['/checkout', bk.id, 'result']"
+                [queryParams]="{ref: existingRef()}"
+                class="min-h-[38px] px-3.5 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-bold inline-flex items-center shrink-0"
+              >
+                Verify status
+              </a>
+            </div>
+          }
+        </main>
+
+        <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E6DF] px-5 py-3.5 pb-safe">
+          <div class="max-w-xl mx-auto">
             <button
               type="button"
-              (click)="simulateFailure.set(!simulateFailure())"
-              class="w-full p-3.5 rounded-[14px] bg-white border border-[#E6E6DF] flex items-center justify-between text-[13px] text-[#5E5E64]"
+              [disabled]="paying() || bk.paymentStatus === 'paid'"
+              (click)="payWithKora()"
+              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] disabled:opacity-60 text-black text-[15px] font-semibold transition-colors tabular-nums"
             >
-              <span>Test declined card / payment failure state</span>
-              <mat-icon [class]="simulateFailure() ? 'text-[#D64545]' : 'text-[#919198]'">
-                {{ simulateFailure() ? 'check_box' : 'check_box_outline_blank' }}
-              </mat-icon>
+              @if (bk.paymentStatus === 'paid') {
+                Already paid
+              } @else if (paying()) {
+                Initializing Kora Pay...
+              } @else {
+                Pay {{ store.formatNgn(totalPayable()) }} with Kora Pay
+              }
             </button>
-          </main>
-
-          <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E6DF] px-5 py-3.5 pb-safe">
-            <div class="max-w-xl mx-auto">
-              <button
-                type="button"
-                (click)="payNow()"
-                class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold transition-colors tabular-nums"
-              >
-                Pay {{ store.formatNgn(totalPayable()) }}
-              </button>
-            </div>
           </div>
-        }
+        </div>
+      } @else {
+        <main class="max-w-xl mx-auto px-5 py-12 text-center space-y-3">
+          <p class="text-[14px] text-[#5E5E64]">Loading booking details...</p>
+          <a routerLink="/bookings" class="inline-flex h-11 px-5 items-center rounded-[12px] bg-[#F5B800] text-black text-[13px] font-semibold">
+            View bookings
+          </a>
+        </main>
       }
     </div>
   `,
 })
-export class CheckoutPage {
+export class CheckoutPage implements OnInit {
+  readonly Math = Math;
   readonly store = inject(VokkoStore);
+  private readonly api = inject(CustomerApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly defaultPickupFee = DEFAULT_PICKUP_FEE;
-  readonly defaultDeliveryFee = DEFAULT_DELIVERY_FEE;
-
   readonly bookingId = signal(this.route.snapshot.paramMap.get('bookingId') ?? '');
-  readonly selectedMethodId = signal(
-    this.store.paymentMethods().find((m) => m.isDefault)?.id ??
-      this.store.paymentMethods()[0]?.id ??
-      'wallet',
-  );
-  readonly simulateFailure = signal(false);
+  readonly existingRef = signal(this.route.snapshot.queryParamMap.get('ref') ?? '');
+  readonly paying = signal(false);
+  readonly payError = signal<string | null>(null);
+  readonly loadingQuotes = signal(false);
+  readonly quoteError = signal<string | null>(null);
+  readonly quotes = signal<LogisticsQuoteOption[]>([]);
 
   readonly booking = computed(() => this.store.getBooking(this.bookingId()));
   readonly provider = computed(() => {
@@ -225,17 +209,62 @@ export class CheckoutPage {
     return bk ? this.store.getBookingTotal(bk) : 0;
   });
 
-  payNow(): void {
-    const res = this.store.processCheckout(
-      this.bookingId(),
-      this.selectedMethodId(),
-      this.simulateFailure(),
-    );
-    this.router.navigate(['/checkout', this.bookingId(), 'result'], {
-      queryParams: {
-        status: res.success ? 'success' : 'failed',
-        ref: res.transaction.reference,
-      },
-    });
+  ngOnInit(): void {
+    const id = this.bookingId();
+    if (id && this.api.hasLiveSession()) {
+      void this.store.refreshBookingFromBackend(id).then((bk) => {
+        if (bk?.pickupDeliveryIncluded && bk.backendBookingId) {
+          void this.loadLogisticsQuotes(bk.backendBookingId);
+        }
+      });
+    }
+  }
+
+  async loadLogisticsQuotes(backendBookingId: string): Promise<void> {
+    if (!this.api.hasLiveSession() || this.loadingQuotes()) return;
+    this.loadingQuotes.set(true);
+    this.quoteError.set(null);
+    try {
+      const res = await this.api.requestLogisticsQuotes({
+        bookingId: backendBookingId,
+        leg: 'customer_to_provider',
+      });
+      this.quotes.set(Array.isArray(res) ? res : []);
+    } catch (err: unknown) {
+      this.quoteError.set(formatApiErrorMessage(err, 'Delivery quote is not available yet.'));
+    } finally {
+      this.loadingQuotes.set(false);
+    }
+  }
+
+  async payWithKora(): Promise<void> {
+    const bk = this.booking();
+    if (!bk || this.paying()) return;
+
+    this.paying.set(true);
+    this.payError.set(null);
+    try {
+      const res = await this.store.initializeBookingPaymentWithKora(bk.backendBookingId ?? bk.id);
+      if (!res.ok) {
+        this.payError.set(res.error ?? 'Could not initialize Kora Pay checkout.');
+        return;
+      }
+      if (res.reference) {
+        this.existingRef.set(res.reference);
+      }
+      if (res.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
+      if (res.reference) {
+        await this.router.navigate(['/checkout', bk.id, 'result'], {
+          queryParams: {ref: res.reference},
+        });
+        return;
+      }
+      this.payError.set('Payment was initialized, but no Kora Pay checkout URL or reference was returned by the server.');
+    } finally {
+      this.paying.set(false);
+    }
   }
 }

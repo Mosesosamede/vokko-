@@ -67,6 +67,25 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/discovery/provider-profile-page').then((m) => m.ProviderProfilePage),
   },
+  // Dedicated Launch Service Pages
+  {
+    path: 'services/laundry',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/services/laundry-page').then((m) => m.LaundryPage),
+  },
+  {
+    path: 'services/home-cleaning',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/services/home-cleaning-page').then((m) => m.HomeCleaningPage),
+  },
+  {
+    path: 'services/upholstery',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/services/upholstery-page').then((m) => m.UpholsteryPage),
+  },
   // Guided Booking Flow
   {
     path: 'book',

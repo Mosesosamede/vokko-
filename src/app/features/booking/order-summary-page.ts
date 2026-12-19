@@ -3,8 +3,12 @@ import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {getVariationBreakdown} from '../../core/catalogue-variations';
-import {LogisticsTrackingService} from '../../core/logistics-tracking.service';
-import {DeliveryRecipient, SelectedOrderItem} from '../../core/models';
+import {
+  DeliveryRecipient,
+  FulfilmentMode,
+  LaundryGenderGroup,
+  SelectedOrderItem,
+} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
 
@@ -25,8 +29,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
           @if (request(); as req) {
             @if (amounts(); as amt) {
               <main class="max-w-2xl mx-auto px-5 py-6 space-y-5">
-                <!-- Selected Provider & Service -->
-                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-4 shadow-[0_3px_14px_rgba(17,17,19,0.03)]">
+                <!-- Provider & Service -->
+                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-4">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                       <div
@@ -45,257 +49,298 @@ import {VokkoHeader} from '../../shared/vokko-header';
                         </div>
                       </div>
                     </div>
-                    <span class="text-[13px] font-semibold text-[#8A5E00] shrink-0 tabular-nums">
-                      ★ {{ prov.rating.toFixed(1) }}
-                    </span>
+                    @if (prov.rating > 0) {
+                      <span class="text-[13px] font-semibold text-[#8A5E00] shrink-0 tabular-nums">
+                        ★ {{ prov.rating.toFixed(1) }}
+                      </span>
+                    }
                   </div>
 
                   <div class="h-px bg-[#E6E6DF]"></div>
 
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-[14px]">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[14px]">
                     <div>
-                      <p class="text-[12px] font-semibold text-[#5E5E64]">Requested service</p>
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">Service</p>
                       <p class="font-semibold text-[#111113] mt-0.5">{{ req.serviceName }}</p>
                       <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums">
                         {{ req.scheduledDate }} · {{ req.scheduledSlot }}
-                        @if (req.bookingMode === 'instant') {
-                          <span class="text-[#C78316] font-semibold"> · Priority</span>
-                        }
                       </p>
                     </div>
                     <div>
-                      <p class="text-[12px] font-semibold text-[#5E5E64]">
-                        {{ amt.pickupDeliveryIncluded ? 'Pickup & return location' : 'Service location' }}
-                      </p>
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">Service address</p>
                       <p class="font-semibold text-[#111113] mt-0.5">{{ req.address.label }} · {{ req.address.area }}</p>
-                      <p class="text-[12px] text-[#5E5E64] truncate mt-0.5">{{ req.address.street }}</p>
+                      <p class="text-[12px] text-[#5E5E64] truncate mt-0.5">{{ req.address.formattedAddress || req.address.street }}</p>
                     </div>
                   </div>
-                  @if (req.selectedItems && req.selectedItems.length > 0) {
-                    <div class="pt-3 border-t border-[#E6E6DF] space-y-1.5">
-                      <p class="text-[12px] font-semibold text-[#5E5E64]">
-                        Items ({{ req.totalItemCount ?? req.selectedItems.length }})
-                      </p>
-                      <div class="flex flex-wrap gap-1.5">
-                        @for (item of req.selectedItems; track item.serviceId) {
-                          <span class="px-2.5 py-1 rounded-full bg-[#FAFAF7] border border-[#E6E6DF] text-[12px] font-semibold text-[#111113] tabular-nums">
-                            @if (item.subcategoryName) {<span>{{ item.subcategoryName }} · </span>}{{ item.productName }} × {{ item.quantity }}@if (itemVariationText(item); as varText) {<span> ({{ varText }})</span>}
-                          </span>
-                        }
-                      </div>
-                    </div>
-                  }
                 </section>
 
-                <!-- Optional Delivery Recipient (for pickup & return services) -->
-                @if (amt.pickupDeliveryIncluded) {
-                  <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
-                    <div class="flex items-center justify-between gap-3">
-                      <div>
-                        <p class="text-[12px] font-semibold text-[#5E5E64]">Delivery recipient</p>
-                        <p class="text-[15px] font-semibold text-[#111113] mt-0.5">
-                          @if (activeRecipient(); as alt) {
-                            {{ alt.fullName }} · {{ alt.phone }}
-                          } @else {
-                            {{ store.profile().fullName }} (You)
+                <!-- Grouped Order Items (Men / Women / Shared) -->
+                @if (groupedItems().length > 0) {
+                  <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-4">
+                    <h3 class="text-[16px] font-bold text-[#111113]">
+                      Selected items ({{ req.totalItemCount ?? totalItemsCount() }})
+                    </h3>
+                    @for (section of groupedItems(); track section.group) {
+                      <div class="space-y-2">
+                        @if (groupedItems().length > 1 || section.group !== 'shared') {
+                          <p class="text-[12px] font-bold uppercase tracking-wide text-[#8A5E00]">
+                            {{ section.label }}
+                          </p>
+                        }
+                        <div class="space-y-1.5">
+                          @for (entry of section.items; track entry.key) {
+                            <div class="flex items-start justify-between gap-3 text-[13px]">
+                              <div class="min-w-0">
+                                <p class="font-semibold text-[#111113]">
+                                  {{ entry.item.productName }}
+                                  @if (entry.item.unitLabel) {
+                                    <span class="font-normal text-[#5E5E64]"> · {{ entry.item.unitLabel }}</span>
+                                  }
+                                </p>
+                                @if (entry.item.serviceGroupLabel) {
+                                  <p class="text-[11px] text-[#5E5E64]">{{ entry.item.serviceGroupLabel }}</p>
+                                }
+                                @if (itemVariationText(entry.item); as varText) {
+                                  <p class="text-[11px] text-[#5E5E64]">{{ varText }}</p>
+                                }
+                              </div>
+                              <span class="font-bold text-[#111113] tabular-nums shrink-0">
+                                ×{{ entry.item.quantity }}
+                              </span>
+                            </div>
                           }
-                        </p>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        (click)="editingRecipient.set(!editingRecipient())"
-                        class="min-h-[38px] px-3 rounded-[10px] border border-[#E4DFC8] text-[13px] font-semibold text-[#8A5E00]"
-                      >
-                        {{ editingRecipient() ? 'Done' : 'Change recipient' }}
-                      </button>
-                    </div>
-
-                    @if (editingRecipient()) {
-                      <form [formGroup]="recipientForm" (ngSubmit)="saveRecipient()" class="pt-3 border-t border-[#E6E6DF] space-y-3">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label for="rec-name" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
-                              Recipient full name
-                            </label>
-                            <input
-                              id="rec-name"
-                              type="text"
-                              formControlName="fullName"
-                              placeholder="e.g. Chidi Okafor"
-                              class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label for="rec-phone" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
-                              Recipient phone number
-                            </label>
-                            <input
-                              id="rec-phone"
-                              type="tel"
-                              formControlName="phone"
-                              placeholder="e.g. +234 803 555 0199"
-                              class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                        <div class="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            (click)="clearRecipient()"
-                            class="min-h-[38px] px-3 text-[13px] font-semibold text-[#5E5E64]"
-                          >
-                            Use my details
-                          </button>
-                          <button
-                            type="submit"
-                            class="min-h-[38px] px-4 rounded-[10px] bg-[#F5B800] text-black text-[13px] font-semibold"
-                          >
-                            Save recipient
-                          </button>
-                        </div>
-                      </form>
                     }
                   </section>
                 }
 
-                <!-- Price Breakdown -->
-                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3 shadow-[0_3px_14px_rgba(17,17,19,0.03)]">
-                  <h3 class="text-[16px] font-bold text-[#111113]">Price breakdown</h3>
-                  <div class="space-y-2.5 text-[14px]">
+                <!-- Provider Line Items (authoritative backend unit price & line total) -->
+                @if (off.lineItems && off.lineItems.length > 0) {
+                  <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
+                    <h3 class="text-[16px] font-bold text-[#111113]">Provider pricing breakdown</h3>
+                    <div class="space-y-2">
+                      @for (line of off.lineItems; track line.productId + '-' + (line.serviceOperation ?? '')) {
+                        <div class="flex items-center justify-between gap-3 text-[13px]">
+                          <div class="min-w-0">
+                            <p class="font-semibold text-[#111113] truncate">{{ line.productName }}</p>
+                            <p class="text-[11px] text-[#5E5E64] tabular-nums">
+                              Unit: {{ store.formatNgn(Math.round(line.unitPriceKobo / 100)) }} × {{ line.quantity }}
+                            </p>
+                          </div>
+                          <span class="font-bold text-[#111113] tabular-nums shrink-0">
+                            {{ store.formatNgn(Math.round(line.lineTotalKobo / 100)) }}
+                          </span>
+                        </div>
+                      }
+                    </div>
+                  </section>
+                }
+
+                <!-- Fulfilment Options -->
+                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
+                  <h3 class="text-[16px] font-bold text-[#111113]">Fulfilment option</h3>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      (click)="fulfilmentMode.set('pickup_delivery')"
+                      class="p-3.5 rounded-[14px] border text-left transition-all space-y-1"
+                      [class]="fulfilmentMode() === 'pickup_delivery' ? 'bg-[#FEF6D8]/70 border-[#F5B800]' : 'bg-[#FAFAF7] border-[#E6E6DF]'"
+                    >
+                      <div class="flex items-center gap-2">
+                        <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">local_shipping</mat-icon>
+                        <span class="text-[13px] font-bold text-[#111113]">Provider Pickup &amp; Delivery</span>
+                      </div>
+                      <p class="text-[11px] text-[#5E5E64]">
+                        Logistics fee is quoted from the backend after booking creation.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      (click)="fulfilmentMode.set('self_dropoff')"
+                      class="p-3.5 rounded-[14px] border text-left transition-all space-y-1"
+                      [class]="fulfilmentMode() === 'self_dropoff' ? 'bg-[#FEF6D8]/70 border-[#F5B800]' : 'bg-[#FAFAF7] border-[#E6E6DF]'"
+                    >
+                      <div class="flex items-center gap-2">
+                        <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">storefront</mat-icon>
+                        <span class="text-[13px] font-bold text-[#111113]">Self Drop-off &amp; Collection</span>
+                      </div>
+                      <p class="text-[11px] text-[#5E5E64]">
+                        Drop off and collect directly at the provider's location.
+                      </p>
+                    </button>
+                  </div>
+
+                  @if (fulfilmentMode() === 'pickup_delivery') {
+                    <div class="pt-3 border-t border-[#E6E6DF] space-y-3">
+                      <div>
+                        <p class="text-[12px] font-semibold text-[#5E5E64]">Pickup address</p>
+                        <p class="text-[13px] font-semibold text-[#111113] mt-0.5">
+                          {{ req.address.formattedAddress || (req.address.street + ', ' + req.address.area) }}
+                        </p>
+                      </div>
+                      <div>
+                        <label for="delivery-addr-select" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
+                          Return delivery address
+                        </label>
+                        <select
+                          id="delivery-addr-select"
+                          [value]="deliveryAddressId()"
+                          (change)="onDeliveryAddressChange($event)"
+                          class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
+                        >
+                          <option [value]="req.address.id">Same as pickup address</option>
+                          @for (addr of store.addresses(); track addr.id) {
+                            @if (addr.id !== req.address.id) {
+                              <option [value]="addr.id">
+                                {{ addr.label }} — {{ addr.formattedAddress || addr.street }}
+                              </option>
+                            }
+                          }
+                        </select>
+                      </div>
+
+                      <!-- Optional Delivery Recipient -->
+                      <div class="flex items-center justify-between gap-2 pt-1">
+                        <div class="text-[12px]">
+                          <span class="text-[#5E5E64]">Contact recipient: </span>
+                          <span class="font-semibold text-[#111113]">
+                            @if (activeRecipient(); as alt) {
+                              {{ alt.fullName }} · {{ alt.phone }}
+                            } @else {
+                              {{ store.profile().fullName }} (You)
+                            }
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          (click)="editingRecipient.set(!editingRecipient())"
+                          class="text-[12px] font-semibold text-[#8A5E00] hover:underline shrink-0"
+                        >
+                          {{ editingRecipient() ? 'Done' : 'Change' }}
+                        </button>
+                      </div>
+
+                      @if (editingRecipient()) {
+                        <form [formGroup]="recipientForm" (ngSubmit)="saveRecipient()" class="space-y-2.5 pt-2">
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <input
+                              type="text"
+                              formControlName="fullName"
+                              placeholder="Recipient full name"
+                              class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px]"
+                            />
+                            <input
+                              type="tel"
+                              formControlName="phone"
+                              placeholder="Recipient phone"
+                              class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px]"
+                            />
+                          </div>
+                          <div class="flex justify-end gap-2">
+                            <button type="button" (click)="clearRecipient()" class="text-[12px] font-semibold text-[#5E5E64] px-2">
+                              Use my details
+                            </button>
+                            <button type="submit" class="min-h-[36px] px-3.5 rounded-[10px] bg-[#F5B800] text-black text-[12px] font-semibold">
+                              Save
+                            </button>
+                          </div>
+                        </form>
+                      }
+                    </div>
+                  } @else {
+                    <div class="pt-3 border-t border-[#E6E6DF] text-[13px] space-y-1">
+                      <p class="font-semibold text-[#111113]">Provider drop-off address</p>
+                      @if (prov.facilityAddress.street || prov.facilityAddress.area) {
+                        <p class="text-[#5E5E64]">
+                          {{ prov.facilityAddress.street }} {{ prov.facilityAddress.area }} {{ prov.facilityAddress.city }}
+                        </p>
+                      } @else {
+                        <p class="text-[#5E5E64]">
+                          Provider address is shared by the backend once booking is confirmed.
+                        </p>
+                      }
+                      @if (prov.phone) {
+                        <p class="text-[#5E5E64]">Phone: {{ prov.phone }}</p>
+                      }
+                    </div>
+                  }
+                </section>
+
+                <!-- Authoritative Totals -->
+                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
+                  <h3 class="text-[16px] font-bold text-[#111113]">Order total</h3>
+                  <div class="space-y-2 text-[14px]">
                     <div class="flex justify-between">
-                      <span class="text-[#5E5E64]">Agreed service price</span>
+                      <span class="text-[#5E5E64]">Provider subtotal</span>
                       <span class="font-semibold text-[#111113] tabular-nums">{{ store.formatNgn(amt.agreedPrice) }}</span>
                     </div>
-                    @if (amt.pickupDeliveryIncluded) {
+                    <div class="flex justify-between">
+                      <span class="text-[#5E5E64]">Vokko platform fee</span>
+                      <span class="font-semibold text-[#111113] tabular-nums">
+                        @if (amt.platformFee !== null) {
+                          {{ store.formatNgn(amt.platformFee) }}
+                        } @else {
+                          Calculated by backend
+                        }
+                      </span>
+                    </div>
+                    @if (fulfilmentMode() === 'pickup_delivery') {
                       <div class="flex justify-between">
-                        <span class="text-[#5E5E64]">Pickup & delivery fee</span>
-                        <span class="font-semibold text-[#111113] tabular-nums">
-                          {{ store.formatNgn(amt.pickupFee + amt.deliveryFee) }}
-                        </span>
+                        <span class="text-[#5E5E64]">Logistics fee</span>
+                        <span class="text-[12px] font-medium text-[#5E5E64]">Quoted after booking</span>
                       </div>
                     }
-                    <div class="flex justify-between">
-                      <span class="text-[#5E5E64]">Platform fee</span>
-                      <span class="font-semibold text-[#111113] tabular-nums">{{ store.formatNgn(amt.platformFee) }}</span>
-                    </div>
                     <div class="pt-3 border-t border-[#E6E6DF] flex justify-between text-[17px] font-extrabold">
-                      <span class="text-[#111113]">Total amount</span>
-                      <span class="text-[#8A5E00] tabular-nums">{{ store.formatNgn(amt.totalAmount) }}</span>
+                      <span class="text-[#111113]">Total payable</span>
+                      <span class="text-[#8A5E00] tabular-nums">
+                        @if (amt.totalAmount !== null) {
+                          {{ store.formatNgn(amt.totalAmount) }}
+                        } @else {
+                          Confirmed on booking
+                        }
+                      </span>
                     </div>
                   </div>
                 </section>
 
-                <!-- Wallet Balance & Reservation Status -->
-                <section
-                  class="rounded-[20px] p-5 border space-y-3.5"
-                  [class]="
-                    hasSufficientBalance()
-                      ? 'bg-[#FEF6D8]/55 border-[#FDE68A]'
-                      : 'bg-[#FDECEC]/65 border-[#F5B7B7]'
-                  "
-                >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3">
-                      <div
-                        class="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
-                        [class]="
-                          hasSufficientBalance()
-                            ? 'bg-white text-[#8A5E00]'
-                            : 'bg-white text-[#D64545]'
-                        "
-                      >
-                        <mat-icon class="!text-[20px] !w-5 !h-5">account_balance_wallet</mat-icon>
-                      </div>
-                      <div>
-                        <p class="text-[12px] font-semibold text-[#5E5E64]">blimi Wallet balance</p>
-                        <p class="text-[20px] font-extrabold text-[#111113] tabular-nums">
-                          {{ store.formatNgn(store.walletAvailableBalance()) }}
-                        </p>
-                      </div>
-                    </div>
-                    <div class="text-right">
-                      <p class="text-[12px] font-semibold text-[#5E5E64]">Amount to be reserved</p>
-                      <p class="text-[17px] font-bold text-[#8A5E00] tabular-nums">
-                        {{ store.formatNgn(amt.totalAmount) }}
-                      </p>
-                    </div>
-                  </div>
-
-                  @if (hasSufficientBalance()) {
-                    <p class="text-[13px] text-[#111113] leading-relaxed">
-                      {{ store.formatNgn(amt.totalAmount) }} will be held securely in your wallet and only captured after delivery confirmation.
-                    </p>
-                  } @else {
-                    <div class="pt-2 border-t border-[#F5B7B7]/60 space-y-3">
-                      <div class="flex items-center justify-between gap-2">
-                        <p class="text-[14px] font-bold text-[#D64545]">
-                          Insufficient wallet balance
-                        </p>
-                        <span class="text-[13px] font-semibold text-[#D64545] tabular-nums">
-                          Short by {{ store.formatNgn(shortfall()) }}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        (click)="openTopUp()"
-                        class="w-full h-[46px] rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold flex items-center justify-center gap-2"
-                      >
-                        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add_circle_outline</mat-icon>
-                        <span>Add funds ({{ store.formatNgn(recommendedTopUp()) }})</span>
-                      </button>
-                    </div>
-                  }
-
-                  @if (showTopUpDrawer()) {
-                    <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
-                      <div class="flex items-center justify-between">
-                        <p class="text-[14px] font-bold text-[#111113]">Add funds to blimi Wallet</p>
-                        <button
-                          type="button"
-                          (click)="showTopUpDrawer.set(false)"
-                          class="text-[12px] font-semibold text-[#5E5E64]"
-                        >
-                          Close
-                        </button>
-                      </div>
-                      <div class="flex flex-wrap gap-2">
-                        @for (preset of topUpPresets(); track preset) {
-                          <button
-                            type="button"
-                            (click)="topUpAmount.set(preset)"
-                            class="min-h-[38px] px-3 rounded-[10px] border text-[13px] font-semibold tabular-nums"
-                            [class]="
-                              topUpAmount() === preset
-                                ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
-                                : 'bg-[#FAFAF7] border-[#E6E6DF] text-[#111113]'
-                            "
-                          >
-                            +{{ store.formatNgn(preset) }}
-                          </button>
-                        }
-                      </div>
+                <!-- Payment Method Selector: Kora Pay vs Wallet -->
+                <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
+                  <h3 class="text-[16px] font-bold text-[#111113]">Payment method</h3>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      (click)="paymentMethod.set('kora')"
+                      class="p-3.5 rounded-[14px] border text-left space-y-1"
+                      [class]="paymentMethod() === 'kora' ? 'bg-[#FEF6D8]/70 border-[#F5B800]' : 'bg-[#FAFAF7] border-[#E6E6DF]'"
+                    >
                       <div class="flex items-center gap-2">
-                        <label for="custom-topup" class="sr-only">Top up amount</label>
-                        <input
-                          id="custom-topup"
-                          type="number"
-                          [value]="topUpAmount()"
-                          (input)="onTopUpInput($event)"
-                          class="flex-1 h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] font-semibold text-[#111113] tabular-nums"
-                        />
-                        <button
-                          type="button"
-                          [disabled]="store.walletBusy()"
-                          (click)="submitTopUp()"
-                          class="h-11 px-5 rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold disabled:opacity-60"
-                        >
-                          {{ store.walletBusy() ? 'Adding...' : 'Add funds' }}
-                        </button>
+                        <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">credit_card</mat-icon>
+                        <span class="text-[13px] font-bold text-[#111113]">Kora Pay</span>
                       </div>
-                      @if (topUpError()) {
-                        <p class="text-[12px] font-semibold text-[#D64545]">{{ topUpError() }}</p>
-                      }
-                    </div>
+                      <p class="text-[11px] text-[#5E5E64]">Card, bank transfer, or USSD checkout.</p>
+                    </button>
+
+                    <button
+                      type="button"
+                      (click)="paymentMethod.set('wallet')"
+                      class="p-3.5 rounded-[14px] border text-left space-y-1"
+                      [class]="paymentMethod() === 'wallet' ? 'bg-[#FEF6D8]/70 border-[#F5B800]' : 'bg-[#FAFAF7] border-[#E6E6DF]'"
+                    >
+                      <div class="flex items-center gap-2">
+                        <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">account_balance_wallet</mat-icon>
+                        <span class="text-[13px] font-bold text-[#111113]">blimi Wallet</span>
+                      </div>
+                      <p class="text-[11px] text-[#5E5E64] tabular-nums">
+                        Available: {{ store.formatNgn(store.walletAvailableBalance()) }}
+                      </p>
+                    </button>
+                  </div>
+                  @if (paymentMethod() === 'wallet' && !hasSufficientBalance()) {
+                    <p class="text-[12px] font-semibold text-[#D64545]">
+                      Insufficient wallet balance. Switch to Kora Pay or fund your wallet first.
+                    </p>
                   }
                 </section>
 
@@ -306,34 +351,29 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 }
               </main>
 
-              <!-- Fixed Primary Confirm Bar -->
               <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E6DF] px-5 py-3.5 pb-safe">
                 <div class="max-w-2xl mx-auto flex items-center justify-between gap-3">
                   <div>
-                    <p class="text-[11px] font-semibold text-[#5E5E64]">Reserved from wallet</p>
+                    <p class="text-[11px] font-semibold text-[#5E5E64]">
+                      {{ paymentMethod() === 'wallet' ? 'blimi Wallet' : 'Kora Pay' }}
+                    </p>
                     <p class="text-[18px] font-extrabold text-[#111113] tabular-nums">
-                      {{ store.formatNgn(amt.totalAmount) }}
+                      @if (amt.totalAmount !== null) {
+                        {{ store.formatNgn(amt.totalAmount) }}
+                      } @else {
+                        Calculated on booking
+                      }
                     </p>
                   </div>
-                  @if (hasSufficientBalance()) {
-                    <button
-                      type="button"
-                      [disabled]="confirming()"
-                      (click)="confirmOrder()"
-                      class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
-                    >
-                      <span>{{ confirming() ? 'Confirming...' : 'Confirm Order' }}</span>
-                      <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">check_circle</mat-icon>
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      (click)="openTopUp()"
-                      class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
-                    >
-                      <span>Add funds to continue</span>
-                    </button>
-                  }
+                  <button
+                    type="button"
+                    [disabled]="confirming() || (paymentMethod() === 'wallet' && !hasSufficientBalance())"
+                    (click)="confirmOrder()"
+                    class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <span>{{ confirming() ? 'Processing...' : paymentMethod() === 'kora' ? 'Proceed to Payment' : 'Confirm Order' }}</span>
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">arrow_forward</mat-icon>
+                  </button>
                 </div>
               </div>
             }
@@ -354,8 +394,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
   `,
 })
 export class OrderSummaryPage {
+  readonly Math = Math;
   readonly store = inject(VokkoStore);
-  private readonly logistics = inject(LogisticsTrackingService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -370,11 +410,19 @@ export class OrderSummaryPage {
   });
   readonly amounts = computed(() => this.store.estimatedOrderAmounts(this.offerId()));
 
+  readonly fulfilmentMode = signal<FulfilmentMode>(
+    this.request()?.fulfilmentMode ??
+      (this.request()?.categoryId && this.store.isLaundryCategory(this.request()!.categoryId)
+        ? 'pickup_delivery'
+        : 'self_dropoff'),
+  );
+  readonly deliveryAddressId = signal<string>(
+    this.request()?.deliveryAddress?.id ?? this.request()?.address.id ?? '',
+  );
+  readonly paymentMethod = signal<'kora' | 'wallet'>('kora');
+
   readonly activeRecipient = signal<DeliveryRecipient | undefined>(this.request()?.deliveryRecipient);
   readonly editingRecipient = signal(false);
-  readonly showTopUpDrawer = signal(false);
-  readonly topUpAmount = signal(10000);
-  readonly topUpError = signal<string | null>(null);
   readonly orderError = signal<string | null>(null);
   readonly confirming = signal(false);
 
@@ -383,40 +431,53 @@ export class OrderSummaryPage {
     phone: new FormControl('', [Validators.required]),
   });
 
+  readonly totalItemsCount = computed(() =>
+    (this.request()?.selectedItems ?? []).reduce((s, i) => s + i.quantity, 0),
+  );
+
+  readonly groupedItems = computed(() => {
+    const items = this.request()?.selectedItems ?? [];
+    const order: {group: LaundryGenderGroup; label: string}[] = [
+      {group: 'women', label: 'Women'},
+      {group: 'men', label: 'Men'},
+      {group: 'shared', label: 'Shared'},
+    ];
+    return order
+      .map((sec) => ({
+        ...sec,
+        items: items
+          .filter((i) => (i.genderGroup ?? 'shared') === sec.group)
+          .map((item, idx) => ({key: `${item.serviceId}-${sec.group}-${idx}`, item})),
+      }))
+      .filter((sec) => sec.items.length > 0);
+  });
+
   readonly hasSufficientBalance = computed(() => {
     const amt = this.amounts();
-    if (!amt) return false;
+    if (!amt || amt.totalAmount === null) return false;
     return this.store.walletAvailableBalance() >= amt.totalAmount;
   });
-
-  readonly shortfall = computed(() => {
-    const amt = this.amounts();
-    if (!amt) return 0;
-    return Math.max(0, amt.totalAmount - this.store.walletAvailableBalance());
-  });
-
-  readonly recommendedTopUp = computed(() => {
-    const gap = this.shortfall();
-    return Math.max(5000, Math.ceil(gap / 1000) * 1000);
-  });
-
-  readonly topUpPresets = computed(() => {
-    const rec = this.recommendedTopUp();
-    return Array.from(new Set([rec, 5000, 15000, 30000])).sort((a, b) => a - b);
-  });
-
-  itemVariationText(item: SelectedOrderItem): string {
-    const svc = this.store.getService(item.serviceId);
-    const breakdown = getVariationBreakdown(item, svc?.variationGroup);
-    return breakdown.map((b) => `${b.label}: ${b.quantity}`).join(', ');
-  }
 
   constructor() {
     this.route.paramMap.subscribe((p) => {
       this.requestId.set(p.get('requestId') ?? '');
       this.offerId.set(p.get('offerId') ?? '');
-      this.activeRecipient.set(this.request()?.deliveryRecipient);
+      const req = this.request();
+      this.activeRecipient.set(req?.deliveryRecipient);
+      this.deliveryAddressId.set(req?.deliveryAddress?.id ?? req?.address.id ?? '');
     });
+  }
+
+  onDeliveryAddressChange(event: Event): void {
+    const id = (event.target as HTMLSelectElement | null)?.value ?? '';
+    this.deliveryAddressId.set(id);
+    this.store.updateBookingDraft({deliveryAddressId: id});
+  }
+
+  itemVariationText(item: SelectedOrderItem): string {
+    const svc = this.store.getService(item.serviceId);
+    const breakdown = getVariationBreakdown(item, svc?.variationGroup);
+    return breakdown.map((b) => `${b.label}: ${b.quantity}`).join(', ');
   }
 
   saveRecipient(): void {
@@ -435,30 +496,6 @@ export class OrderSummaryPage {
     this.editingRecipient.set(false);
   }
 
-  openTopUp(): void {
-    this.topUpAmount.set(this.recommendedTopUp());
-    this.topUpError.set(null);
-    this.showTopUpDrawer.set(true);
-  }
-
-  onTopUpInput(event: Event): void {
-    const val = Number((event.target as HTMLInputElement).value);
-    if (!Number.isNaN(val)) {
-      this.topUpAmount.set(val);
-    }
-  }
-
-  async submitTopUp(): Promise<void> {
-    this.topUpError.set(null);
-    const res = await this.store.topUpWallet(this.topUpAmount());
-    if (!res.ok) {
-      this.topUpError.set(res.error ?? 'Unable to add funds.');
-      return;
-    }
-    this.showTopUpDrawer.set(false);
-    this.orderError.set(null);
-  }
-
   async confirmOrder(): Promise<void> {
     const off = this.offer();
     const prov = this.provider();
@@ -466,21 +503,28 @@ export class OrderSummaryPage {
 
     this.confirming.set(true);
     this.orderError.set(null);
+    this.store.updateBookingDraft({fulfilmentMode: this.fulfilmentMode()});
 
     try {
-      const result = await this.store.confirmOrderFromOffer(off.id, this.activeRecipient());
+      const result = await this.store.confirmOrderFromOffer(
+        off.id,
+        this.activeRecipient(),
+        this.paymentMethod(),
+      );
       if (!result.ok || !result.booking) {
-        if (result.insufficientFunds) {
-          this.openTopUp();
-        }
         this.orderError.set(result.error ?? 'Could not confirm order.');
         return;
       }
 
       const booking = result.booking;
-      if (booking.pickupDeliveryIncluded) {
-        await this.logistics.requestDispatch(booking, prov, 'customer_to_provider');
-        await this.router.navigate(['/bookings', booking.id, 'track']);
+      if (this.paymentMethod() === 'kora') {
+        if (result.paymentUrl) {
+          window.location.assign(result.paymentUrl);
+          return;
+        }
+        await this.router.navigate(['/checkout', booking.id], {
+          queryParams: result.paymentReference ? {ref: result.paymentReference} : undefined,
+        });
         return;
       }
 

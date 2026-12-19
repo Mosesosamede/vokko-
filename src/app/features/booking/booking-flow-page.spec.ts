@@ -421,6 +421,15 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
       .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
     httpMock.expectOne(url('/customer/services')).flush([]);
 
+    // Safe GET requests automatically retry once after 600ms on transient 503 errors
+    await new Promise((r) => setTimeout(r, 650));
+    httpMock
+      .expectOne(url('/customer/categories'))
+      .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+    httpMock
+      .expectOne((req) => req.url === url('/customer/products'))
+      .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+
     await new Promise((r) => setTimeout(r, 0));
     expect(store.catalogueStatus()).toBe('error');
 

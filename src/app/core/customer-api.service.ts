@@ -7,8 +7,12 @@ import {
   AppwriteRow,
   BookOrderDto,
   CancelBookingDto,
+  CancelDispatchDto,
   CancelOrderDto,
+  ConfirmDeliveryDto,
+  ConfirmPickupDto,
   CreateAddressDto,
+  CreateDispatchDto,
   CreateOrderDto,
   CreateReviewDto,
   CreateSignedDownloadDto,
@@ -19,6 +23,7 @@ import {
   DELETECustomerNotificationsDevicesResponse,
   FlagReviewDto,
   ForgotPasswordDto,
+  FundLogisticsAllocationDto,
   GETCustomerAddressesResponse,
   GETCustomerAuthMeResponse,
   GETCustomerBookingsBookingIdResponse,
@@ -31,6 +36,9 @@ import {
   GETCustomerOrdersOrderIdMatchesResponse,
   GETCustomerOrdersOrderIdResponse,
   GETCustomerOrdersResponse,
+  GETCustomerPaymentsBanksResponse,
+  GETCustomerPaymentsResponse,
+  GETCustomerPaymentsVerifyReferenceResponse,
   GETCustomerProductsProductIdResponse,
   GETCustomerProductsResponse,
   GETCustomerProfileBookingHistoryResponse,
@@ -38,8 +46,14 @@ import {
   GETCustomerProvidersProviderIdResponse,
   GETCustomerReviewsResponse,
   GETCustomerServicesResponse,
+  GETCustomerTrackingBookingsBookingIdResponse,
+  GETCustomerWalletRefundsResponse,
+  GETCustomerWalletResponse,
+  GETCustomerWalletTransactionsResponse,
   GETHealthResponse,
   GETNotificationsFirebaseConfigResponse,
+  InitBookingPaymentDto,
+  InitWalletFundingPaymentDto,
   LoginDto,
   OpenDisputeDto,
   PATCHCustomerAddressesAddressIdResponse,
@@ -57,12 +71,20 @@ import {
   POSTCustomerAuthVerifyPhoneResponse,
   POSTCustomerBookingsBookingIdCancelResponse,
   POSTCustomerBookingsBookingIdDisputesResponse,
+  POSTCustomerLogisticsAllocationsFundResponse,
+  POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse,
+  POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse,
+  POSTCustomerLogisticsDispatchesDispatchIdCancelResponse,
+  POSTCustomerLogisticsDispatchesResponse,
+  POSTCustomerLogisticsQuotesResponse,
   POSTCustomerNotificationsDevicesResponse,
   POSTCustomerNotificationsTestPushResponse,
   POSTCustomerOrdersOrderIdBookResponse,
   POSTCustomerOrdersOrderIdCancelResponse,
   POSTCustomerOrdersOrderIdMatchesRefreshResponse,
   POSTCustomerOrdersResponse,
+  POSTCustomerPaymentsBookingsBookingIdInitializeResponse,
+  POSTCustomerPaymentsFundWalletResponse,
   POSTCustomerReviewsResponse,
   POSTCustomerReviewsReviewIdReportResponse,
   POSTCustomerStorageSignedDownloadResponse,
@@ -70,6 +92,7 @@ import {
   RefreshSessionDto,
   RegisterDeviceTokenDto,
   RemoveDeviceTokenDto,
+  RequestLogisticsQuoteDto,
   ResetPasswordDto,
   SendTestPushDto,
   UpdateAddressDto,
@@ -78,6 +101,22 @@ import {
   VerifyEmailOtpDto,
   VerifyPhoneOtpDto,
 } from './customer-api.models';
+
+/** Ensure any externally supplied redirect/checkout/tracking URL strictly uses https: (or http: only on localhost). */
+export function sanitizeExternalHttpsUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export class CustomerApiError extends Error {
   readonly apiError: ApiErrorResponse;
@@ -224,10 +263,15 @@ export class CustomerApiService {
       query?: Record<string, string | number | boolean | undefined>;
       auth?: boolean;
       retryOn401?: boolean;
+      retriesLeft?: number;
+      timeoutMs?: number;
     },
   ): Promise<T> {
     const withAuth = options?.auth ?? true;
     const retryOn401 = options?.retryOn401 ?? true;
+    const isSafeGet = method === 'GET';
+    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
+    const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
     const headers = this.buildHeaders(withAuth);
     const params = this.toHttpParams(options?.query);
     const url = resolveVokkoApiUrl(path);
@@ -239,8 +283,8 @@ export class CustomerApiService {
         headers,
         params,
       });
-      // Apply client timeout on safe read requests; never silently retry transactional POST mutations.
-      return await firstValueFrom(method === 'GET' ? req$.pipe(timeout(15000)) : req$);
+      // Apply client timeout; never silently retry transactional POST/PATCH/DELETE mutations.
+      return await firstValueFrom(req$.pipe(timeout(timeoutMs)));
     } catch (err: unknown) {
       const apiErr = extractApiError(err, path);
       if (withAuth && retryOn401 && apiErr.statusCode === 401 && this._refreshToken()) {
@@ -248,6 +292,16 @@ export class CustomerApiService {
         if (refreshed) {
           return this.request<T>(method, path, {...options, retryOn401: false});
         }
+      }
+      const isTransient =
+        apiErr.statusCode === 0 ||
+        apiErr.statusCode === 408 ||
+        apiErr.statusCode === 502 ||
+        apiErr.statusCode === 503 ||
+        apiErr.statusCode === 504;
+      if (isSafeGet && retriesLeft > 0 && isTransient) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return this.request<T>(method, path, {...options, retriesLeft: retriesLeft - 1});
       }
       this.lastError.set(apiErr);
       throw new CustomerApiError(apiErr);
@@ -669,6 +723,144 @@ export class CustomerApiService {
       'POST',
       `/api/v1/customer/reviews/${encodeURIComponent(reviewId)}/report`,
       {body: dto},
+    );
+  }
+
+  // ==========================================================================
+  // Customer Wallet (/api/v1/customer/wallet*)
+  // ==========================================================================
+  getWallet(): Promise<GETCustomerWalletResponse> {
+    return this.request<GETCustomerWalletResponse>('GET', '/api/v1/customer/wallet');
+  }
+
+  listWalletTransactions(): Promise<GETCustomerWalletTransactionsResponse> {
+    return this.request<GETCustomerWalletTransactionsResponse>(
+      'GET',
+      '/api/v1/customer/wallet/transactions',
+    );
+  }
+
+  listWalletRefunds(): Promise<GETCustomerWalletRefundsResponse> {
+    return this.request<GETCustomerWalletRefundsResponse>(
+      'GET',
+      '/api/v1/customer/wallet/refunds',
+    );
+  }
+
+  // ==========================================================================
+  // Customer Payments & Kora Pay (/api/v1/customer/payments*)
+  // ==========================================================================
+  initializeBookingPayment(
+    bookingId: string,
+    dto: InitBookingPaymentDto,
+  ): Promise<POSTCustomerPaymentsBookingsBookingIdInitializeResponse> {
+    return this.request<POSTCustomerPaymentsBookingsBookingIdInitializeResponse>(
+      'POST',
+      `/api/v1/customer/payments/bookings/${encodeURIComponent(bookingId)}/initialize`,
+      {body: dto},
+    );
+  }
+
+  initializeWalletFunding(
+    dto: InitWalletFundingPaymentDto,
+  ): Promise<POSTCustomerPaymentsFundWalletResponse> {
+    return this.request<POSTCustomerPaymentsFundWalletResponse>(
+      'POST',
+      '/api/v1/customer/payments/fund-wallet',
+      {body: dto},
+    );
+  }
+
+  verifyPayment(reference: string): Promise<GETCustomerPaymentsVerifyReferenceResponse> {
+    return this.request<GETCustomerPaymentsVerifyReferenceResponse>(
+      'GET',
+      `/api/v1/customer/payments/verify/${encodeURIComponent(reference)}`,
+    );
+  }
+
+  listBanks(countryCode = 'NG'): Promise<GETCustomerPaymentsBanksResponse> {
+    return this.request<GETCustomerPaymentsBanksResponse>('GET', '/api/v1/customer/payments/banks', {
+      query: {countryCode},
+    });
+  }
+
+  listPayments(): Promise<GETCustomerPaymentsResponse> {
+    return this.request<GETCustomerPaymentsResponse>('GET', '/api/v1/customer/payments');
+  }
+
+  // ==========================================================================
+  // Customer Logistics (/api/v1/customer/logistics*)
+  // ==========================================================================
+  requestLogisticsQuotes(
+    dto: RequestLogisticsQuoteDto,
+  ): Promise<POSTCustomerLogisticsQuotesResponse> {
+    return this.request<POSTCustomerLogisticsQuotesResponse>(
+      'POST',
+      '/api/v1/customer/logistics/quotes',
+      {body: dto},
+    );
+  }
+
+  fundLogisticsAllocation(
+    dto: FundLogisticsAllocationDto,
+  ): Promise<POSTCustomerLogisticsAllocationsFundResponse> {
+    return this.request<POSTCustomerLogisticsAllocationsFundResponse>(
+      'POST',
+      '/api/v1/customer/logistics/allocations/fund',
+      {body: dto},
+    );
+  }
+
+  createLogisticsDispatch(
+    dto: CreateDispatchDto,
+  ): Promise<POSTCustomerLogisticsDispatchesResponse> {
+    return this.request<POSTCustomerLogisticsDispatchesResponse>(
+      'POST',
+      '/api/v1/customer/logistics/dispatches',
+      {body: dto},
+    );
+  }
+
+  confirmLogisticsPickup(
+    bookingId: string,
+    dto: ConfirmPickupDto = {},
+  ): Promise<POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse> {
+    return this.request<POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse>(
+      'POST',
+      `/api/v1/customer/logistics/bookings/${encodeURIComponent(bookingId)}/confirm-pickup`,
+      {body: dto},
+    );
+  }
+
+  confirmLogisticsDelivery(
+    bookingId: string,
+    dto: ConfirmDeliveryDto = {},
+  ): Promise<POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse> {
+    return this.request<POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse>(
+      'POST',
+      `/api/v1/customer/logistics/bookings/${encodeURIComponent(bookingId)}/confirm-delivery`,
+      {body: dto},
+    );
+  }
+
+  cancelLogisticsDispatch(
+    dispatchId: string,
+    dto: CancelDispatchDto,
+  ): Promise<POSTCustomerLogisticsDispatchesDispatchIdCancelResponse> {
+    return this.request<POSTCustomerLogisticsDispatchesDispatchIdCancelResponse>(
+      'POST',
+      `/api/v1/customer/logistics/dispatches/${encodeURIComponent(dispatchId)}/cancel`,
+      {body: dto},
+    );
+  }
+
+  // ==========================================================================
+  // Customer Tracking (/api/v1/customer/tracking*)
+  // ==========================================================================
+  trackBooking(bookingId: string): Promise<GETCustomerTrackingBookingsBookingIdResponse> {
+    return this.request<GETCustomerTrackingBookingsBookingIdResponse>(
+      'GET',
+      `/api/v1/customer/tracking/bookings/${encodeURIComponent(bookingId)}`,
     );
   }
 

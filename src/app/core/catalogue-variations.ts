@@ -238,6 +238,14 @@ export function buildOrderItemNotes(
   variationGroup?: ItemVariationGroup,
 ): string | undefined {
   const parts: string[] = [];
+  if (item.serviceGroupLabel?.trim()) {
+    parts.push(`Service: ${item.serviceGroupLabel.trim()}`);
+  }
+  if (item.genderGroup) {
+    const groupTitle =
+      item.genderGroup === 'men' ? 'Men' : item.genderGroup === 'women' ? 'Women' : 'Shared';
+    parts.push(`Section: ${groupTitle}`);
+  }
   const breakdown = getVariationBreakdown(item, variationGroup);
   if (breakdown.length > 0) {
     const groupLabel = variationGroup?.label ?? 'Variations';

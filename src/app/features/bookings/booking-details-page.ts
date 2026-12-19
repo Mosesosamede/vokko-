@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, OnInit, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
@@ -34,7 +34,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   <h2 class="text-[20px] font-bold text-[#111113] mt-0.5">{{ bk.serviceName }}</h2>
                 </div>
                 <span class="text-[13px] font-bold text-[#8A5E00] capitalize">
-                  {{ bk.status.replace('_', ' ') }}
+                  {{ (bk.backendStatus || bk.status).replaceAll('_', ' ') }}
                 </span>
               </div>
 
@@ -486,7 +486,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
     </div>
   `,
 })
-export class BookingDetailsPage {
+export class BookingDetailsPage implements OnInit {
   readonly store = inject(VokkoStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -517,8 +517,19 @@ export class BookingDetailsPage {
 
   constructor() {
     this.route.paramMap.subscribe((p) => {
-      this.bookingId.set(p.get('bookingId') ?? '');
+      const id = p.get('bookingId') ?? '';
+      this.bookingId.set(id);
+      if (id) {
+        void this.store.refreshBookingFromBackend(id);
+      }
     });
+  }
+
+  ngOnInit(): void {
+    const id = this.bookingId();
+    if (id) {
+      void this.store.refreshBookingFromBackend(id);
+    }
   }
 
   openCancelModal(): void {

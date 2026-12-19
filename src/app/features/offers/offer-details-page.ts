@@ -67,16 +67,51 @@ import {VokkoHeader} from '../../shared/vokko-header';
 
                 <div class="flex items-center justify-between gap-4">
                   <div>
-                    <p class="text-[12px] font-semibold text-[#5E5E64]">Service offered</p>
+                    <p class="text-[12px] font-semibold text-[#5E5E64]">Service requested</p>
                     <p class="text-[16px] font-bold text-[#111113] mt-0.5">{{ req.serviceName }}</p>
                   </div>
                   <div class="text-right">
-                    <p class="text-[12px] font-semibold text-[#5E5E64]">Agreed price</p>
+                    <p class="text-[12px] font-semibold text-[#5E5E64]">
+                      {{ off.estimatedTotalKobo !== undefined ? 'Estimated total' : 'Provider subtotal' }}
+                    </p>
                     <p class="text-[24px] font-extrabold text-[#8A5E00] tabular-nums mt-0.5">
-                      {{ store.formatNgn(off.proposedPrice) }}
+                      {{ store.formatNgn(off.estimatedTotalKobo ? Math.round(off.estimatedTotalKobo / 100) : off.proposedPrice) }}
                     </p>
                   </div>
                 </div>
+
+                @if (off.lineItems && off.lineItems.length > 0) {
+                  <div class="pt-3 border-t border-[#E6E6DF] space-y-2">
+                    <p class="text-[12px] font-semibold text-[#5E5E64]">Provider itemized pricing</p>
+                    @for (line of off.lineItems; track line.productId + '-' + (line.serviceOperation ?? '')) {
+                      <div class="flex items-center justify-between gap-3 text-[13px]">
+                        <div class="min-w-0">
+                          <p class="font-semibold text-[#111113] truncate">{{ line.productName }}</p>
+                          <p class="text-[11px] text-[#5E5E64] tabular-nums">
+                            {{ store.formatNgn(Math.round(line.unitPriceKobo / 100)) }} × {{ line.quantity }}
+                          </p>
+                        </div>
+                        <span class="font-bold text-[#111113] tabular-nums shrink-0">
+                          {{ store.formatNgn(Math.round(line.lineTotalKobo / 100)) }}
+                        </span>
+                      </div>
+                    }
+                    <div class="pt-2 border-t border-[#E6E6DF]/70 space-y-1 text-[13px]">
+                      @if (off.subtotalKobo !== undefined) {
+                        <div class="flex justify-between">
+                          <span class="text-[#5E5E64]">Provider subtotal</span>
+                          <span class="font-semibold tabular-nums">{{ store.formatNgn(Math.round(off.subtotalKobo / 100)) }}</span>
+                        </div>
+                      }
+                      @if (off.platformFeeKobo !== undefined) {
+                        <div class="flex justify-between">
+                          <span class="text-[#5E5E64]">Vokko platform fee</span>
+                          <span class="font-semibold tabular-nums">{{ store.formatNgn(Math.round(off.platformFeeKobo / 100)) }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
               </section>
 
               <!-- Customer's Selected Service Details -->
@@ -124,19 +159,8 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </div>
               </section>
 
-              <!-- Quiet Counteroffer Option (for non-itemized negotiation flows only) -->
               <div class="flex items-center justify-between px-1">
-                @if (!req.selectedItems?.length) {
-                  <a
-                    [routerLink]="['/requests', req.id, 'offers', off.id, 'counter']"
-                    class="text-[13px] font-semibold text-[#8A5E00] hover:underline inline-flex items-center gap-1"
-                  >
-                    <mat-icon class="!text-[16px] !w-4 !h-4">tune</mat-icon>
-                    <span>Propose a different price (Counteroffer)</span>
-                  </a>
-                } @else {
-                  <span class="text-[12px] text-[#5E5E64]">Price calculated from provider item rates</span>
-                }
+                <span class="text-[12px] text-[#5E5E64]">Prices are set from provider catalogue rates</span>
                 <a
                   [routerLink]="['/providers', prov.id]"
                   class="text-[13px] font-semibold text-[#5E5E64] hover:text-[#111113]"
@@ -177,6 +201,7 @@ export class OfferDetailsPage {
   readonly store = inject(VokkoStore);
   private readonly route = inject(ActivatedRoute);
 
+  readonly Math = Math;
   readonly requestId = signal(this.route.snapshot.paramMap.get('requestId') ?? '');
   readonly offerId = signal(this.route.snapshot.paramMap.get('offerId') ?? '');
   readonly showCallModal = signal(false);
