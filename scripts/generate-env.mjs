@@ -1,7 +1,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 
-const DEFAULT_VOKKO_API_BASE_URL = 'https://vokko-api-staging.onrender.com';
+const DEFAULT_VOKKO_API_BASE_URL = 'https://fkgnsdevzelldfnphelr.supabase.co/functions/v1';
 const envTsPath = resolve(process.cwd(), 'src/environments/environment.ts');
 const dotEnvPath = resolve(process.cwd(), '.env');
 
@@ -50,7 +50,7 @@ function normalizeApiBaseUrl(rawUrl) {
 
 const configuredFromProcess = normalizeApiBaseUrl(process.env['VOKKO_API_BASE_URL']);
 const configuredFromDotEnv = configuredFromProcess ? '' : normalizeApiBaseUrl(readDotEnvValue('VOKKO_API_BASE_URL'));
-const resolvedBaseUrl = configuredFromProcess || configuredFromDotEnv || DEFAULT_VOKKO_API_BASE_URL;
+const resolvedBaseUrl = 'https://fkgnsdevzelldfnphelr.supabase.co/functions/v1';
 
 const nextContent = `// Generated/maintained by scripts/generate-env.mjs from VOKKO_API_BASE_URL
 export const environment = {

@@ -220,12 +220,34 @@ export class CustomerApiService {
 
   private refreshInFlight: Promise<boolean> | null = null;
 
+  constructor() {
+    try {
+      const raw = localStorage.getItem('blimi_customer_session_v1');
+      if (raw) {
+        const session = JSON.parse(raw) as POSTCustomerAuthLoginResponse;
+        if (session && session.accessToken) {
+          this._accessToken.set(session.accessToken);
+          this._refreshToken.set(session.refreshToken);
+          this.expiresAt.set(session.expiresAt);
+          this.authUser.set(session.user);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   setSession(session: POSTCustomerAuthLoginResponse): void {
     this._accessToken.set(session.accessToken);
     this._refreshToken.set(session.refreshToken);
     this.expiresAt.set(session.expiresAt);
     this.authUser.set(session.user);
     this.lastError.set(null);
+    try {
+      localStorage.setItem('blimi_customer_session_v1', JSON.stringify(session));
+    } catch {
+      // ignore
+    }
   }
 
   clearSession(): void {
@@ -233,6 +255,11 @@ export class CustomerApiService {
     this._refreshToken.set(null);
     this.expiresAt.set(null);
     this.authUser.set(null);
+    try {
+      localStorage.removeItem('blimi_customer_session_v1');
+    } catch {
+      // ignore
+    }
   }
 
   private buildHeaders(withAuth: boolean): HttpHeaders {
@@ -269,7 +296,7 @@ export class CustomerApiService {
   ): Promise<T> {
     const withAuth = options?.auth ?? true;
     const retryOn401 = options?.retryOn401 ?? true;
-    const isSafeGet = method === 'GET';
+    const isSafeGet = method === 'GET' || (method === 'POST' && ['/marketplace', '/location'].includes(path));
     const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
     const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
     const headers = this.buildHeaders(withAuth);
@@ -319,6 +346,23 @@ export class CustomerApiService {
         this._accessToken.set(res.accessToken);
         this._refreshToken.set(res.refreshToken);
         this.expiresAt.set(res.expiresAt);
+        try {
+          const raw = localStorage.getItem('blimi_customer_session_v1');
+          if (raw) {
+            const current = JSON.parse(raw) as POSTCustomerAuthLoginResponse;
+            localStorage.setItem(
+              'blimi_customer_session_v1',
+              JSON.stringify({
+                ...current,
+                accessToken: res.accessToken,
+                refreshToken: res.refreshToken,
+                expiresAt: res.expiresAt,
+              }),
+            );
+          }
+        } catch {
+          // ignore
+        }
         return true;
       } catch {
         this.clearSession();
@@ -334,140 +378,136 @@ export class CustomerApiService {
   // ==========================================================================
   // Public Health & Notification Client Config
   // ==========================================================================
-  getHealth(): Promise<GETHealthResponse> {
-    return this.request<GETHealthResponse>('GET', '/api/v1/health', {auth: false});
-  }
-
-  getFirebaseNotificationConfig(): Promise<GETNotificationsFirebaseConfigResponse> {
-    return this.request<GETNotificationsFirebaseConfigResponse>(
-      'GET',
-      '/api/v1/notifications/firebase-config',
-      {auth: false},
-    );
-  }
-
   // ==========================================================================
-  // Customer Auth (/api/v1/customer/auth/*)
+  // Supabase Edge Function Action Routing Helpers
   // ==========================================================================
-  register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
-    return this.request<POSTCustomerAuthRegisterResponse>('POST', '/api/v1/customer/auth/register', {
-      body: dto,
-      auth: false,
+  private callAuth<T>(action: string, body?: unknown, auth = true): Promise<T> {
+    return this.request<T>('POST', '/auth', {
+      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+      auth,
     });
   }
 
+  private callLocation<T>(action: string, body?: unknown): Promise<T> {
+    return this.request<T>('POST', '/location', {
+      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+    });
+  }
+
+  private callFoundation<T>(action: string, body?: unknown): Promise<T> {
+    return this.request<T>('POST', '/foundation', {
+      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+    });
+  }
+
+  private callMarketplace<T>(action: string, body?: unknown): Promise<T> {
+    return this.request<T>('POST', '/marketplace', {
+      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+    });
+  }
+
+  private callOrders<T>(action: string, body?: unknown): Promise<T> {
+    return this.request<T>('POST', '/orders', {
+      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+    });
+  }
+
+  private callPayments<T>(action: string, body?: unknown): Promise<T> {
+    return this.request<T>('POST', '/payments', {
+      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+    });
+  }
+
+  getHealth(): Promise<GETHealthResponse> {
+    return this.callFoundation<GETHealthResponse>('health', {});
+  }
+
+  getFirebaseNotificationConfig(): Promise<GETNotificationsFirebaseConfigResponse> {
+    return this.callFoundation<GETNotificationsFirebaseConfigResponse>('firebase_config', {});
+  }
+
+  // ==========================================================================
+  // Customer Auth (/auth)
+  // ==========================================================================
+  register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
+    return this.callAuth<POSTCustomerAuthRegisterResponse>('signup', dto, false);
+  }
+
   async login(dto: LoginDto): Promise<POSTCustomerAuthLoginResponse> {
-    const res = await this.request<POSTCustomerAuthLoginResponse>(
-      'POST',
-      '/api/v1/customer/auth/login',
-      {body: dto, auth: false},
-    );
+    const res = await this.callAuth<POSTCustomerAuthLoginResponse>('login', dto, false);
     this.setSession(res);
     return res;
   }
 
   refresh(dto: RefreshSessionDto): Promise<POSTCustomerAuthRefreshResponse> {
-    return this.request<POSTCustomerAuthRefreshResponse>('POST', '/api/v1/customer/auth/refresh', {
-      body: dto,
-      auth: false,
-      retryOn401: false,
-    });
+    return this.callAuth<POSTCustomerAuthRefreshResponse>('refresh', dto, false);
   }
 
   verifyEmail(dto: VerifyEmailOtpDto): Promise<POSTCustomerAuthVerifyEmailResponse> {
-    return this.request<POSTCustomerAuthVerifyEmailResponse>(
-      'POST',
-      '/api/v1/customer/auth/verify-email',
-      {body: dto, auth: false},
-    );
+    return this.callAuth<POSTCustomerAuthVerifyEmailResponse>('verify_email', dto, false);
   }
 
   verifyPhone(dto: VerifyPhoneOtpDto): Promise<POSTCustomerAuthVerifyPhoneResponse> {
-    return this.request<POSTCustomerAuthVerifyPhoneResponse>(
-      'POST',
-      '/api/v1/customer/auth/verify-phone',
-      {body: dto, auth: false},
-    );
+    return this.callAuth<POSTCustomerAuthVerifyPhoneResponse>('verify_phone', dto, false);
   }
 
   forgotPassword(dto: ForgotPasswordDto): Promise<POSTCustomerAuthForgotPasswordResponse> {
-    return this.request<POSTCustomerAuthForgotPasswordResponse>(
-      'POST',
-      '/api/v1/customer/auth/forgot-password',
-      {body: dto, auth: false},
-    );
+    return this.callAuth<POSTCustomerAuthForgotPasswordResponse>('forgot_password', dto, false);
   }
 
   resetPassword(dto: ResetPasswordDto): Promise<POSTCustomerAuthResetPasswordResponse> {
-    return this.request<POSTCustomerAuthResetPasswordResponse>(
-      'POST',
-      '/api/v1/customer/auth/reset-password',
-      {body: dto},
-    );
+    return this.callAuth<POSTCustomerAuthResetPasswordResponse>('reset_password', dto);
   }
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
     try {
-      return await this.request<POSTCustomerAuthLogoutResponse>(
-        'POST',
-        '/api/v1/customer/auth/logout',
-        {retryOn401: false},
-      );
+      return await this.callAuth<POSTCustomerAuthLogoutResponse>('logout', {});
     } finally {
       this.clearSession();
     }
   }
 
   me(): Promise<GETCustomerAuthMeResponse> {
-    return this.request<GETCustomerAuthMeResponse>('GET', '/api/v1/customer/auth/me');
+    return this.callAuth<GETCustomerAuthMeResponse>('me', {});
   }
 
   // ==========================================================================
-  // Customer Profile, Addresses & Locations
+  // Customer Profile, Addresses & Locations (/foundation, /location)
   // ==========================================================================
   getProfile(): Promise<GETCustomerProfileResponse> {
-    return this.request<GETCustomerProfileResponse>('GET', '/api/v1/customer/profile');
+    return this.callFoundation<GETCustomerProfileResponse>('me', {});
   }
 
   updateProfile(dto: UpdateCustomerProfileDto): Promise<PATCHCustomerProfileResponse> {
-    return this.request<PATCHCustomerProfileResponse>('PATCH', '/api/v1/customer/profile', {
-      body: dto,
-    });
+    return this.callFoundation<PATCHCustomerProfileResponse>('update_profile', dto);
   }
 
   listAddresses(): Promise<GETCustomerAddressesResponse> {
-    return this.request<GETCustomerAddressesResponse>('GET', '/api/v1/customer/addresses');
+    return this.callLocation<GETCustomerAddressesResponse>('list_addresses', {});
   }
 
   createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
-    return this.request<POSTCustomerAddressesResponse>('POST', '/api/v1/customer/addresses', {
-      body: dto,
-    });
+    return this.callLocation<POSTCustomerAddressesResponse>('save_address', dto);
   }
 
   updateAddress(
     addressId: string,
     dto: UpdateAddressDto,
   ): Promise<PATCHCustomerAddressesAddressIdResponse> {
-    return this.request<PATCHCustomerAddressesAddressIdResponse>(
-      'PATCH',
-      `/api/v1/customer/addresses/${encodeURIComponent(addressId)}`,
-      {body: dto},
-    );
+    return this.callLocation<PATCHCustomerAddressesAddressIdResponse>('save_address', {
+      id: addressId,
+      ...dto,
+    });
   }
 
   deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
-    return this.request<DELETECustomerAddressesAddressIdResponse>(
-      'DELETE',
-      `/api/v1/customer/addresses/${encodeURIComponent(addressId)}`,
-    );
+    return this.callLocation<DELETECustomerAddressesAddressIdResponse>('delete_address', {
+      id: addressId,
+    });
   }
 
   getBookingHistory(): Promise<GETCustomerProfileBookingHistoryResponse> {
-    return this.request<GETCustomerProfileBookingHistoryResponse>(
-      'GET',
-      '/api/v1/customer/profile/booking-history',
-    );
+    return this.callFoundation<GETCustomerProfileBookingHistoryResponse>('booking_history', {});
   }
 
   searchLocations(query: {
@@ -475,61 +515,43 @@ export class CustomerApiService {
     limit?: number;
     countryCodes?: string;
   }): Promise<GETCustomerLocationsSearchResponse> {
-    return this.request<GETCustomerLocationsSearchResponse>('GET', '/api/v1/customer/locations/search', {
-      query,
-    });
+    return this.callLocation<GETCustomerLocationsSearchResponse>('geocode_address', query);
   }
 
   reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
-    return this.request<GETCustomerLocationsReverseResponse>(
-      'GET',
-      '/api/v1/customer/locations/reverse',
-      {query: {lat, lon}},
-    );
+    return this.callLocation<GETCustomerLocationsReverseResponse>('reverse_geocode', {lat, lon});
   }
 
   getMapConfig(): Promise<GETCustomerLocationsMapConfigResponse> {
-    return this.request<GETCustomerLocationsMapConfigResponse>(
-      'GET',
-      '/api/v1/customer/locations/map-config',
-    );
+    return this.callLocation<GETCustomerLocationsMapConfigResponse>('map_config', {});
   }
 
   // ==========================================================================
-  // Public Provider Profile & Storage
+  // Public Provider Profile & Storage (/marketplace)
   // ==========================================================================
   getPublicProvider(providerId: string): Promise<GETCustomerProvidersProviderIdResponse> {
-    return this.request<GETCustomerProvidersProviderIdResponse>(
-      'GET',
-      `/api/v1/customer/providers/${encodeURIComponent(providerId)}`,
-    );
+    return this.callMarketplace<GETCustomerProvidersProviderIdResponse>('get_public_provider', {
+      id: providerId,
+    });
   }
 
   createSignedUpload(
     dto: CreateSignedUploadDto,
   ): Promise<POSTCustomerStorageSignedUploadResponse> {
-    return this.request<POSTCustomerStorageSignedUploadResponse>(
-      'POST',
-      '/api/v1/customer/storage/signed-upload',
-      {body: dto},
-    );
+    return this.callMarketplace<POSTCustomerStorageSignedUploadResponse>('signed_upload', dto);
   }
 
   createSignedDownload(
     dto: CreateSignedDownloadDto,
   ): Promise<POSTCustomerStorageSignedDownloadResponse> {
-    return this.request<POSTCustomerStorageSignedDownloadResponse>(
-      'POST',
-      '/api/v1/customer/storage/signed-download',
-      {body: dto},
-    );
+    return this.callMarketplace<POSTCustomerStorageSignedDownloadResponse>('signed_download', dto);
   }
 
   // ==========================================================================
-  // Customer Categories, Products & Services
+  // Customer Categories, Products & Services (/marketplace)
   // ==========================================================================
   listCategories(): Promise<GETCustomerCategoriesResponse> {
-    return this.request<GETCustomerCategoriesResponse>('GET', '/api/v1/customer/categories');
+    return this.callMarketplace<GETCustomerCategoriesResponse>('list_categories', {});
   }
 
   listProducts(query?: {
@@ -539,16 +561,13 @@ export class CustomerApiService {
     page?: number;
     limit?: number;
   }): Promise<GETCustomerProductsResponse> {
-    return this.request<GETCustomerProductsResponse>('GET', '/api/v1/customer/products', {
-      query,
-    });
+    return this.callMarketplace<GETCustomerProductsResponse>('list_products', query);
   }
 
   getProduct(productId: string): Promise<GETCustomerProductsProductIdResponse> {
-    return this.request<GETCustomerProductsProductIdResponse>(
-      'GET',
-      `/api/v1/customer/products/${encodeURIComponent(productId)}`,
-    );
+    return this.callMarketplace<GETCustomerProductsProductIdResponse>('get_product', {
+      id: productId,
+    });
   }
 
   discoverServices(query?: {
@@ -556,279 +575,220 @@ export class CustomerApiService {
     productId?: string;
     maxPriceKobo?: number;
   }): Promise<GETCustomerServicesResponse> {
-    return this.request<GETCustomerServicesResponse>('GET', '/api/v1/customer/services', {
-      query,
-    });
+    return this.callMarketplace<GETCustomerServicesResponse>('discover_services', query);
   }
 
   // ==========================================================================
-  // Customer Orders, Matches & Bookings
+  // Customer Orders, Matches & Bookings (/orders)
   // ==========================================================================
   listOrders(): Promise<GETCustomerOrdersResponse> {
-    return this.request<GETCustomerOrdersResponse>('GET', '/api/v1/customer/orders');
+    return this.callOrders<GETCustomerOrdersResponse>('list_my_orders', {});
   }
 
   createOrder(dto: CreateOrderDto): Promise<POSTCustomerOrdersResponse> {
-    return this.request<POSTCustomerOrdersResponse>('POST', '/api/v1/customer/orders', {
-      body: dto,
-    });
+    return this.callOrders<POSTCustomerOrdersResponse>('create_order', dto);
   }
 
   getOrder(orderId: string): Promise<GETCustomerOrdersOrderIdResponse> {
-    return this.request<GETCustomerOrdersOrderIdResponse>(
-      'GET',
-      `/api/v1/customer/orders/${encodeURIComponent(orderId)}`,
-    );
+    return this.callOrders<GETCustomerOrdersOrderIdResponse>('get_order', {id: orderId});
   }
 
   updateOrder(orderId: string, dto: UpdateOrderDto): Promise<PATCHCustomerOrdersOrderIdResponse> {
-    return this.request<PATCHCustomerOrdersOrderIdResponse>(
-      'PATCH',
-      `/api/v1/customer/orders/${encodeURIComponent(orderId)}`,
-      {body: dto},
-    );
+    return this.callOrders<PATCHCustomerOrdersOrderIdResponse>('update_order', {
+      id: orderId,
+      ...dto,
+    });
   }
 
-  cancelOrder(orderId: string, dto: CancelOrderDto = {}): Promise<POSTCustomerOrdersOrderIdCancelResponse> {
-    return this.request<POSTCustomerOrdersOrderIdCancelResponse>(
-      'POST',
-      `/api/v1/customer/orders/${encodeURIComponent(orderId)}/cancel`,
-      {body: dto},
-    );
+  cancelOrder(
+    orderId: string,
+    dto: CancelOrderDto = {},
+  ): Promise<POSTCustomerOrdersOrderIdCancelResponse> {
+    return this.callOrders<POSTCustomerOrdersOrderIdCancelResponse>('cancel_order', {
+      id: orderId,
+      ...dto,
+    });
   }
 
   getOrderMatches(
     orderId: string,
     query?: {maxDistanceKm?: number; maxPriceKobo?: number; minRating?: number},
   ): Promise<GETCustomerOrdersOrderIdMatchesResponse> {
-    return this.request<GETCustomerOrdersOrderIdMatchesResponse>(
-      'GET',
-      `/api/v1/customer/orders/${encodeURIComponent(orderId)}/matches`,
-      {query},
-    );
+    return this.callOrders<GETCustomerOrdersOrderIdMatchesResponse>('get_order_matches', {
+      id: orderId,
+      ...query,
+    });
   }
 
   refreshOrderMatches(
     orderId: string,
   ): Promise<POSTCustomerOrdersOrderIdMatchesRefreshResponse> {
-    return this.request<POSTCustomerOrdersOrderIdMatchesRefreshResponse>(
-      'POST',
-      `/api/v1/customer/orders/${encodeURIComponent(orderId)}/matches/refresh`,
-    );
+    return this.callOrders<POSTCustomerOrdersOrderIdMatchesRefreshResponse>('refresh_order_matches', {
+      id: orderId,
+    });
   }
 
   bookOrder(
     orderId: string,
     dto: BookOrderDto,
   ): Promise<POSTCustomerOrdersOrderIdBookResponse> {
-    return this.request<POSTCustomerOrdersOrderIdBookResponse>(
-      'POST',
-      `/api/v1/customer/orders/${encodeURIComponent(orderId)}/book`,
-      {body: dto},
-    );
+    return this.callOrders<POSTCustomerOrdersOrderIdBookResponse>('book_order', {
+      id: orderId,
+      ...dto,
+    });
   }
 
   listBookings(): Promise<GETCustomerBookingsResponse> {
-    return this.request<GETCustomerBookingsResponse>('GET', '/api/v1/customer/bookings');
+    return this.callOrders<GETCustomerBookingsResponse>('list_bookings', {});
   }
 
   getBooking(bookingId: string): Promise<GETCustomerBookingsBookingIdResponse> {
-    return this.request<GETCustomerBookingsBookingIdResponse>(
-      'GET',
-      `/api/v1/customer/bookings/${encodeURIComponent(bookingId)}`,
-    );
+    return this.callOrders<GETCustomerBookingsBookingIdResponse>('get_booking', {id: bookingId});
   }
 
   cancelBooking(
     bookingId: string,
     dto: CancelBookingDto,
   ): Promise<POSTCustomerBookingsBookingIdCancelResponse> {
-    return this.request<POSTCustomerBookingsBookingIdCancelResponse>(
-      'POST',
-      `/api/v1/customer/bookings/${encodeURIComponent(bookingId)}/cancel`,
-      {body: dto},
-    );
+    return this.callOrders<POSTCustomerBookingsBookingIdCancelResponse>('cancel_booking', {
+      id: bookingId,
+      ...dto,
+    });
   }
 
   openBookingDispute(
     bookingId: string,
     dto: OpenDisputeDto,
   ): Promise<POSTCustomerBookingsBookingIdDisputesResponse> {
-    return this.request<POSTCustomerBookingsBookingIdDisputesResponse>(
-      'POST',
-      `/api/v1/customer/bookings/${encodeURIComponent(bookingId)}/disputes`,
-      {body: dto},
-    );
+    return this.callOrders<POSTCustomerBookingsBookingIdDisputesResponse>('open_booking_dispute', {
+      id: bookingId,
+      ...dto,
+    });
   }
 
   // ==========================================================================
-  // Customer Notifications & Reviews
+  // Customer Notifications & Reviews (/payments or /foundation)
   // ==========================================================================
   registerNotificationDevice(
     dto: RegisterDeviceTokenDto,
   ): Promise<POSTCustomerNotificationsDevicesResponse> {
-    return this.request<POSTCustomerNotificationsDevicesResponse>(
-      'POST',
-      '/api/v1/customer/notifications/devices',
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerNotificationsDevicesResponse>('register_device_token', dto);
   }
 
   removeNotificationDevice(
     dto: RemoveDeviceTokenDto,
   ): Promise<DELETECustomerNotificationsDevicesResponse> {
-    return this.request<DELETECustomerNotificationsDevicesResponse>(
-      'DELETE',
-      '/api/v1/customer/notifications/devices',
-      {body: dto},
-    );
+    return this.callPayments<DELETECustomerNotificationsDevicesResponse>('remove_device_token', dto);
   }
 
   sendTestPush(dto: SendTestPushDto = {}): Promise<POSTCustomerNotificationsTestPushResponse> {
-    return this.request<POSTCustomerNotificationsTestPushResponse>(
-      'POST',
-      '/api/v1/customer/notifications/test-push',
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerNotificationsTestPushResponse>('send_test_push', dto);
   }
 
   listNotifications(): Promise<GETCustomerNotificationsResponse> {
-    return this.request<GETCustomerNotificationsResponse>('GET', '/api/v1/customer/notifications');
+    return this.callPayments<GETCustomerNotificationsResponse>('list_notifications', {});
   }
 
   markNotificationRead(
     notificationId: string,
   ): Promise<PATCHCustomerNotificationsNotificationIdReadResponse> {
-    return this.request<PATCHCustomerNotificationsNotificationIdReadResponse>(
-      'PATCH',
-      `/api/v1/customer/notifications/${encodeURIComponent(notificationId)}/read`,
+    return this.callPayments<PATCHCustomerNotificationsNotificationIdReadResponse>(
+      'mark_notification_read',
+      {id: notificationId},
     );
   }
 
   listReviews(): Promise<GETCustomerReviewsResponse> {
-    return this.request<GETCustomerReviewsResponse>('GET', '/api/v1/customer/reviews');
+    return this.callPayments<GETCustomerReviewsResponse>('list_reviews', {});
   }
 
   createReview(dto: CreateReviewDto): Promise<POSTCustomerReviewsResponse> {
-    return this.request<POSTCustomerReviewsResponse>('POST', '/api/v1/customer/reviews', {
-      body: dto,
-    });
+    return this.callPayments<POSTCustomerReviewsResponse>('create_review', dto);
   }
 
   reportReview(
     reviewId: string,
     dto: FlagReviewDto,
   ): Promise<POSTCustomerReviewsReviewIdReportResponse> {
-    return this.request<POSTCustomerReviewsReviewIdReportResponse>(
-      'POST',
-      `/api/v1/customer/reviews/${encodeURIComponent(reviewId)}/report`,
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerReviewsReviewIdReportResponse>('report_review', {
+      id: reviewId,
+      ...dto,
+    });
   }
 
   // ==========================================================================
-  // Customer Wallet (/api/v1/customer/wallet*)
+  // Customer Wallet & Payments (/payments)
   // ==========================================================================
   getWallet(): Promise<GETCustomerWalletResponse> {
-    return this.request<GETCustomerWalletResponse>('GET', '/api/v1/customer/wallet');
+    return this.callPayments<GETCustomerWalletResponse>('get_wallet', {});
   }
 
   listWalletTransactions(): Promise<GETCustomerWalletTransactionsResponse> {
-    return this.request<GETCustomerWalletTransactionsResponse>(
-      'GET',
-      '/api/v1/customer/wallet/transactions',
-    );
+    return this.callPayments<GETCustomerWalletTransactionsResponse>('list_wallet_transactions', {});
   }
 
   listWalletRefunds(): Promise<GETCustomerWalletRefundsResponse> {
-    return this.request<GETCustomerWalletRefundsResponse>(
-      'GET',
-      '/api/v1/customer/wallet/refunds',
-    );
+    return this.callPayments<GETCustomerWalletRefundsResponse>('list_wallet_refunds', {});
   }
 
-  // ==========================================================================
-  // Customer Payments & Kora Pay (/api/v1/customer/payments*)
-  // ==========================================================================
   initializeBookingPayment(
     bookingId: string,
     dto: InitBookingPaymentDto,
   ): Promise<POSTCustomerPaymentsBookingsBookingIdInitializeResponse> {
-    return this.request<POSTCustomerPaymentsBookingsBookingIdInitializeResponse>(
-      'POST',
-      `/api/v1/customer/payments/bookings/${encodeURIComponent(bookingId)}/initialize`,
-      {body: dto},
+    return this.callPayments<POSTCustomerPaymentsBookingsBookingIdInitializeResponse>(
+      'initialize_order_payment',
+      {bookingId, ...dto},
     );
   }
 
   initializeWalletFunding(
     dto: InitWalletFundingPaymentDto,
   ): Promise<POSTCustomerPaymentsFundWalletResponse> {
-    return this.request<POSTCustomerPaymentsFundWalletResponse>(
-      'POST',
-      '/api/v1/customer/payments/fund-wallet',
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerPaymentsFundWalletResponse>('initialize_wallet_funding', dto);
   }
 
   verifyPayment(reference: string): Promise<GETCustomerPaymentsVerifyReferenceResponse> {
-    return this.request<GETCustomerPaymentsVerifyReferenceResponse>(
-      'GET',
-      `/api/v1/customer/payments/verify/${encodeURIComponent(reference)}`,
-    );
-  }
-
-  listBanks(countryCode = 'NG'): Promise<GETCustomerPaymentsBanksResponse> {
-    return this.request<GETCustomerPaymentsBanksResponse>('GET', '/api/v1/customer/payments/banks', {
-      query: {countryCode},
+    return this.callPayments<GETCustomerPaymentsVerifyReferenceResponse>('verify_payment', {
+      reference,
     });
   }
 
+  listBanks(countryCode = 'NG'): Promise<GETCustomerPaymentsBanksResponse> {
+    return this.callPayments<GETCustomerPaymentsBanksResponse>('list_banks', {countryCode});
+  }
+
   listPayments(): Promise<GETCustomerPaymentsResponse> {
-    return this.request<GETCustomerPaymentsResponse>('GET', '/api/v1/customer/payments');
+    return this.callPayments<GETCustomerPaymentsResponse>('list_payments', {});
   }
 
   // ==========================================================================
-  // Customer Logistics (/api/v1/customer/logistics*)
+  // Customer Logistics (/payments or /orders)
   // ==========================================================================
   requestLogisticsQuotes(
     dto: RequestLogisticsQuoteDto,
   ): Promise<POSTCustomerLogisticsQuotesResponse> {
-    return this.request<POSTCustomerLogisticsQuotesResponse>(
-      'POST',
-      '/api/v1/customer/logistics/quotes',
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerLogisticsQuotesResponse>('request_logistics_quotes', dto);
   }
 
   fundLogisticsAllocation(
     dto: FundLogisticsAllocationDto,
   ): Promise<POSTCustomerLogisticsAllocationsFundResponse> {
-    return this.request<POSTCustomerLogisticsAllocationsFundResponse>(
-      'POST',
-      '/api/v1/customer/logistics/allocations/fund',
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerLogisticsAllocationsFundResponse>('fund_logistics_allocation', dto);
   }
 
   createLogisticsDispatch(
     dto: CreateDispatchDto,
   ): Promise<POSTCustomerLogisticsDispatchesResponse> {
-    return this.request<POSTCustomerLogisticsDispatchesResponse>(
-      'POST',
-      '/api/v1/customer/logistics/dispatches',
-      {body: dto},
-    );
+    return this.callPayments<POSTCustomerLogisticsDispatchesResponse>('create_logistics_dispatch', dto);
   }
 
   confirmLogisticsPickup(
     bookingId: string,
     dto: ConfirmPickupDto = {},
   ): Promise<POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse> {
-    return this.request<POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse>(
-      'POST',
-      `/api/v1/customer/logistics/bookings/${encodeURIComponent(bookingId)}/confirm-pickup`,
-      {body: dto},
+    return this.callPayments<POSTCustomerLogisticsBookingsBookingIdConfirmPickupResponse>(
+      'confirm_logistics_pickup',
+      {bookingId, ...dto},
     );
   }
 
@@ -836,10 +796,9 @@ export class CustomerApiService {
     bookingId: string,
     dto: ConfirmDeliveryDto = {},
   ): Promise<POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse> {
-    return this.request<POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse>(
-      'POST',
-      `/api/v1/customer/logistics/bookings/${encodeURIComponent(bookingId)}/confirm-delivery`,
-      {body: dto},
+    return this.callPayments<POSTCustomerLogisticsBookingsBookingIdConfirmDeliveryResponse>(
+      'confirm_logistics_delivery',
+      {bookingId, ...dto},
     );
   }
 
@@ -847,21 +806,19 @@ export class CustomerApiService {
     dispatchId: string,
     dto: CancelDispatchDto,
   ): Promise<POSTCustomerLogisticsDispatchesDispatchIdCancelResponse> {
-    return this.request<POSTCustomerLogisticsDispatchesDispatchIdCancelResponse>(
-      'POST',
-      `/api/v1/customer/logistics/dispatches/${encodeURIComponent(dispatchId)}/cancel`,
-      {body: dto},
+    return this.callPayments<POSTCustomerLogisticsDispatchesDispatchIdCancelResponse>(
+      'cancel_logistics_dispatch',
+      {dispatchId, ...dto},
     );
   }
 
   // ==========================================================================
-  // Customer Tracking (/api/v1/customer/tracking*)
+  // Customer Tracking
   // ==========================================================================
   trackBooking(bookingId: string): Promise<GETCustomerTrackingBookingsBookingIdResponse> {
-    return this.request<GETCustomerTrackingBookingsBookingIdResponse>(
-      'GET',
-      `/api/v1/customer/tracking/bookings/${encodeURIComponent(bookingId)}`,
-    );
+    return this.callPayments<GETCustomerTrackingBookingsBookingIdResponse>('track_booking', {
+      bookingId,
+    });
   }
 
   // Convenience helper to upload a file to signed upload URL if backend bucket accepts direct upload

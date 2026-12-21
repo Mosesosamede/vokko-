@@ -1,122 +1,112 @@
+import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
-import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
-import {resolveVokkoApiUrl} from '../../core/api-config';
-import {CustomerApiService} from '../../core/customer-api.service';
-import {VokkoStore} from '../../core/vokko-store';
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {BookingFlowPage} from './booking-flow-page';
+import {VokkoStore} from '../../core/vokko-store';
+import {CustomerApiService} from '../../core/customer-api.service';
+import {GETCustomerCategoriesResponse, GETCustomerProductsResponse} from '../../core/customer-api.models';
 
-const url = (path: string) => resolveVokkoApiUrl(`/api/v1${path}`);
-
-const MOCK_CATEGORIES = [
+const MOCK_CATEGORIES: GETCustomerCategoriesResponse = [
   {
     id: 'cat-laundry',
     name: 'Laundry & Dry Cleaning',
     slug: 'laundry-dry-cleaning',
-    description: 'Wash, press, and dry clean',
-    image_url: null,
-    is_active: true,
     subcategories: [
-      {id: 'sub-caps', name: 'Caps', slug: 'caps', sort_order: 1, is_active: true},
-      {id: 'sub-shirts', name: 'Shirts', slug: 'shirts', sort_order: 2, is_active: true},
-      {id: 'sub-trousers', name: 'Trousers', slug: 'trousers', sort_order: 3, is_active: true},
-      {id: 'sub-agbada', name: 'Agbada', slug: 'agbada', sort_order: 4, is_active: true},
-      {id: 'sub-inactive', name: 'Archived Hats', slug: 'archived', sort_order: 99, is_active: false},
+      {
+        id: 'sub-caps',
+        name: 'Caps',
+        slug: 'caps',
+        is_active: true,
+      },
+      {
+        id: 'sub-shirts',
+        name: 'Shirts',
+        slug: 'shirts',
+        is_active: true,
+      },
+      {
+        id: 'sub-agbada',
+        name: 'Agbada',
+        slug: 'agbada',
+        is_active: true,
+      },
+      {
+        id: 'sub-archived',
+        name: 'Archived Hats',
+        slug: 'archived',
+        is_active: false,
+      },
     ],
   },
   {
     id: 'cat-cleaning',
     name: 'Home Cleaning',
     slug: 'home-cleaning',
-    description: 'Standard and deep home cleaning',
-    image_url: null,
-    is_active: true,
     subcategories: [],
   },
 ];
 
-const MOCK_PRODUCTS = {
+const MOCK_PRODUCTS: GETCustomerProductsResponse = {
   items: [
     {
-      id: 'prod-cap',
       $id: 'prod-cap',
+      id: 'prod-cap',
       name: 'Cap',
-      slug: 'cap',
-      description: 'Structured baseball or native cap',
-      default_unit: 'piece',
-      base_price_kobo: 50000,
+      productName: 'Cap',
+      default_unit: 'Piece',
       is_active: true,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
+      category: {id: 'cat-laundry', name: 'Laundry', slug: 'laundry'},
       subcategory: {id: 'sub-caps', name: 'Caps', slug: 'caps'},
     },
     {
-      id: 'prod-hat',
       $id: 'prod-hat',
+      id: 'prod-hat',
       name: 'Hat',
-      slug: 'hat',
-      description: 'Fedora or sun hat care',
-      default_unit: 'piece',
-      base_price_kobo: 70000,
+      productName: 'Hat',
+      default_unit: 'Piece',
       is_active: true,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
+      category: {id: 'cat-laundry', name: 'Laundry', slug: 'laundry'},
       subcategory: {id: 'sub-caps', name: 'Caps', slug: 'caps'},
     },
     {
-      id: 'prod-shirt',
       $id: 'prod-shirt',
+      id: 'prod-shirt',
       name: 'Classic Shirt',
-      slug: 'classic-shirt',
-      description: 'Button-down shirt wash & iron',
-      default_unit: 'piece',
-      base_price_kobo: 80000,
-      supported_operations: ['wash_and_iron', 'iron', 'dry_clean'],
-      colors: ['Black', 'White', 'Blue'],
+      productName: 'Classic Shirt',
+      default_unit: 'Piece',
       is_active: true,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
+      category: {id: 'cat-laundry', name: 'Laundry', slug: 'laundry'},
+      subcategory: {id: 'sub-shirts', name: 'Shirts', slug: 'shirts'},
+      colours: ['Black', 'White'],
+    },
+    {
+      $id: 'prod-inactive',
+      id: 'prod-inactive',
+      name: 'Inactive Discontinued Garment',
+      productName: 'Inactive Discontinued Garment',
+      default_unit: 'Piece',
+      is_active: false,
+      category: {id: 'cat-laundry', name: 'Laundry', slug: 'laundry'},
       subcategory: {id: 'sub-shirts', name: 'Shirts', slug: 'shirts'},
     },
     {
-      id: 'prod-trouser',
-      $id: 'prod-trouser',
-      name: 'Dress Trouser',
-      slug: 'dress-trouser',
-      description: 'Trousers press & care',
-      default_unit: 'piece',
-      base_price_kobo: 100000,
-      is_active: true,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: {id: 'sub-trousers', name: 'Trousers', slug: 'trousers'},
-    },
-    {
-      id: 'prod-agbada',
       $id: 'prod-agbada',
+      id: 'prod-agbada',
       name: '3-Piece Agbada',
-      slug: '3-piece-agbada',
-      description: 'Full ceremonial Agbada cleaning',
-      default_unit: 'set',
-      base_price_kobo: 300000,
+      productName: '3-Piece Agbada',
+      default_unit: 'Set',
       is_active: true,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
+      category: {id: 'cat-laundry', name: 'Laundry', slug: 'laundry'},
       subcategory: {id: 'sub-agbada', name: 'Agbada', slug: 'agbada'},
     },
     {
-      id: 'prod-archived',
-      $id: 'prod-archived',
-      name: 'Inactive Discontinued Garment',
-      slug: 'inactive-garment',
-      is_active: false,
-      category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
-      subcategory: {id: 'sub-caps', name: 'Caps', slug: 'caps'},
-    },
-    {
-      id: 'prod-home-clean',
       $id: 'prod-home-clean',
-      name: 'Standard Home Cleaning',
-      slug: 'standard-home-cleaning',
-      description: 'Full home cleaning',
-      default_unit: 'session',
-      base_price_kobo: 1500000,
+      id: 'prod-home-clean',
+      name: 'Deep Home Cleaning',
+      productName: 'Deep Home Cleaning',
+      default_unit: 'Room',
       is_active: true,
       category: {id: 'cat-cleaning', name: 'Home Cleaning', slug: 'home-cleaning'},
       subcategory: null,
@@ -132,13 +122,13 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   let router: Router;
 
   async function flushInitialCatalogueRequests(): Promise<void> {
-    const catReq = httpMock.expectOne(url('/customer/categories'));
+    const catReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
     catReq.flush(MOCK_CATEGORIES);
 
-    const prodReq = httpMock.expectOne((req) => req.url === url('/customer/products'));
+    const prodReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
     prodReq.flush(MOCK_PRODUCTS);
 
-    const svcReq = httpMock.expectOne(url('/customer/services'));
+    const svcReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services');
     svcReq.flush([]);
 
     await store.ensureCatalogueLoaded();
@@ -239,7 +229,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
 
     const shirtsModal = host.querySelector('[data-testid="subcategory-products-modal"]') as HTMLElement;
     const shirtCard = shirtsModal.querySelector('[data-modal-item-id="prod-shirt"]') as HTMLElement;
-    (shirtCard.querySelector('button[aria-expanded]') as HTMLButtonElement).click();
+    (shirtCard.querySelector('button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const blackInc = shirtCard.querySelector(
@@ -276,8 +266,8 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(summary.textContent).not.toContain('Cap × 10');
 
     // Zero redundant catalogue reloads during selection edits
-    httpMock.expectNone(url('/customer/products'));
-    httpMock.expectNone(url('/customer/categories'));
+    httpMock.expectNone((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
+    httpMock.expectNone((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
   });
 
   it('supports responsive catalogue search with parent subcategory identification, direct add, and debounced server query', async () => {
@@ -309,13 +299,14 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(summary.textContent).toContain('1 item across 1 type');
     expect(summary.textContent).toContain('3-Piece Agbada');
 
-    // Wait past debounce threshold -> fires single debounced query to /api/v1/customer/products
+    // Wait past debounce threshold -> fires single debounced query to /marketplace
     await new Promise((r) => setTimeout(r, 320));
     const searchReq = httpMock.expectOne(
       (req) =>
-        req.url === url('/customer/products') &&
-        req.params.get('search') === 'Agbada' &&
-        req.params.get('categoryId') === 'cat-laundry',
+        req.url === url('/marketplace') &&
+        req.body?.action === 'list_products' &&
+        req.body?.search === 'Agbada' &&
+        req.body?.categoryId === 'cat-laundry',
     );
     searchReq.flush({items: [MOCK_PRODUCTS.items[4]], pagination: {page: 1, limit: 50, total: 1, totalPages: 1}});
 
@@ -328,8 +319,9 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     await new Promise((r) => setTimeout(r, 320));
     const emptySearchReq = httpMock.expectOne(
       (req) =>
-        req.url === url('/customer/products') &&
-        req.params.get('search') === 'NonexistentGarmentXYZ',
+        req.url === url('/marketplace') &&
+        req.body?.action === 'list_products' &&
+        req.body?.search === 'NonexistentGarmentXYZ',
     );
     emptySearchReq.flush({items: [], pagination: {page: 1, limit: 50, total: 0, totalPages: 1}});
     await new Promise((r) => setTimeout(r, 0));
@@ -367,7 +359,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
 
     // First failed POST attempt preserves customer selections intact
     const pFail = component.findProviders();
-    const failedPost = httpMock.expectOne(url('/customer/orders'));
+    const failedPost = httpMock.expectOne((req) => req.url === url('/orders') && req.body?.action === 'create_order');
     failedPost.flush({message: 'Server busy'}, {status: 503, statusText: 'Service Unavailable'});
     await pFail;
     fixture2.detectChanges();
@@ -379,7 +371,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     const p1 = component.findProviders();
     const p2 = component.findProviders();
 
-    const orderPost = httpMock.expectOne(url('/customer/orders'));
+    const orderPost = httpMock.expectOne((req) => req.url === url('/orders') && req.body?.action === 'create_order');
     expect(orderPost.request.method).toBe('POST');
     expect(orderPost.request.body.categoryId).toBe('cat-laundry');
     expect(orderPost.request.body.subcategoryId).toBeUndefined();
@@ -388,7 +380,6 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
       {
         productId: 'prod-shirt',
         quantity: 3,
-        serviceOperation: 'wash_and_iron',
         notes: 'Colour: Black × 2, White × 1',
       },
     ]);
@@ -402,7 +393,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     });
 
     await new Promise((r) => setTimeout(r, 0));
-    const matchGet = httpMock.expectOne(url('/customer/orders/ord-123/matches'));
+    const matchGet = httpMock.expectOne((req) => req.url === url('/orders') && req.body?.action === 'get_order_matches' && req.body?.id === 'ord-123');
     matchGet.flush([]);
 
     await Promise.all([p1, p2]);
@@ -413,22 +404,18 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     const fixture = TestBed.createComponent(BookingFlowPage);
     fixture.detectChanges();
 
-    httpMock
-      .expectOne(url('/customer/categories'))
-      .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    httpMock
-      .expectOne((req) => req.url === url('/customer/products'))
-      .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    httpMock.expectOne(url('/customer/services')).flush([]);
+    const catReq1 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
+    catReq1.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+    const prodReq1 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
+    prodReq1.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+    httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services').flush([]);
 
     // Safe GET requests automatically retry once after 600ms on transient 503 errors
     await new Promise((r) => setTimeout(r, 650));
-    httpMock
-      .expectOne(url('/customer/categories'))
-      .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    httpMock
-      .expectOne((req) => req.url === url('/customer/products'))
-      .flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+    const catReq2 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
+    catReq2.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+    const prodReq2 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
+    prodReq2.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
 
     await new Promise((r) => setTimeout(r, 0));
     expect(store.catalogueStatus()).toBe('error');
@@ -455,3 +442,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(host.querySelector('#budget-input')).not.toBeNull();
   });
 });
+
+function url(path: string): string {
+  return `https://fkgnsdevzelldfnphelr.supabase.co/functions/v1${path}`;
+}

@@ -13,11 +13,7 @@ function normalizeBaseUrl(raw: string): string {
 }
 
 export function getVokkoApiBaseUrl(): string {
-  const globalOverride =
-    typeof VOKKO_API_BASE_URL === 'string' && VOKKO_API_BASE_URL.trim()
-      ? VOKKO_API_BASE_URL
-      : '';
-  return normalizeBaseUrl(globalOverride || environment.vokkoApiBaseUrl);
+  return normalizeBaseUrl(environment.vokkoApiBaseUrl);
 }
 
 export function resolveVokkoApiUrl(endpointPath: string): string {
