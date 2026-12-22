@@ -648,8 +648,9 @@ export class CustomerApiService {
           false,
       ),
       fullName: String(
-        metadata['full_name'] ??
+        metadata['display_name'] ??
           metadata['displayName'] ??
+          metadata['full_name'] ??
           rawUser['display_name'] ??
           rawUser['full_name'] ??
           '',
@@ -674,6 +675,7 @@ export class CustomerApiService {
       password: dto.password,
       first_name: firstName,
       last_name: lastName,
+      display_name: (dto.display_name ?? '').trim() || [firstName, lastName].filter(Boolean).join(' '),
     };
     if (dto.phone && dto.phone.trim()) {
       payload['phone'] = dto.phone.trim();
@@ -807,7 +809,7 @@ export class CustomerApiService {
   }
 
   resetPassword(dto: ResetPasswordDto): Promise<POSTCustomerAuthResetPasswordResponse> {
-    return this.callAuth<POSTCustomerAuthResetPasswordResponse>('reset_password', dto);
+    return this.callAuth<POSTCustomerAuthResetPasswordResponse>('update_password', {password: dto.newPassword}, true);
   }
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
@@ -888,15 +890,15 @@ export class CustomerApiService {
     addressId: string,
     dto: UpdateAddressDto,
   ): Promise<PATCHCustomerAddressesAddressIdResponse> {
-    return this.callLocation<PATCHCustomerAddressesAddressIdResponse>('save_address', {
-      id: addressId,
+    return this.callLocation<PATCHCustomerAddressesAddressIdResponse>('update_address', {
+      address_id: addressId,
       ...dto,
     });
   }
 
   deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
     return this.callLocation<DELETECustomerAddressesAddressIdResponse>('delete_address', {
-      id: addressId,
+      address_id: addressId,
     });
   }
 
@@ -909,11 +911,11 @@ export class CustomerApiService {
     limit?: number;
     countryCodes?: string;
   }): Promise<GETCustomerLocationsSearchResponse> {
-    return this.callLocation<GETCustomerLocationsSearchResponse>('geocode_address', query);
+    return this.callLocation<GETCustomerLocationsSearchResponse>('geocode_address', {address: query.q});
   }
 
   reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
-    return this.callLocation<GETCustomerLocationsReverseResponse>('reverse_geocode', {lat, lon});
+    return this.callLocation<GETCustomerLocationsReverseResponse>('geocode_address', {latitude: lat, longitude: lon});
   }
 
   getMapConfig(): Promise<GETCustomerLocationsMapConfigResponse> {
