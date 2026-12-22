@@ -618,7 +618,7 @@ export class VokkoStore {
   ): Promise<{ok: boolean; emailVerificationRequired?: boolean; error?: string}> {
     try {
       const res = await this.customerApi.register(dto);
-      const fullName = `${dto.firstName} ${dto.lastName}`.trim();
+      const fullName = `${dto.first_name} ${dto.last_name}`.trim();
       this.register(fullName, dto.email, dto.phone ?? '');
       return {
         ok: true,
@@ -1326,7 +1326,7 @@ export class VokkoStore {
         phone:
           p.phone ||
           (meRes.status === 'fulfilled' ? meRes.value.phone ?? curr.phone : curr.phone),
-        photoUrl: p.avatar_url ?? curr.photoUrl,
+        photoUrl: p.profile_url ?? p.avatar_url ?? curr.photoUrl,
       }));
     } else if (meRes.status === 'fulfilled') {
       const me = meRes.value;
@@ -3612,11 +3612,11 @@ export class VokkoStore {
     const firstName = parts[0] ?? fullName;
     const lastName = parts.slice(1).join(' ') || firstName;
     const dto: UpdateCustomerProfileDto = {
-      firstName,
-      lastName,
-      displayName: fullName,
+      first_name: firstName,
+      last_name: lastName,
+      display_name: fullName,
       phone: patch.phone ?? this.profile().phone,
-      avatarUrl:
+      profile_url:
         patch.photoUrl && patch.photoUrl.startsWith('http') ? patch.photoUrl : undefined,
     };
     try {

@@ -275,8 +275,9 @@ export class RegisterPage {
       const res = await this.store.registerWithCustomerApi({
         email: cleanEmail,
         password: cleanPassword,
-        firstName,
-        lastName,
+        first_name: firstName,
+        last_name: lastName,
+        display_name: cleanName,
         phone: (phone ?? '').trim() || undefined,
       });
 

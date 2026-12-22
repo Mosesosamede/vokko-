@@ -119,9 +119,11 @@ export interface GETNotificationsFirebaseConfigResponse {
 export interface CustomerRegisterDto {
   email: string;
   password: string;
-  firstName: string;
-  lastName: string;
+  first_name: string;
+  last_name: string;
+  display_name?: string;
   phone?: string;
+  profile_url?: string;
 }
 
 export interface POSTCustomerAuthRegisterResponse {
@@ -245,16 +247,22 @@ export interface GETCustomerProfileResponse extends AppwriteRow {
   full_name?: string;
   email?: string;
   phone?: string;
+  profile_url?: string | null;
   avatar_url?: string | null;
+  role?: string | unknown;
+  is_active?: boolean;
   default_address: CustomerAddressRow | null;
 }
 
 export interface UpdateCustomerProfileDto {
-  firstName?: string;
-  lastName?: string;
-  displayName?: string;
+  first_name?: string;
+  last_name?: string;
+  display_name?: string;
   phone?: string;
-  avatarUrl?: string;
+  profile_url?: string;
+  email?: string;
+  role?: string;
+  is_active?: boolean;
 }
 
 export type PATCHCustomerProfileResponse = AppwriteRow;
