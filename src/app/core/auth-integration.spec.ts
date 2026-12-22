@@ -106,6 +106,7 @@ describe('Supabase Authentication Integration', () => {
       password: 'StrongPassword123',
       first_name: 'Amina',
       last_name: 'Bello',
+      display_name: 'amina_b',
       phone: '+2348099887766',
     });
     expect('full_name' in req.request.body).toBe(false);
