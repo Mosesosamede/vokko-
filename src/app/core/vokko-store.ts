@@ -680,7 +680,10 @@ export class VokkoStore {
   ): Promise<{ok: boolean; message?: string; error?: string}> {
     try {
       const res = await this.customerApi.forgotPassword({email});
-      return {ok: true, message: res.message};
+      return {
+        ok: true,
+        message: res.message || 'Password reset instructions have been sent to your email.',
+      };
     } catch (err: unknown) {
       return {ok: false, error: formatApiErrorMessage(err, 'Unable to send reset instructions.')};
     }

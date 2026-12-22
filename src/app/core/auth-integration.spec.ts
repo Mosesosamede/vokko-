@@ -276,4 +276,27 @@ describe('Supabase Authentication Integration', () => {
     const guestAllowed = TestBed.runInInjectionContext(() => guestGuard(dummyRoute, dummyState));
     expect(guestAllowed).not.toBe(true);
   });
+
+  it('sends forgot_password action to /auth and normalizes response', async () => {
+    const forgotPromise = customerApi.forgotPassword({
+      email: 'customer@example.com',
+    });
+
+    const req = httpMock.expectOne(authUrl);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    expect(req.request.body).toEqual({
+      action: 'forgot_password',
+      email: 'customer@example.com',
+    });
+
+    req.flush({
+      success: true,
+      data: {},
+    });
+
+    const res = await forgotPromise;
+    expect(res.sent).toBe(true);
+    expect(res.message).toBe('Password reset instructions have been sent to your email.');
+  });
 });

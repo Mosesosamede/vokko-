@@ -89,14 +89,13 @@ import {VokkoStore} from '../../core/vokko-store';
             >
               Verify Email / Phone OTP
             </button>
-            <button
-              type="button"
-              [disabled]="sendingForgot()"
-              (click)="sendForgotPassword()"
-              class="min-h-[44px] text-[13px] font-semibold text-[#8A5E00] hover:underline disabled:opacity-60"
+            <a
+              routerLink="/forgot-password"
+              [queryParams]="form.controls.email.value ? {email: form.controls.email.value} : null"
+              class="min-h-[44px] text-[13px] font-semibold text-[#8A5E00] hover:underline inline-flex items-center"
             >
-              {{ sendingForgot() ? 'Sending...' : 'Forgot password?' }}
-            </button>
+              Forgot password?
+            </a>
           </div>
 
           @if (forgotMessage()) {

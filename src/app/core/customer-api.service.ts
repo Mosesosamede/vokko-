@@ -783,8 +783,27 @@ export class CustomerApiService {
     return this.callAuth<POSTCustomerAuthVerifyPhoneResponse>('verify_phone', dto, false);
   }
 
-  forgotPassword(dto: ForgotPasswordDto): Promise<POSTCustomerAuthForgotPasswordResponse> {
-    return this.callAuth<POSTCustomerAuthForgotPasswordResponse>('forgot_password', dto, false);
+  async forgotPassword(dto: ForgotPasswordDto): Promise<POSTCustomerAuthForgotPasswordResponse> {
+    const raw = await this.callAuth<unknown>(
+      'forgot_password',
+      {
+        action: 'forgot_password',
+        email: dto.email.trim(),
+        ...(dto.redirectTo ? {redirectTo: dto.redirectTo, redirect_to: dto.redirectTo} : {}),
+      },
+      false,
+    );
+    const resObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const data =
+      resObj['data'] && typeof resObj['data'] === 'object'
+        ? (resObj['data'] as Record<string, unknown>)
+        : resObj;
+    const defaultMsg = 'Password reset instructions have been sent to your email.';
+    const message = String(data['message'] ?? resObj['message'] ?? defaultMsg);
+    return {
+      sent: Boolean(data['sent'] ?? resObj['sent'] ?? true),
+      message,
+    };
   }
 
   resetPassword(dto: ResetPasswordDto): Promise<POSTCustomerAuthResetPasswordResponse> {
