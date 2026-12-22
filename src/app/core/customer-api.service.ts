@@ -370,13 +370,14 @@ export class CustomerApiService {
       query?: Record<string, string | number | boolean | undefined>;
       auth?: boolean;
       retryOn401?: boolean;
+      retrySafe?: boolean;
       retriesLeft?: number;
       timeoutMs?: number;
     },
   ): Promise<T> {
     const withAuth = options?.auth ?? true;
     const retryOn401 = options?.retryOn401 ?? true;
-    const isSafeGet = method === 'GET' || (method === 'POST' && ['/marketplace', '/location'].includes(path));
+    const isSafeGet = method === 'GET' || options?.retrySafe === true;
     const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
     const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
     const headers = this.buildHeaders(withAuth);
@@ -489,30 +490,35 @@ export class CustomerApiService {
   private callLocation<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/location', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+      retrySafe: ['get_current_location', 'list_addresses', 'geocode_address'].includes(action),
     });
   }
 
   private callFoundation<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/foundation', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+      retrySafe: ['me', 'health', 'firebase_config', 'booking_history'].includes(action),
     });
   }
 
   private callMarketplace<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/marketplace', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+      retrySafe: ['list_categories', 'list_products', 'get_product', 'discover_services', 'get_public_provider'].includes(action),
     });
   }
 
   private callOrders<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/orders', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+      retrySafe: ['list_my_orders', 'get_order', 'get_order_matches', 'list_bookings', 'get_booking'].includes(action),
     });
   }
 
   private callPayments<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/payments', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
+      retrySafe: ['get_wallet', 'list_wallet_transactions', 'list_wallet_refunds', 'list_notifications', 'list_reviews', 'list_banks', 'list_payments', 'track_booking'].includes(action),
     });
   }
 
