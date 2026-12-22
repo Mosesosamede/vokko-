@@ -98,6 +98,7 @@ import {
   UpdateAddressDto,
   UpdateCustomerProfileDto,
   UpdateOrderDto,
+  UserRole,
   VerifyEmailOtpDto,
   VerifyPhoneOtpDto,
 } from './customer-api.models';
@@ -131,38 +132,113 @@ export class CustomerApiError extends Error {
   }
 }
 
+export function cleanSupabaseErrorMessage(rawMsg: string, status = 400): string {
+  const lower = rawMsg.toLowerCase().trim();
+  if (
+    lower.includes('invalid login credentials') ||
+    lower.includes('invalid credentials') ||
+    lower.includes('invalid_grant') ||
+    lower.includes('wrong password')
+  ) {
+    return 'Invalid email or password. Please check your credentials and try again.';
+  }
+  if (
+    lower.includes('user already registered') ||
+    lower.includes('user already exists') ||
+    lower.includes('already registered') ||
+    lower.includes('email already in use')
+  ) {
+    return 'An account with this email already exists. Please log in instead.';
+  }
+  if (lower.includes('email not confirmed') || lower.includes('unconfirmed email')) {
+    return 'Your email address has not been confirmed yet. Please verify your email or check your inbox.';
+  }
+  if (lower.includes('password should be at least') || lower.includes('weak_password')) {
+    return 'Password is too weak. Please choose a password with at least 6 characters.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests') || status === 429) {
+    return 'Too many attempts. Please wait a moment and try again.';
+  }
+  if (lower.includes('network') || status === 0) {
+    return 'Unable to connect to the authentication server. Please check your internet connection.';
+  }
+  if (
+    lower.includes('jwt') ||
+    lower.includes('token is expired') ||
+    lower.includes('session expired') ||
+    status === 401
+  ) {
+    return 'Your session has expired. Please sign in again.';
+  }
+  if (lower.includes('http failure response for')) {
+    if (status === 400) return 'Invalid request. Please check the information entered and try again.';
+    if (status === 401) return 'Invalid email or password. Please try again.';
+    if (status === 403) return 'Access denied. You do not have permission for this request.';
+    if (status === 404) return 'The requested resource was not found.';
+    if (status >= 500) return 'Authentication service is temporarily unavailable. Please try again later.';
+    return 'Request failed. Please try again.';
+  }
+  return rawMsg;
+}
+
 export function extractApiError(err: unknown, path = '/api/v1/customer'): ApiErrorResponse {
   if (err instanceof CustomerApiError) {
     return err.apiError;
   }
   if (err instanceof HttpErrorResponse) {
-    const payload = err.error as Partial<ApiErrorResponse> | string | null | undefined;
-    if (payload && typeof payload === 'object' && 'statusCode' in payload && 'message' in payload) {
-      return {
-        success: false,
-        statusCode: typeof payload.statusCode === 'number' ? payload.statusCode : err.status || 500,
-        errorCode: String(payload.errorCode ?? err.statusText ?? 'Error'),
-        message: payload.message ?? err.message ?? 'Request failed',
-        path: String(payload.path ?? path),
-        timestamp: String(payload.timestamp ?? new Date().toISOString()),
-      };
+    let payload = err.error as unknown;
+    if (typeof payload === 'string' && payload.trim().startsWith('{')) {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+        // retain string
+      }
     }
-    if (typeof payload === 'string' && payload.trim()) {
-      return {
-        success: false,
-        statusCode: err.status || 500,
-        errorCode: err.statusText || 'HttpError',
-        message: payload,
-        path,
-        timestamp: new Date().toISOString(),
-      };
+
+    let extractedMessage: string | string[] | null = null;
+    let extractedCode: string | null = null;
+
+    if (payload && typeof payload === 'object') {
+      const obj = payload as Record<string, unknown>;
+      if (obj['message']) {
+        extractedMessage = obj['message'] as string | string[];
+      } else if (obj['error']) {
+        if (typeof obj['error'] === 'string') {
+          extractedMessage = obj['error'];
+        } else if (
+          typeof obj['error'] === 'object' &&
+          obj['error'] !== null &&
+          'message' in (obj['error'] as object)
+        ) {
+          extractedMessage = String((obj['error'] as {message: unknown}).message);
+        }
+      } else if (obj['msg']) {
+        extractedMessage = String(obj['msg']);
+      } else if (obj['error_description']) {
+        extractedMessage = String(obj['error_description']);
+      } else if (obj['details']) {
+        extractedMessage = String(obj['details']);
+      }
+
+      if (obj['errorCode'] || obj['code']) {
+        extractedCode = String(obj['errorCode'] ?? obj['code']);
+      }
+    } else if (typeof payload === 'string' && payload.trim()) {
+      extractedMessage = payload.trim();
     }
+
+    const rawMessage = Array.isArray(extractedMessage)
+      ? extractedMessage.map(String).join(' · ')
+      : extractedMessage || err.message || 'Request failed';
+
+    const friendlyMessage = cleanSupabaseErrorMessage(rawMessage, err.status);
+
     return {
       success: false,
       statusCode: err.status || 500,
-      errorCode: err.statusText || 'NetworkError',
-      message: err.message || 'Unable to reach blimi customer backend.',
-      path,
+      errorCode: extractedCode ?? err.statusText ?? 'HttpError',
+      message: friendlyMessage,
+      path: String(path),
       timestamp: new Date().toISOString(),
     };
   }
@@ -178,11 +254,12 @@ export function extractApiError(err: unknown, path = '/api/v1/customer'): ApiErr
   }
   if (err && typeof err === 'object' && 'message' in err) {
     const msg = (err as {message: unknown}).message;
+    const raw = Array.isArray(msg) ? msg.map(String).join(' · ') : String(msg);
     return {
       success: false,
       statusCode: 500,
       errorCode: 'UnexpectedError',
-      message: Array.isArray(msg) ? msg.map(String) : String(msg),
+      message: cleanSupabaseErrorMessage(raw, 500),
       path,
       timestamp: new Date().toISOString(),
     };
@@ -263,7 +340,10 @@ export class CustomerApiService {
   }
 
   private buildHeaders(withAuth: boolean): HttpHeaders {
-    let headers = new HttpHeaders({Accept: 'application/json'});
+    let headers = new HttpHeaders({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    });
     const token = this._accessToken();
     if (withAuth && token) {
       headers = headers.set('Authorization', `Bearer ${token}`);
@@ -311,7 +391,25 @@ export class CustomerApiService {
         params,
       });
       // Apply client timeout; never silently retry transactional POST/PATCH/DELETE mutations.
-      return await firstValueFrom(req$.pipe(timeout(timeoutMs)));
+      const res = await firstValueFrom(req$.pipe(timeout(timeoutMs)));
+      if (res && typeof res === 'object' && 'success' in res && (res as {success: unknown}).success === false) {
+        const resObj = res as Record<string, unknown>;
+        const rawErrMsg =
+          resObj['error'] && typeof resObj['error'] === 'object' && 'message' in (resObj['error'] as object)
+            ? String((resObj['error'] as {message: unknown}).message)
+            : String(resObj['error'] ?? resObj['message'] ?? 'Request failed');
+        const apiErr: ApiErrorResponse = {
+          success: false,
+          statusCode: typeof resObj['statusCode'] === 'number' ? resObj['statusCode'] : 400,
+          errorCode: String(resObj['errorCode'] ?? resObj['code'] ?? 'BackendError'),
+          message: cleanSupabaseErrorMessage(rawErrMsg, 400),
+          path,
+          timestamp: new Date().toISOString(),
+        };
+        this.lastError.set(apiErr);
+        throw new CustomerApiError(apiErr);
+      }
+      return res;
     } catch (err: unknown) {
       const apiErr = extractApiError(err, path);
       if (withAuth && retryOn401 && apiErr.statusCode === 401 && this._refreshToken()) {
@@ -429,18 +527,252 @@ export class CustomerApiService {
   // ==========================================================================
   // Customer Auth (/auth)
   // ==========================================================================
-  register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
-    return this.callAuth<POSTCustomerAuthRegisterResponse>('signup', dto, false);
+  private mapAuthSessionResponse(raw: unknown): POSTCustomerAuthLoginResponse {
+    if (!raw || typeof raw !== 'object') {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 500,
+        errorCode: 'InvalidResponse',
+        message: 'Invalid response received from authentication server.',
+        path: '/auth',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const resObj = raw as Record<string, unknown>;
+    if (resObj['success'] === false) {
+      const msg =
+        resObj['error'] && typeof resObj['error'] === 'object' && 'message' in (resObj['error'] as object)
+          ? String((resObj['error'] as {message: unknown}).message)
+          : String(resObj['error'] ?? resObj['message'] ?? 'Authentication failed');
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 400,
+        errorCode: 'AuthError',
+        message: cleanSupabaseErrorMessage(msg, 400),
+        path: '/auth',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const data =
+      resObj['data'] && typeof resObj['data'] === 'object'
+        ? (resObj['data'] as Record<string, unknown>)
+        : resObj;
+
+    const sessionObj =
+      data['session'] && typeof data['session'] === 'object'
+        ? (data['session'] as Record<string, unknown>)
+        : resObj['session'] && typeof resObj['session'] === 'object'
+          ? (resObj['session'] as Record<string, unknown>)
+          : undefined;
+
+    const accessToken = String(
+      data['access_token'] ??
+        data['accessToken'] ??
+        sessionObj?.['access_token'] ??
+        resObj['access_token'] ??
+        resObj['accessToken'] ??
+        '',
+    );
+
+    const refreshToken = String(
+      data['refresh_token'] ??
+        data['refreshToken'] ??
+        sessionObj?.['refresh_token'] ??
+        resObj['refresh_token'] ??
+        resObj['refreshToken'] ??
+        '',
+    );
+
+    let expiresAt = '';
+    const expiresIn = Number(
+      data['expires_in'] ??
+        data['expiresIn'] ??
+        sessionObj?.['expires_in'] ??
+        resObj['expires_in'] ??
+        resObj['expiresIn'] ??
+        0,
+    );
+
+    const rawExpiresAt =
+      data['expires_at'] ??
+      data['expiresAt'] ??
+      sessionObj?.['expires_at'] ??
+      resObj['expires_at'] ??
+      resObj['expiresAt'];
+
+    if (rawExpiresAt) {
+      if (typeof rawExpiresAt === 'number') {
+        const ms = rawExpiresAt > 10_000_000_000 ? rawExpiresAt : rawExpiresAt * 1000;
+        expiresAt = new Date(ms).toISOString();
+      } else {
+        expiresAt = String(rawExpiresAt);
+      }
+    } else if (expiresIn > 0) {
+      expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+    } else {
+      expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
+    }
+
+    const rawUser =
+      (data['user'] && typeof data['user'] === 'object'
+        ? (data['user'] as Record<string, unknown>)
+        : sessionObj?.['user'] && typeof sessionObj['user'] === 'object'
+          ? (sessionObj['user'] as Record<string, unknown>)
+          : resObj['user'] && typeof resObj['user'] === 'object'
+            ? (resObj['user'] as Record<string, unknown>)
+            : {}) as Record<string, unknown>;
+
+    const metadata =
+      rawUser['user_metadata'] && typeof rawUser['user_metadata'] === 'object'
+        ? (rawUser['user_metadata'] as Record<string, unknown>)
+        : {};
+
+    const user: CustomerAuthSessionUser = {
+      id: String(rawUser['id'] ?? ''),
+      email: rawUser['email'] ?? metadata['email'] ?? '',
+      role: (rawUser['role'] ?? metadata['role'] ?? 'customer') as UserRole,
+      accountStatus: rawUser['account_status'] ?? rawUser['status'] ?? 'active',
+      emailVerified: Boolean(
+        rawUser['email_confirmed_at'] ??
+          rawUser['email_verified'] ??
+          rawUser['emailVerified'] ??
+          metadata['email_verified'] ??
+          false,
+      ),
+      phoneVerified: Boolean(
+        rawUser['phone_confirmed_at'] ??
+          rawUser['phone_verified'] ??
+          rawUser['phoneVerified'] ??
+          false,
+      ),
+      fullName: String(
+        metadata['full_name'] ??
+          metadata['displayName'] ??
+          rawUser['display_name'] ??
+          rawUser['full_name'] ??
+          '',
+      ),
+      phone: String(rawUser['phone'] ?? metadata['phone'] ?? ''),
+    };
+
+    return {
+      accessToken,
+      refreshToken,
+      expiresAt,
+      user,
+    };
+  }
+
+  async register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
+    const firstName = dto.first_name.trim();
+    const lastName = dto.last_name.trim();
+
+    const payload: Record<string, unknown> = {
+      email: dto.email.trim(),
+      password: dto.password,
+      first_name: firstName,
+      last_name: lastName,
+    };
+    if (dto.phone && dto.phone.trim()) {
+      payload['phone'] = dto.phone.trim();
+    }
+
+    const raw = await this.callAuth<unknown>('signup', payload, false);
+    if (!raw || typeof raw !== 'object') {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 500,
+        errorCode: 'InvalidResponse',
+        message: 'Invalid response from registration server.',
+        path: '/auth',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const resObj = raw as Record<string, unknown>;
+    const data =
+      resObj['data'] && typeof resObj['data'] === 'object'
+        ? (resObj['data'] as Record<string, unknown>)
+        : resObj;
+
+    const rawUser =
+      (data['user'] && typeof data['user'] === 'object'
+        ? (data['user'] as Record<string, unknown>)
+        : resObj['user'] && typeof resObj['user'] === 'object'
+          ? (resObj['user'] as Record<string, unknown>)
+          : {}) as Record<string, unknown>;
+
+    // If registration immediately returns a session token (auto-login enabled)
+    const hasToken = Boolean(
+      data['access_token'] ?? data['accessToken'] ?? resObj['access_token'] ?? resObj['accessToken'],
+    );
+    if (hasToken) {
+      try {
+        const session = this.mapAuthSessionResponse(raw);
+        if (session.accessToken) {
+          this.setSession(session);
+        }
+      } catch {
+        // Non-fatal if session mapping fails on signup
+      }
+    }
+
+    const emailConfirmed = Boolean(
+      rawUser['email_confirmed_at'] ??
+        rawUser['email_verified'] ??
+        data['email_confirmed'] ??
+        data['emailVerified'] ??
+        false,
+    );
+    const emailVerificationRequired = Boolean(
+      data['email_verification_required'] ??
+        data['emailVerificationRequired'] ??
+        resObj['email_verification_required'] ??
+        resObj['emailVerificationRequired'] ??
+        (rawUser['confirmation_sent_at'] && !emailConfirmed),
+    );
+
+    return {
+      userId: String(rawUser['id'] ?? data['userId'] ?? data['id'] ?? resObj['userId'] ?? ''),
+      email: String(rawUser['email'] ?? data['email'] ?? resObj['email'] ?? dto.email),
+      role: (rawUser['role'] ?? data['role'] ?? resObj['role'] ?? 'customer') as UserRole,
+      emailVerificationRequired,
+    };
   }
 
   async login(dto: LoginDto): Promise<POSTCustomerAuthLoginResponse> {
-    const res = await this.callAuth<POSTCustomerAuthLoginResponse>('login', dto, false);
-    this.setSession(res);
-    return res;
+    const raw = await this.callAuth<unknown>(
+      'login',
+      {
+        action: 'login',
+        email: dto.email.trim(),
+        password: dto.password,
+      },
+      false,
+    );
+    const session = this.mapAuthSessionResponse(raw);
+    this.setSession(session);
+    return session;
   }
 
-  refresh(dto: RefreshSessionDto): Promise<POSTCustomerAuthRefreshResponse> {
-    return this.callAuth<POSTCustomerAuthRefreshResponse>('refresh', dto, false);
+  async refresh(dto: RefreshSessionDto): Promise<POSTCustomerAuthRefreshResponse> {
+    const raw = await this.callAuth<unknown>(
+      'refresh',
+      {
+        action: 'refresh',
+        refresh_token: dto.refreshToken,
+        refreshToken: dto.refreshToken,
+      },
+      false,
+    );
+    const session = this.mapAuthSessionResponse(raw);
+    return {
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken || dto.refreshToken,
+      expiresAt: session.expiresAt,
+    };
   }
 
   verifyEmail(dto: VerifyEmailOtpDto): Promise<POSTCustomerAuthVerifyEmailResponse> {
@@ -461,14 +793,57 @@ export class CustomerApiService {
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
     try {
-      return await this.callAuth<POSTCustomerAuthLogoutResponse>('logout', {});
+      const refreshToken = this._refreshToken();
+      await this.callAuth<unknown>(
+        'logout',
+        {
+          action: 'logout',
+          ...(refreshToken ? {refresh_token: refreshToken} : {}),
+        },
+        true,
+      );
+      return {loggedOut: true};
+    } catch {
+      return {loggedOut: true};
     } finally {
       this.clearSession();
     }
   }
 
-  me(): Promise<GETCustomerAuthMeResponse> {
-    return this.callAuth<GETCustomerAuthMeResponse>('me', {});
+  async me(): Promise<GETCustomerAuthMeResponse> {
+    const raw = await this.callAuth<unknown>('me', {}, true);
+    if (raw && typeof raw === 'object') {
+      const resObj = raw as Record<string, unknown>;
+      const data =
+        resObj['data'] && typeof resObj['data'] === 'object'
+          ? (resObj['data'] as Record<string, unknown>)
+          : resObj;
+      return {
+        id: String(data['id'] ?? ''),
+        email: data['email'] ?? '',
+        phone: (data['phone'] as string | null) ?? null,
+        role: (data['role'] as UserRole) ?? 'customer',
+        account_status: data['account_status'] ?? data['accountStatus'] ?? 'active',
+        email_verified: Boolean(
+          data['email_confirmed_at'] ??
+            data['email_verified'] ??
+            data['emailVerified'] ??
+            false,
+        ),
+        phone_verified: Boolean(
+          data['phone_confirmed_at'] ??
+            data['phone_verified'] ??
+            data['phoneVerified'] ??
+            false,
+        ),
+        last_login_at:
+          (data['last_login_at'] as string | null) ??
+          (data['last_sign_in_at'] as string | null) ??
+          null,
+        created_at: String(data['created_at'] ?? new Date().toISOString()),
+      };
+    }
+    return raw as GETCustomerAuthMeResponse;
   }
 
   // ==========================================================================

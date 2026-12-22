@@ -17,9 +17,15 @@ import {
   CategorySelectionSummary,
   formatServiceOperationLabel,
   matchesCatalogueSearchQuery,
+  OrderSummaryLineItem,
 } from '../core/catalogue-variations';
 import {ServiceOperation} from '../core/customer-api.models';
-import {SelectedOrderItem, ServiceItem, ServiceSubcategory} from '../core/models';
+import {
+  LaundryGenderGroup,
+  SelectedOrderItem,
+  ServiceItem,
+  ServiceSubcategory,
+} from '../core/models';
 import {QuantityStepper} from './quantity-stepper';
 import {SubcategoryProductsModal} from './subcategory-products-modal';
 
@@ -78,6 +84,55 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
               <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">close</mat-icon>
             </button>
           }
+        </div>
+      }
+
+      <!-- Men / Women Gender Switcher (directly under search bar when Both is selected) -->
+      @if (genderChoice() === 'both') {
+        <div
+          role="tablist"
+          aria-label="Switch garment section"
+          data-testid="gender-switcher"
+          class="grid grid-cols-2 gap-2 bg-[#FAFAF7] border border-[#E6E6DF] rounded-[14px] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeGenderTab() === 'men'"
+            (click)="activeGenderTabChange.emit('men')"
+            class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+            [class]="
+              activeGenderTab() === 'men'
+                ? 'bg-[#F5B800] text-black shadow-sm'
+                : 'text-[#5E5E64] hover:text-[#111113]'
+            "
+          >
+            <span>Men</span>
+            @if (menCount() > 0) {
+              <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
+                {{ menCount() }}
+              </span>
+            }
+          </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeGenderTab() === 'women'"
+            (click)="activeGenderTabChange.emit('women')"
+            class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+            [class]="
+              activeGenderTab() === 'women'
+                ? 'bg-[#F5B800] text-black shadow-sm'
+                : 'text-[#5E5E64] hover:text-[#111113]'
+            "
+          >
+            <span>Women</span>
+            @if (womenCount() > 0) {
+              <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
+                {{ womenCount() }}
+              </span>
+            }
+          </button>
         </div>
       }
 
@@ -209,7 +264,7 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                         />
                         <button
                           type="button"
-                          (click)="removeItem.emit(svc.id)"
+                          (click)="onRemoveService(svc.id)"
                           [attr.aria-label]="'Remove ' + svc.name"
                           class="min-w-[40px] min-h-[40px] rounded-[10px] text-[#5E5E64] hover:text-[#D64545] hover:bg-[#FDECEC] flex items-center justify-center transition-colors"
                         >
@@ -232,7 +287,7 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                       @if (totalQty > 0) {
                         <button
                           type="button"
-                          (click)="removeItem.emit(svc.id)"
+                          (click)="onRemoveService(svc.id)"
                           [attr.aria-label]="'Remove all ' + svc.name"
                           class="min-w-[40px] min-h-[40px] rounded-[10px] text-[#5E5E64] hover:text-[#D64545] hover:bg-[#FDECEC] flex items-center justify-center transition-colors"
                         >
@@ -481,7 +536,7 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                         />
                         <button
                           type="button"
-                          (click)="removeItem.emit(svc.id)"
+                          (click)="onRemoveService(svc.id)"
                           [attr.aria-label]="'Remove ' + svc.name"
                           class="min-w-[40px] min-h-[40px] rounded-[10px] text-[#5E5E64] hover:text-[#D64545] hover:bg-[#FDECEC] flex items-center justify-center transition-colors"
                         >
@@ -504,7 +559,7 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                       @if (totalQty > 0) {
                         <button
                           type="button"
-                          (click)="removeItem.emit(svc.id)"
+                          (click)="onRemoveService(svc.id)"
                           [attr.aria-label]="'Remove all ' + svc.name"
                           class="min-w-[40px] min-h-[40px] rounded-[10px] text-[#5E5E64] hover:text-[#D64545] hover:bg-[#FDECEC] flex items-center justify-center transition-colors"
                         >
@@ -654,48 +709,106 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
           </div>
 
           @if (summary().lines.length > 0) {
-            <ul class="divide-y divide-[#E6E6DF]/80">
-              @for (line of summary().lines; track line.item.serviceId) {
-                <li class="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <p class="text-[13px] font-semibold text-[#111113] tabular-nums">
-                      @if (line.subcategoryName) {
-                        <span class="text-[#5E5E64] font-medium">{{ line.subcategoryName }} · </span>
-                      }
-                      <span>{{ line.item.productName }}</span>
-                      <span class="text-[#8A5E00] font-bold"> × {{ line.quantity }}</span>
-                      @if (line.operationLabel) {
-                        <span class="text-[11px] font-medium text-[#5E5E64]">
-                          · {{ line.operationLabel }}
-                        </span>
-                      }
+            @if (shouldGroupSummaryByGender()) {
+              <div class="space-y-3">
+                @for (section of groupedSummarySections(); track section.group) {
+                  <div class="space-y-1.5">
+                    <p class="text-[11px] font-bold uppercase tracking-wide text-[#8A5E00]">
+                      {{ section.label }} ({{ section.count }})
                     </p>
-                    @if (line.variations.length > 0) {
-                      <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums">
-                        @for (v of line.variations; track v.optionId; let last = $last) {
-                          <span>{{ v.label }}: {{ v.quantity }}</span>@if (!last) {<span> · </span>}
+                    <ul class="divide-y divide-[#E6E6DF]/80">
+                      @for (line of section.lines; track lineKey(line)) {
+                        <li class="py-2 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                          <div class="min-w-0">
+                            <p class="text-[13px] font-semibold text-[#111113] tabular-nums">
+                              @if (line.subcategoryName) {
+                                <span class="text-[#5E5E64] font-medium">{{ line.subcategoryName }} · </span>
+                              }
+                              <span>{{ line.item.productName }}</span>
+                              <span class="text-[#8A5E00] font-bold"> × {{ line.quantity }}</span>
+                              @if (line.item.serviceGroupLabel) {
+                                <span class="text-[11px] font-medium text-[#5E5E64]">
+                                  · {{ line.item.serviceGroupLabel }}
+                                </span>
+                              } @else if (line.operationLabel) {
+                                <span class="text-[11px] font-medium text-[#5E5E64]">
+                                  · {{ line.operationLabel }}
+                                </span>
+                              }
+                            </p>
+                            @if (line.variations.length > 0) {
+                              <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums">
+                                @for (v of line.variations; track v.optionId; let last = $last) {
+                                  <span>{{ v.label }}: {{ v.quantity }}</span>@if (!last) {<span> · </span>}
+                                }
+                              </p>
+                            }
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            @if (line.estimatedLineTotal !== null) {
+                              <span class="text-[12px] font-bold text-[#111113] tabular-nums">
+                                ~{{ formatNgn(line.estimatedLineTotal) }}
+                              </span>
+                            }
+                            <button
+                              type="button"
+                              (click)="onRemoveSummaryLine(line)"
+                              [attr.aria-label]="'Remove ' + line.item.productName"
+                              class="w-7 h-7 rounded-full text-[#919198] hover:text-[#D64545] flex items-center justify-center"
+                            >
+                              <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
+                            </button>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </div>
+            } @else {
+              <ul class="divide-y divide-[#E6E6DF]/80">
+                @for (line of summary().lines; track lineKey(line)) {
+                  <li class="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-[13px] font-semibold text-[#111113] tabular-nums">
+                        @if (line.subcategoryName) {
+                          <span class="text-[#5E5E64] font-medium">{{ line.subcategoryName }} · </span>
+                        }
+                        <span>{{ line.item.productName }}</span>
+                        <span class="text-[#8A5E00] font-bold"> × {{ line.quantity }}</span>
+                        @if (line.operationLabel) {
+                          <span class="text-[11px] font-medium text-[#5E5E64]">
+                            · {{ line.operationLabel }}
+                          </span>
                         }
                       </p>
-                    }
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    @if (line.estimatedLineTotal !== null) {
-                      <span class="text-[12px] font-bold text-[#111113] tabular-nums">
-                        ~{{ formatNgn(line.estimatedLineTotal) }}
-                      </span>
-                    }
-                    <button
-                      type="button"
-                      (click)="removeItem.emit(line.item.serviceId)"
-                      [attr.aria-label]="'Remove ' + line.item.productName"
-                      class="w-7 h-7 rounded-full text-[#919198] hover:text-[#D64545] flex items-center justify-center"
-                    >
-                      <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
-                    </button>
-                  </div>
-                </li>
-              }
-            </ul>
+                      @if (line.variations.length > 0) {
+                        <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums">
+                          @for (v of line.variations; track v.optionId; let last = $last) {
+                            <span>{{ v.label }}: {{ v.quantity }}</span>@if (!last) {<span> · </span>}
+                          }
+                        </p>
+                      }
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      @if (line.estimatedLineTotal !== null) {
+                        <span class="text-[12px] font-bold text-[#111113] tabular-nums">
+                          ~{{ formatNgn(line.estimatedLineTotal) }}
+                        </span>
+                      }
+                      <button
+                        type="button"
+                        (click)="onRemoveSummaryLine(line)"
+                        [attr.aria-label]="'Remove ' + line.item.productName"
+                        class="w-7 h-7 rounded-full text-[#919198] hover:text-[#D64545] flex items-center justify-center"
+                      >
+                        <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
 
             <div class="pt-2.5 border-t border-[#E6E6DF] flex items-center justify-between gap-2 text-[13px]">
               <span class="font-semibold text-[#5E5E64]">
@@ -735,13 +848,13 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
         <app-subcategory-products-modal
           [subcategory]="activeSub"
           [items]="activeSubcategoryItems()"
-          [selectedItems]="selectedItems()"
+          [selectedItems]="selectedItemsForActiveScope()"
           [preselectedServiceId]="preselectedServiceId()"
           (closed)="activeSubcategoryId.set(null)"
           (itemQuantityChange)="onItemQtyChange($event.service, $event.quantity)"
           (variationQuantityChange)="onVariationQtyChange($event.service, $event.optionId, $event.quantity)"
           (operationChange)="operationChange.emit($event)"
-          (removeItem)="removeItem.emit($event)"
+          (removeItem)="onRemoveService($event)"
         />
       }
     </div>
@@ -763,6 +876,11 @@ export class CategoryItemSelector implements OnInit {
   readonly searchProducts = input<((query: string) => Promise<ServiceItem[]>) | undefined>(
     undefined,
   );
+  readonly genderChoice = input<'women' | 'men' | 'both' | 'shared' | null>(null);
+  readonly activeGenderTab = input<'men' | 'women'>('men');
+  readonly menCount = input<number>(0);
+  readonly womenCount = input<number>(0);
+  readonly serviceOptionSlug = input<string | undefined>(undefined);
 
   readonly itemQuantityChange = output<{service: ServiceItem; quantity: number}>();
   readonly variationQuantityChange = output<{
@@ -772,6 +890,12 @@ export class CategoryItemSelector implements OnInit {
   }>();
   readonly operationChange = output<{service: ServiceItem; operation: ServiceOperation}>();
   readonly removeItem = output<string>();
+  readonly removeEntry = output<{
+    serviceId: string;
+    genderGroup?: LaundryGenderGroup;
+    serviceOptionSlug?: string;
+  }>();
+  readonly activeGenderTabChange = output<'men' | 'women'>();
   readonly clearCategory = output<void>();
   readonly retryLoad = output<void>();
   readonly continueRequested = output<void>();
@@ -789,9 +913,55 @@ export class CategoryItemSelector implements OnInit {
 
   readonly isSearching = computed(() => this.liveQuery().trim().length > 0);
 
+  readonly activeGenderGroup = computed<LaundryGenderGroup | null>(() => {
+    const choice = this.genderChoice();
+    if (choice === 'shared') return 'shared';
+    if (choice === 'men' || choice === 'women') return choice;
+    if (choice === 'both') return this.activeGenderTab();
+    return null;
+  });
+
+  readonly selectedItemsForActiveScope = computed<SelectedOrderItem[]>(() => {
+    const activeGroup = this.activeGenderGroup();
+    const slug = this.serviceOptionSlug();
+    const all = this.selectedItems();
+    if (!activeGroup) return all;
+    return all.filter((item) => {
+      if ((item.genderGroup ?? 'shared') !== activeGroup) return false;
+      if (slug && (item.serviceOptionSlug ?? '') !== slug) return false;
+      return true;
+    });
+  });
+
+  readonly shouldGroupSummaryByGender = computed(() => {
+    const lines = this.summary().lines;
+    if (lines.length === 0) return false;
+    if (this.genderChoice() !== null) return true;
+    return lines.some((l) => Boolean(l.item.genderGroup));
+  });
+
+  readonly groupedSummarySections = computed(() => {
+    const lines = this.summary().lines;
+    const order: {group: LaundryGenderGroup; label: string}[] = [
+      {group: 'women', label: 'Women'},
+      {group: 'men', label: 'Men'},
+      {group: 'shared', label: 'Shared'},
+    ];
+    return order
+      .map((sec) => {
+        const secLines = lines.filter((l) => (l.item.genderGroup ?? 'shared') === sec.group);
+        return {
+          ...sec,
+          count: secLines.reduce((sum, l) => sum + l.quantity, 0),
+          lines: secLines,
+        };
+      })
+      .filter((s) => s.lines.length > 0);
+  });
+
   readonly selectedByServiceId = computed(() => {
     const map = new Map<string, SelectedOrderItem>();
-    for (const item of this.selectedItems()) {
+    for (const item of this.selectedItemsForActiveScope()) {
       map.set(item.serviceId, item);
     }
     return map;
@@ -959,6 +1129,35 @@ export class CategoryItemSelector implements OnInit {
 
   onVariationQtyChange(service: ServiceItem, optionId: string, quantity: number): void {
     this.variationQuantityChange.emit({service, optionId, quantity});
+  }
+
+  onRemoveService(serviceId: string): void {
+    const activeGroup = this.activeGenderGroup();
+    if (activeGroup !== null) {
+      this.removeEntry.emit({
+        serviceId,
+        genderGroup: activeGroup,
+        serviceOptionSlug: this.serviceOptionSlug(),
+      });
+    } else {
+      this.removeItem.emit(serviceId);
+    }
+  }
+
+  onRemoveSummaryLine(line: OrderSummaryLineItem): void {
+    if (this.genderChoice() !== null || line.item.genderGroup) {
+      this.removeEntry.emit({
+        serviceId: line.item.serviceId,
+        genderGroup: line.item.genderGroup ?? 'shared',
+        serviceOptionSlug: line.item.serviceOptionSlug,
+      });
+    } else {
+      this.removeItem.emit(line.item.serviceId);
+    }
+  }
+
+  lineKey(line: OrderSummaryLineItem): string {
+    return `${line.item.serviceId}:${line.item.genderGroup ?? ''}:${line.item.serviceOptionSlug ?? ''}`;
   }
 
   formatOperation(op: ServiceOperation): string {

@@ -12,8 +12,9 @@ import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router} from '@angular/router';
 import {animate} from 'motion';
+import {computeSelectedItemQuantity, OrderSummaryLineItem} from '../../core/catalogue-variations';
 import {ServiceOperation} from '../../core/customer-api.models';
-import {BookingMode, ServiceItem} from '../../core/models';
+import {BookingMode, LaundryGenderGroup, ServiceItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {CategoryItemSelector} from '../../shared/category-item-selector';
 import {coordsForArea, MapPin, VokkoMap} from '../../shared/vokko-map';
@@ -187,6 +188,33 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
                 <!-- Services or itemized catalogue inside selected category -->
                 @if (isItemizedCategory()) {
+                  @if (genderChoice() !== null || laundryServiceLabel()) {
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div class="min-w-0">
+                        <h3 class="text-[15px] font-bold text-[#111113] truncate">
+                          {{ activeLaundryHeaderTitle() }}
+                        </h3>
+                        <p class="text-[12px] text-[#5E5E64]">
+                          @if (isSharedOnly()) {
+                            Shared bedding &amp; duvet catalogue
+                          } @else {
+                            Select items &amp; quantities · {{ genderSelectionLabel() }}
+                          }
+                        </p>
+                      </div>
+                      @if (!isSharedOnly()) {
+                        <button
+                          type="button"
+                          (click)="genderModalOpen.set(true)"
+                          class="min-h-[36px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] hover:border-[#F5B800] text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1 shrink-0"
+                        >
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">swap_horiz</mat-icon>
+                          <span>Change section</span>
+                        </button>
+                      }
+                    </div>
+                  }
+
                   <app-category-item-selector
                     [categoryName]="currentCategory()?.name ?? 'Laundry'"
                     [subcategories]="categorySubcategories()"
@@ -199,10 +227,17 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     [isOffline]="store.isOffline()"
                     [preselectedServiceId]="draft().serviceId"
                     [searchProducts]="searchCategoryProducts"
+                    [genderChoice]="genderChoice()"
+                    [activeGenderTab]="activeGenderTab()"
+                    [menCount]="menItemCount()"
+                    [womenCount]="womenItemCount()"
+                    [serviceOptionSlug]="laundryServiceOption()"
+                    (activeGenderTabChange)="activeGenderTab.set($event)"
                     (itemQuantityChange)="onItemQuantityChange($event)"
                     (variationQuantityChange)="onVariationQuantityChange($event)"
                     (operationChange)="onItemOperationChange($event)"
                     (removeItem)="onRemoveDraftItem($event)"
+                    (removeEntry)="onRemoveDraftEntry($event)"
                     (clearCategory)="onClearCategoryItems()"
                     (retryLoad)="retryCatalogueLoad()"
                     (continueRequested)="completeItemizedStep1()"
@@ -784,12 +819,22 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 
                       @if (selectionSummary().lines.length > 0) {
                         <ul class="space-y-1.5 text-[12px]">
-                          @for (line of selectionSummary().lines; track line.item.serviceId) {
+                          @for (line of selectionSummary().lines; track summaryLineKey(line)) {
                             <li class="flex items-start justify-between gap-2">
                               <div class="min-w-0">
                                 <span class="font-semibold text-[#111113]">
                                   {{ line.item.productName }} × {{ line.quantity }}
                                 </span>
+                                @if (line.item.genderGroup) {
+                                  <span class="text-[#8A5E00] font-medium">
+                                    · {{ formatGenderLabel(line.item.genderGroup) }}
+                                  </span>
+                                }
+                                @if (line.item.serviceGroupLabel) {
+                                  <span class="text-[#5E5E64]">
+                                    · {{ line.item.serviceGroupLabel }}
+                                  </span>
+                                }
                                 @if (line.variations.length > 0) {
                                   <span class="text-[#5E5E64]">
                                     (
@@ -962,6 +1007,96 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
           </div>
         </div>
       }
+      <!-- Gender Section Change Modal -->
+      @if (genderModalOpen()) {
+        <div
+          class="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select garment section"
+          tabindex="-1"
+          (click)="genderModalOpen.set(false)"
+          (keydown.escape)="genderModalOpen.set(false)"
+        >
+          <div
+            class="w-full max-w-md bg-white rounded-t-[24px] sm:rounded-[24px] p-5 space-y-4 shadow-xl"
+            role="document"
+            tabindex="0"
+            (click)="$event.stopPropagation()"
+            (keydown)="$event.stopPropagation()"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="text-[18px] font-bold text-[#111113]">Who are these clothes for?</h2>
+                <p class="text-[13px] text-[#5E5E64] mt-0.5">
+                  Choose a section. Selecting Both lets you switch between Men and Women tabs without losing selections.
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="genderModalOpen.set(false)"
+                aria-label="Close"
+                class="w-9 h-9 rounded-full bg-[#FAFAF7] flex items-center justify-center text-[#111113]"
+              >
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">close</mat-icon>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5">
+              <button
+                type="button"
+                (click)="confirmGender('women')"
+                class="min-h-[54px] px-4 rounded-[14px] border border-[#E6E6DF] hover:border-[#F5B800] hover:bg-[#FEF6D8]/50 flex items-center justify-between text-left"
+              >
+                <div class="flex items-center gap-3">
+                  <span class="w-9 h-9 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center">
+                    <mat-icon class="!text-[20px] !w-5 !h-5">female</mat-icon>
+                  </span>
+                  <div>
+                    <p class="text-[14px] font-bold text-[#111113]">Women</p>
+                    <p class="text-[12px] text-[#5E5E64]">Show women's garment items</p>
+                  </div>
+                </div>
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#5E5E64]">chevron_right</mat-icon>
+              </button>
+
+              <button
+                type="button"
+                (click)="confirmGender('men')"
+                class="min-h-[54px] px-4 rounded-[14px] border border-[#E6E6DF] hover:border-[#F5B800] hover:bg-[#FEF6D8]/50 flex items-center justify-between text-left"
+              >
+                <div class="flex items-center gap-3">
+                  <span class="w-9 h-9 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center">
+                    <mat-icon class="!text-[20px] !w-5 !h-5">male</mat-icon>
+                  </span>
+                  <div>
+                    <p class="text-[14px] font-bold text-[#111113]">Men</p>
+                    <p class="text-[12px] text-[#5E5E64]">Show men's garment items</p>
+                  </div>
+                </div>
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#5E5E64]">chevron_right</mat-icon>
+              </button>
+
+              <button
+                type="button"
+                (click)="confirmGender('both')"
+                class="min-h-[54px] px-4 rounded-[14px] border border-[#F5B800] bg-[#FEF6D8]/45 hover:bg-[#FEF6D8]/80 flex items-center justify-between text-left"
+              >
+                <div class="flex items-center gap-3">
+                  <span class="w-9 h-9 rounded-[10px] bg-[#F5B800] text-black flex items-center justify-center">
+                    <mat-icon class="!text-[20px] !w-5 !h-5">people</mat-icon>
+                  </span>
+                  <div>
+                    <p class="text-[14px] font-bold text-[#111113]">Both</p>
+                    <p class="text-[12px] text-[#5E5E64]">Men &amp; Women tabs with preserved selections</p>
+                  </div>
+                </div>
+                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">chevron_right</mat-icon>
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
@@ -981,6 +1116,13 @@ export class BookingFlowPage implements OnInit {
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
   readonly timingPreset = signal<'now' | 'today' | 'custom'>('today');
+
+  readonly laundryMode = signal<'laundry' | 'dry_cleaning' | null>(null);
+  readonly laundryServiceOption = signal<string | undefined>(undefined);
+  readonly laundryServiceLabel = signal<string | undefined>(undefined);
+  readonly genderChoice = signal<'women' | 'men' | 'both' | 'shared' | null>(null);
+  readonly activeGenderTab = signal<'men' | 'women'>('men');
+  readonly genderModalOpen = signal(false);
 
   readonly addressForm = new FormGroup({
     street: new FormControl('', [Validators.required]),
@@ -1011,6 +1153,62 @@ export class BookingFlowPage implements OnInit {
   );
   readonly draftSelectedItems = this.store.activeDraftSelectedItems;
   readonly selectionSummary = this.store.activeDraftSelectionSummary;
+
+  readonly isSharedOnly = computed(() => this.genderChoice() === 'shared');
+
+  readonly activeLaundryHeaderTitle = computed(() => {
+    const label = this.laundryServiceLabel();
+    if (label) return label;
+    if (this.laundryMode() === 'dry_cleaning') return 'Dry Cleaning';
+    return this.currentCategory()?.name ?? 'Laundry';
+  });
+
+  readonly genderSelectionLabel = computed(() => {
+    const choice = this.genderChoice();
+    if (choice === 'women') return 'Women';
+    if (choice === 'men') return 'Men';
+    if (choice === 'both') return 'Women & Men';
+    if (choice === 'shared') return 'Shared';
+    return '';
+  });
+
+  readonly currentGenderGroup = computed<LaundryGenderGroup | undefined>(() => {
+    const choice = this.genderChoice();
+    if (choice === 'shared') return 'shared';
+    if (choice === 'men' || choice === 'women') return choice;
+    if (choice === 'both') return this.activeGenderTab();
+    return undefined;
+  });
+
+  readonly currentGenderMeta = computed(() => {
+    const genderGroup = this.currentGenderGroup();
+    if (!genderGroup) return undefined;
+    return {
+      genderGroup,
+      serviceOptionSlug: this.laundryServiceOption(),
+      serviceGroupLabel: this.laundryServiceLabel(),
+    };
+  });
+
+  readonly menItemCount = computed(() => {
+    const slug = this.laundryServiceOption();
+    return this.draftSelectedItems()
+      .filter((i) => i.genderGroup === 'men' && (!slug || (i.serviceOptionSlug ?? '') === slug))
+      .reduce((sum, i) => {
+        const svc = this.store.getService(i.serviceId);
+        return sum + computeSelectedItemQuantity(i, svc?.variationGroup);
+      }, 0);
+  });
+
+  readonly womenItemCount = computed(() => {
+    const slug = this.laundryServiceOption();
+    return this.draftSelectedItems()
+      .filter((i) => i.genderGroup === 'women' && (!slug || (i.serviceOptionSlug ?? '') === slug))
+      .reduce((sum, i) => {
+        const svc = this.store.getService(i.serviceId);
+        return sum + computeSelectedItemQuantity(i, svc?.variationGroup);
+      }, 0);
+  });
 
   readonly collapsedStep1Summary = computed(() => {
     const summary = this.selectionSummary();
@@ -1084,9 +1282,44 @@ export class BookingFlowPage implements OnInit {
     void this.store.ensureCatalogueLoaded();
 
     const qp = this.route.snapshot.queryParamMap;
-    const categoryId = qp.get('categoryId') ?? undefined;
+    const rawCategoryId = qp.get('categoryId') ?? undefined;
     const serviceId = qp.get('serviceId') ?? undefined;
     const providerId = qp.get('providerId') ?? undefined;
+    const mode = qp.get('mode');
+    const serviceOption = qp.get('serviceOption') ?? undefined;
+    const serviceLabel = qp.get('serviceLabel') ?? undefined;
+    const gender = qp.get('gender');
+
+    if (mode === 'laundry' || mode === 'dry_cleaning') {
+      this.laundryMode.set(mode);
+    }
+    if (serviceOption) {
+      this.laundryServiceOption.set(serviceOption);
+    }
+    if (serviceLabel) {
+      this.laundryServiceLabel.set(serviceLabel);
+    }
+    if (gender === 'women' || gender === 'men' || gender === 'both' || gender === 'shared') {
+      this.genderChoice.set(gender);
+      this.activeGenderTab.set(gender === 'women' ? 'women' : 'men');
+    }
+
+    let categoryId = rawCategoryId;
+    if (!categoryId && (mode === 'laundry' || mode === 'dry_cleaning')) {
+      const cats = this.store.categories();
+      if (mode === 'dry_cleaning') {
+        categoryId = cats.find((c) => {
+          const txt = `${c.id} ${c.slug ?? ''} ${c.name}`.toLowerCase();
+          return txt.includes('dry') && txt.includes('clean');
+        })?.id;
+      }
+      if (!categoryId) {
+        categoryId = cats.find((c) => {
+          const txt = `${c.id} ${c.slug ?? ''} ${c.name}`.toLowerCase();
+          return txt.includes('laundry') || txt.includes('dry');
+        })?.id;
+      }
+    }
 
     if (categoryId || serviceId || providerId) {
       this.store.initBookingDraft({categoryId, serviceId, providerId});
@@ -1173,9 +1406,21 @@ export class BookingFlowPage implements OnInit {
     });
   }
 
+  confirmGender(choice: 'women' | 'men' | 'both'): void {
+    this.genderChoice.set(choice);
+    this.activeGenderTab.set(choice === 'women' ? 'women' : 'men');
+    this.genderModalOpen.set(false);
+  }
+
   onItemQuantityChange(evt: {service: ServiceItem; quantity: number}): void {
     this.submitError.set(null);
-    this.store.setDraftItemQuantity(evt.service, evt.quantity);
+    const defaultOp = this.laundryMode() === 'dry_cleaning' ? 'dry_clean' : undefined;
+    this.store.setDraftItemQuantity(
+      evt.service,
+      evt.quantity,
+      defaultOp,
+      this.currentGenderMeta(),
+    );
   }
 
   onVariationQuantityChange(evt: {
@@ -1184,16 +1429,45 @@ export class BookingFlowPage implements OnInit {
     quantity: number;
   }): void {
     this.submitError.set(null);
-    this.store.setDraftItemVariationQuantity(evt.service, evt.optionId, evt.quantity);
+    const defaultOp = this.laundryMode() === 'dry_cleaning' ? 'dry_clean' : undefined;
+    this.store.setDraftItemVariationQuantity(
+      evt.service,
+      evt.optionId,
+      evt.quantity,
+      defaultOp,
+      this.currentGenderMeta(),
+    );
   }
 
   onItemOperationChange(evt: {service: ServiceItem; operation: ServiceOperation}): void {
-    this.store.setDraftItemOperation(evt.service, evt.operation);
+    this.store.setDraftItemOperation(evt.service, evt.operation, this.currentGenderMeta());
   }
 
   onRemoveDraftItem(serviceId: string): void {
     this.submitError.set(null);
-    this.store.removeDraftItem(this.draft().categoryId, serviceId);
+    this.store.removeDraftItem(this.draft().categoryId, serviceId, this.currentGenderMeta());
+  }
+
+  onRemoveDraftEntry(evt: {
+    serviceId: string;
+    genderGroup?: LaundryGenderGroup;
+    serviceOptionSlug?: string;
+  }): void {
+    this.submitError.set(null);
+    this.store.removeDraftItem(this.draft().categoryId, evt.serviceId, {
+      genderGroup: evt.genderGroup,
+      serviceOptionSlug: evt.serviceOptionSlug,
+    });
+  }
+
+  summaryLineKey(line: OrderSummaryLineItem): string {
+    return `${line.item.serviceId}:${line.item.genderGroup ?? ''}:${line.item.serviceOptionSlug ?? ''}`;
+  }
+
+  formatGenderLabel(group: LaundryGenderGroup): string {
+    if (group === 'women') return 'Women';
+    if (group === 'men') return 'Men';
+    return 'Shared';
   }
 
   onClearCategoryItems(): void {

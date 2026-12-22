@@ -40,6 +40,7 @@ import {
   BookingMode,
   CustomerProfile,
   DeliveryRecipient,
+  LaundryGenderGroup,
   PaymentMethod,
   ProviderBrand,
   ProviderReview,
@@ -307,6 +308,24 @@ export class VokkoStore {
             photos: Array.isArray(parsedDraft.photos) ? parsedDraft.photos : [],
           });
         }
+      }
+      if (this.customerApi.hasLiveSession()) {
+        this.isAuthenticated.set(true);
+        const user = this.customerApi.authUser();
+        if (user) {
+          const userEmail = typeof user.email === 'string' ? user.email : '';
+          const fullName =
+            user.fullName ||
+            this.profile().fullName ||
+            (userEmail ? userEmail.split('@')[0] : 'Customer');
+          this.profile.update((curr) => ({
+            ...curr,
+            email: userEmail || curr.email,
+            fullName: fullName || curr.fullName,
+            phone: user.phone || curr.phone,
+          }));
+        }
+        void this.syncCustomerSessionData();
       }
     } catch {
       // Ignore storage errors
@@ -618,8 +637,11 @@ export class VokkoStore {
   ): Promise<{ok: boolean; emailVerificationRequired?: boolean; error?: string}> {
     try {
       const res = await this.customerApi.register(dto);
-      const fullName = `${dto.first_name} ${dto.last_name}`.trim();
-      this.register(fullName, dto.email, dto.phone ?? '');
+      const localName = (
+        dto.display_name?.trim() ||
+        `${dto.first_name} ${dto.last_name}`.trim()
+      );
+      this.register(localName, dto.email, dto.phone ?? '');
       return {
         ok: true,
         emailVerificationRequired: res.emailVerificationRequired,
@@ -1894,23 +1916,35 @@ export class VokkoStore {
     service: ServiceItem,
     rawQuantity: number,
     serviceOperation?: ServiceOperation,
+    meta?: {
+      genderGroup?: LaundryGenderGroup;
+      serviceOptionSlug?: string;
+      serviceGroupLabel?: string;
+    },
   ): void {
     const cleanQty = sanitizeItemQuantity(rawQuantity);
     const categoryId = service.categoryId || this.bookingDraft().categoryId;
     const productId = service.backendProductId ?? service.id;
+    const matches = (i: SelectedOrderItem) =>
+      i.serviceId === service.id &&
+      (!meta?.genderGroup || (i.genderGroup ?? 'shared') === meta.genderGroup) &&
+      (!meta?.serviceOptionSlug || (i.serviceOptionSlug ?? '') === meta.serviceOptionSlug);
 
     this.updateCategoryItemsInDraft(categoryId, (items) => {
       if (cleanQty <= 0) {
-        return items.filter((i) => i.serviceId !== service.id);
+        return items.filter((i) => !matches(i));
       }
-      const existing = items.find((i) => i.serviceId === service.id);
+      const existing = items.find(matches);
       if (existing) {
         return items.map((i) =>
-          i.serviceId === service.id
+          matches(i)
             ? {
                 ...i,
                 quantity: cleanQty,
                 serviceOperation: serviceOperation ?? i.serviceOperation,
+                genderGroup: meta?.genderGroup ?? i.genderGroup,
+                serviceOptionSlug: meta?.serviceOptionSlug ?? i.serviceOptionSlug,
+                serviceGroupLabel: meta?.serviceGroupLabel ?? i.serviceGroupLabel,
               }
             : i,
         );
@@ -1932,6 +1966,9 @@ export class VokkoStore {
           serviceOperation: defaultOp,
           quantity: cleanQty,
           variationQuantities: {},
+          ...(meta?.genderGroup ? {genderGroup: meta.genderGroup} : {}),
+          ...(meta?.serviceOptionSlug ? {serviceOptionSlug: meta.serviceOptionSlug} : {}),
+          ...(meta?.serviceGroupLabel ? {serviceGroupLabel: meta.serviceGroupLabel} : {}),
         },
       ];
     });
@@ -1942,13 +1979,22 @@ export class VokkoStore {
     optionId: string,
     rawQuantity: number,
     serviceOperation?: ServiceOperation,
+    meta?: {
+      genderGroup?: LaundryGenderGroup;
+      serviceOptionSlug?: string;
+      serviceGroupLabel?: string;
+    },
   ): void {
     const cleanQty = sanitizeItemQuantity(rawQuantity);
     const categoryId = service.categoryId || this.bookingDraft().categoryId;
     const productId = service.backendProductId ?? service.id;
+    const matches = (i: SelectedOrderItem) =>
+      i.serviceId === service.id &&
+      (!meta?.genderGroup || (i.genderGroup ?? 'shared') === meta.genderGroup) &&
+      (!meta?.serviceOptionSlug || (i.serviceOptionSlug ?? '') === meta.serviceOptionSlug);
 
     this.updateCategoryItemsInDraft(categoryId, (items) => {
-      const existing = items.find((i) => i.serviceId === service.id);
+      const existing = items.find(matches);
       const nextVariations: Record<string, number> = {
         ...(existing?.variationQuantities ?? {}),
       };
@@ -1964,7 +2010,7 @@ export class VokkoStore {
       );
 
       if (totalQty <= 0) {
-        return items.filter((i) => i.serviceId !== service.id);
+        return items.filter((i) => !matches(i));
       }
 
       const defaultOp =
@@ -1985,26 +2031,43 @@ export class VokkoStore {
         quantity: totalQty,
         variationQuantities: nextVariations,
         notes: existing?.notes,
+        genderGroup: meta?.genderGroup ?? existing?.genderGroup,
+        serviceOptionSlug: meta?.serviceOptionSlug ?? existing?.serviceOptionSlug,
+        serviceGroupLabel: meta?.serviceGroupLabel ?? existing?.serviceGroupLabel,
       };
 
       if (existing) {
-        return items.map((i) => (i.serviceId === service.id ? updated : i));
+        return items.map((i) => (matches(i) ? updated : i));
       }
       return [...items, updated];
     });
   }
 
-  setDraftItemOperation(service: ServiceItem, serviceOperation: ServiceOperation): void {
+  setDraftItemOperation(
+    service: ServiceItem,
+    serviceOperation: ServiceOperation,
+    meta?: {genderGroup?: LaundryGenderGroup; serviceOptionSlug?: string},
+  ): void {
     const categoryId = service.categoryId || this.bookingDraft().categoryId;
+    const matches = (i: SelectedOrderItem) =>
+      i.serviceId === service.id &&
+      (!meta?.genderGroup || (i.genderGroup ?? 'shared') === meta.genderGroup) &&
+      (!meta?.serviceOptionSlug || (i.serviceOptionSlug ?? '') === meta.serviceOptionSlug);
     this.updateCategoryItemsInDraft(categoryId, (items) =>
-      items.map((i) => (i.serviceId === service.id ? {...i, serviceOperation} : i)),
+      items.map((i) => (matches(i) ? {...i, serviceOperation} : i)),
     );
   }
 
-  removeDraftItem(categoryId: string, serviceId: string): void {
-    this.updateCategoryItemsInDraft(categoryId, (items) =>
-      items.filter((i) => i.serviceId !== serviceId),
-    );
+  removeDraftItem(
+    categoryId: string,
+    serviceId: string,
+    meta?: {genderGroup?: LaundryGenderGroup; serviceOptionSlug?: string},
+  ): void {
+    const matches = (i: SelectedOrderItem) =>
+      i.serviceId === serviceId &&
+      (!meta?.genderGroup || (i.genderGroup ?? 'shared') === meta.genderGroup) &&
+      (!meta?.serviceOptionSlug || (i.serviceOptionSlug ?? '') === meta.serviceOptionSlug);
+    this.updateCategoryItemsInDraft(categoryId, (items) => items.filter((i) => !matches(i)));
   }
 
   clearDraftCategoryItems(categoryId: string): void {

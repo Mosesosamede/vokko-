@@ -1,8 +1,52 @@
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
-import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {Router, RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
+
+type SignupField =
+  | 'firstName'
+  | 'lastName'
+  | 'displayName'
+  | 'email'
+  | 'phone'
+  | 'password'
+  | 'confirmPassword';
+
+const FIELD_ORDER: SignupField[] = [
+  'firstName',
+  'lastName',
+  'displayName',
+  'email',
+  'phone',
+  'password',
+  'confirmPassword',
+];
+
+const FIELD_INPUT_IDS: Record<SignupField, string> = {
+  firstName: 'reg-first-name',
+  lastName: 'reg-last-name',
+  displayName: 'reg-display-name',
+  email: 'reg-email',
+  phone: 'reg-phone',
+  password: 'reg-pass',
+  confirmPassword: 'reg-confirm',
+};
+
+function optionalMinLength(min: number) {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const raw = typeof control.value === 'string' ? control.value.trim() : '';
+    if (!raw) return null;
+    return raw.length >= min ? null : {minlength: {requiredLength: min, actualLength: raw.length}};
+  };
+}
 
 @Component({
   selector: 'app-register-page',
@@ -36,100 +80,329 @@ import {VokkoStore} from '../../core/vokko-store';
             Book trusted home, laundry, and office care professionals.
           </p>
 
-          <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 space-y-4">
-            <div>
-              <label for="reg-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-                Full name
-              </label>
-              <input
-                id="reg-name"
-                type="text"
-                formControlName="fullName"
-                placeholder="e.g. Ada Obi"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
-              />
-              @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
-                <p class="text-[12px] text-[#D64545] mt-1">Please enter your full name.</p>
-              }
-            </div>
-
-            <div>
-              <label for="reg-email" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-                Email address
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                formControlName="email"
-                placeholder="name@example.com"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
-              />
-              @if (form.controls.email.touched && form.controls.email.invalid) {
-                <p class="text-[12px] text-[#D64545] mt-1">Enter a valid email address.</p>
-              }
-            </div>
-
-            <div>
-              <label for="reg-phone" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-                Phone number
-              </label>
-              <input
-                id="reg-phone"
-                type="tel"
-                formControlName="phone"
-                placeholder="+234 800 000 0000"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
-              />
-              @if (form.controls.phone.touched && form.controls.phone.invalid) {
-                <p class="text-[12px] text-[#D64545] mt-1">Enter your phone number.</p>
-              }
-            </div>
-
-            <div>
-              <label for="reg-pass" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-                Password
-              </label>
-              <div class="relative">
-                <input
-                  id="reg-pass"
-                  [type]="showPass() ? 'text' : 'password'"
-                  formControlName="password"
-                  placeholder="Minimum 8 characters"
-                  class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
-                />
-                <button
-                  type="button"
-                  (click)="showPass.set(!showPass())"
-                  aria-label="Toggle password visibility"
-                  class="absolute right-1 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5E5E64]"
-                >
-                  <mat-icon class="!text-[20px] !w-5 !h-5">
-                    {{ showPass() ? 'visibility_off' : 'visibility' }}
-                  </mat-icon>
-                </button>
+          <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 space-y-2.5">
+            <!-- First name -->
+            @if (activeField() === 'firstName') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-first-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  First name
+                </label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="reg-first-name"
+                    type="text"
+                    formControlName="firstName"
+                    placeholder="e.g. Ada"
+                    autocomplete="given-name"
+                    (keydown.enter)="onEnter($event, 'firstName')"
+                    class="flex-1 h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                  />
+                  <button
+                    type="button"
+                    (click)="advanceField('firstName')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Please enter your first name.</p>
+                }
               </div>
-              @if (form.controls.password.touched && form.controls.password.invalid) {
-                <p class="text-[12px] text-[#D64545] mt-1">Password must be at least 8 characters.</p>
-              }
-            </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('firstName')"
+                [class]="collapsedClass('firstName')"
+              >
+                @if (hasValue('firstName')) {
+                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('firstName') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">First name</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
 
-            <div>
-              <label for="reg-confirm" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-                Confirm password
-              </label>
-              <input
-                id="reg-confirm"
-                [type]="showPass() ? 'text' : 'password'"
-                formControlName="confirmPassword"
-                placeholder="Re-enter password"
-                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
-              />
-              @if (mismatchError()) {
-                <p class="text-[12px] text-[#D64545] mt-1">Passwords do not match.</p>
-              }
-            </div>
+            <!-- Last name -->
+            @if (activeField() === 'lastName') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-last-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Last name
+                </label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="reg-last-name"
+                    type="text"
+                    formControlName="lastName"
+                    placeholder="e.g. Obi"
+                    autocomplete="family-name"
+                    (keydown.enter)="onEnter($event, 'lastName')"
+                    class="flex-1 h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                  />
+                  <button
+                    type="button"
+                    (click)="advanceField('lastName')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Please enter your last name.</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('lastName')"
+                [class]="collapsedClass('lastName')"
+              >
+                @if (hasValue('lastName')) {
+                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('lastName') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Last name</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
 
-            <label class="flex items-start gap-2.5 pt-1 cursor-pointer">
+            <!-- Username (Display name) -->
+            @if (activeField() === 'displayName') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-display-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Username (display name)
+                </label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="reg-display-name"
+                    type="text"
+                    formControlName="displayName"
+                    placeholder="e.g. ada_obi"
+                    autocomplete="username"
+                    (keydown.enter)="onEnter($event, 'displayName')"
+                    class="flex-1 h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                  />
+                  <button
+                    type="button"
+                    (click)="advanceField('displayName')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Please enter a username (display name).</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('displayName')"
+                [class]="collapsedClass('displayName')"
+              >
+                @if (hasValue('displayName')) {
+                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('displayName') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Username (display name)</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
+
+            <!-- Email -->
+            @if (activeField() === 'email') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-email" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Email address
+                </label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="reg-email"
+                    type="email"
+                    formControlName="email"
+                    placeholder="name@example.com"
+                    autocomplete="email"
+                    (keydown.enter)="onEnter($event, 'email')"
+                    class="flex-1 h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                  />
+                  <button
+                    type="button"
+                    (click)="advanceField('email')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.email.touched && form.controls.email.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Enter a valid email address.</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('email')"
+                [class]="collapsedClass('email')"
+              >
+                @if (hasValue('email')) {
+                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('email') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Email address</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
+
+            <!-- Phone (optional) -->
+            @if (activeField() === 'phone') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-phone" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Phone number <span class="text-[#919198] font-normal">(optional)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="reg-phone"
+                    type="tel"
+                    formControlName="phone"
+                    placeholder="+234 800 000 0000"
+                    autocomplete="tel"
+                    (keydown.enter)="onEnter($event, 'phone')"
+                    class="flex-1 h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                  />
+                  <button
+                    type="button"
+                    (click)="advanceField('phone')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.phone.touched && form.controls.phone.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Enter a valid phone number or leave it blank.</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('phone')"
+                [class]="collapsedClass('phone')"
+              >
+                @if (hasValue('phone')) {
+                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('phone') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Phone number (optional)</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
+
+            <!-- Password -->
+            @if (activeField() === 'password') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-pass" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Password
+                </label>
+                <div class="flex items-center gap-2">
+                  <div class="relative flex-1">
+                    <input
+                      id="reg-pass"
+                      [type]="showPass() ? 'text' : 'password'"
+                      formControlName="password"
+                      placeholder="Minimum 8 characters"
+                      autocomplete="new-password"
+                      (keydown.enter)="onEnter($event, 'password')"
+                      class="w-full h-[46px] pl-3 pr-11 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                    />
+                    <button
+                      type="button"
+                      (click)="showPass.set(!showPass())"
+                      aria-label="Toggle password visibility"
+                      class="absolute right-0.5 top-0.5 min-h-[42px] min-w-[42px] flex items-center justify-center text-[#5E5E64]"
+                    >
+                      <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">
+                        {{ showPass() ? 'visibility_off' : 'visibility' }}
+                      </mat-icon>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="advanceField('password')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.password.touched && form.controls.password.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Password must be at least 8 characters.</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('password')"
+                [class]="collapsedClass('password')"
+              >
+                @if (hasValue('password')) {
+                  <span class="text-[14px] font-medium text-[#111113] tracking-widest truncate">{{ closedValue('password') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Password</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
+
+            <!-- Confirm password -->
+            @if (activeField() === 'confirmPassword') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-confirm" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Confirm password
+                </label>
+                <div class="relative">
+                  <input
+                    id="reg-confirm"
+                    [type]="showPass() ? 'text' : 'password'"
+                    formControlName="confirmPassword"
+                    placeholder="Re-enter password"
+                    autocomplete="new-password"
+                    class="w-full h-[46px] pl-3 pr-11 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                  />
+                  <button
+                    type="button"
+                    (click)="showPass.set(!showPass())"
+                    aria-label="Toggle password visibility"
+                    class="absolute right-0.5 top-0.5 min-h-[42px] min-w-[42px] flex items-center justify-center text-[#5E5E64]"
+                  >
+                    <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">
+                      {{ showPass() ? 'visibility_off' : 'visibility' }}
+                    </mat-icon>
+                  </button>
+                </div>
+                @if (mismatchError()) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Passwords do not match.</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('confirmPassword')"
+                [class]="collapsedClass('confirmPassword')"
+              >
+                @if (hasValue('confirmPassword')) {
+                  <span class="text-[14px] font-medium text-[#111113] tracking-widest truncate">{{ closedValue('confirmPassword') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Confirm password</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
+
+            <label class="flex items-start gap-2.5 pt-2 cursor-pointer">
               <input
                 type="checkbox"
                 formControlName="agreeTerms"
@@ -235,12 +508,15 @@ export class RegisterPage {
   readonly verifying = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly pendingVerificationEmail = signal<string | null>(null);
+  readonly activeField = signal<SignupField>('firstName');
   private pendingPassword = '';
 
   readonly form = new FormGroup({
-    fullName: new FormControl('', [Validators.required, Validators.minLength(2)]),
+    firstName: new FormControl('', [Validators.required, Validators.minLength(2)]),
+    lastName: new FormControl('', [Validators.required, Validators.minLength(2)]),
+    displayName: new FormControl('', [Validators.required, Validators.minLength(2)]),
     email: new FormControl('', [Validators.required, Validators.email]),
-    phone: new FormControl('', [Validators.required, Validators.minLength(7)]),
+    phone: new FormControl('', [optionalMinLength(7)]),
     password: new FormControl('', [Validators.required, Validators.minLength(8)]),
     confirmPassword: new FormControl('', [Validators.required]),
     agreeTerms: new FormControl(false, [Validators.requiredTrue]),
@@ -250,24 +526,86 @@ export class RegisterPage {
     token: new FormControl('', [Validators.required]),
   });
 
+  openField(field: SignupField): void {
+    const prev = this.activeField();
+    if (prev !== field) {
+      this.form.controls[prev].markAsTouched();
+    }
+    this.activeField.set(field);
+    this.focusField(field);
+  }
+
+  advanceField(field: SignupField): void {
+    this.form.controls[field].markAsTouched();
+    const idx = FIELD_ORDER.indexOf(field);
+    const next = FIELD_ORDER[idx + 1];
+    if (next) {
+      this.activeField.set(next);
+      this.focusField(next);
+    }
+  }
+
+  onEnter(event: Event, field: SignupField): void {
+    event.preventDefault();
+    this.advanceField(field);
+  }
+
+  hasValue(field: SignupField): boolean {
+    const val = (this.form.controls[field].value ?? '').trim();
+    return val.length > 0;
+  }
+
+  closedValue(field: SignupField): string {
+    const val = (this.form.controls[field].value ?? '').trim();
+    if (field === 'password' || field === 'confirmPassword') {
+      return '•'.repeat(Math.min(Math.max(val.length, 6), 16));
+    }
+    return val;
+  }
+
+  collapsedClass(field: SignupField): string {
+    const ctrl = this.form.controls[field];
+    const invalid = ctrl.touched && (ctrl.invalid || (field === 'confirmPassword' && this.mismatchError()));
+    const borderClass = invalid
+      ? 'border-[#D64545] bg-[#FDECEC]/40'
+      : 'border-[#E6E6DF] bg-white hover:border-[#F5B800]/60';
+    return `w-full h-[46px] px-3.5 rounded-[12px] border flex items-center justify-between gap-2 text-left transition-all duration-200 ${borderClass}`;
+  }
+
+  private focusField(field: SignupField): void {
+    if (typeof document === 'undefined') return;
+    const id = FIELD_INPUT_IDS[field];
+    setTimeout(() => {
+      document.getElementById(id)?.focus();
+    }, 0);
+  }
+
   async submit(): Promise<void> {
     this.mismatchError.set(false);
     this.errorMessage.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      const firstInvalid = FIELD_ORDER.find((f) => this.form.controls[f].invalid);
+      if (firstInvalid) {
+        this.activeField.set(firstInvalid);
+        this.focusField(firstInvalid);
+      }
       return;
     }
-    const {fullName, email, phone, password, confirmPassword} = this.form.getRawValue();
+    const {firstName, lastName, displayName, email, phone, password, confirmPassword} =
+      this.form.getRawValue();
     if (password !== confirmPassword) {
       this.mismatchError.set(true);
+      this.activeField.set('confirmPassword');
+      this.focusField('confirmPassword');
       return;
     }
 
-    const cleanName = (fullName ?? '').trim();
-    const parts = cleanName.split(/\s+/).filter(Boolean);
-    const firstName = parts[0] ?? cleanName;
-    const lastName = parts.slice(1).join(' ') || firstName;
+    const cleanFirstName = (firstName ?? '').trim();
+    const cleanLastName = (lastName ?? '').trim();
+    const cleanDisplayName = (displayName ?? '').trim();
     const cleanEmail = (email ?? '').trim();
+    const cleanPhone = (phone ?? '').trim();
     const cleanPassword = password ?? '';
 
     this.submitting.set(true);
@@ -275,10 +613,10 @@ export class RegisterPage {
       const res = await this.store.registerWithCustomerApi({
         email: cleanEmail,
         password: cleanPassword,
-        first_name: firstName,
-        last_name: lastName,
-        display_name: cleanName,
-        phone: (phone ?? '').trim() || undefined,
+        first_name: cleanFirstName,
+        last_name: cleanLastName,
+        display_name: cleanDisplayName || undefined,
+        phone: cleanPhone || undefined,
       });
 
       if (!res.ok) {

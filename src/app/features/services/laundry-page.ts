@@ -8,15 +8,6 @@ import {
 } from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {Router, RouterLink} from '@angular/router';
-import {
-  computeSelectedItemQuantity,
-  sanitizeItemQuantity,
-} from '../../core/catalogue-variations';
-import {
-  LaundryGenderGroup,
-  SelectedOrderItem,
-  ServiceItem,
-} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {BottomNav} from '../../shared/bottom-nav';
 import {DesktopTopbar} from '../../shared/desktop-topbar';
@@ -81,7 +72,7 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, RouterLink, BottomNav, DesktopTopbar],
   template: `
-    <div class="min-h-screen bg-[#FAFAF7] pb-[156px] lg:pb-16">
+    <div class="min-h-screen bg-[#FAFAF7] pb-24 lg:pb-16">
       <app-desktop-topbar />
 
       <main class="max-w-4xl mx-auto px-4 sm:px-5 lg:px-8 pt-4 lg:pt-6 space-y-5">
@@ -100,7 +91,7 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
                 Laundry &amp; Dry Cleaning
               </h1>
               <p class="text-[12px] sm:text-[13px] text-[#5E5E64]">
-                Choose a service, select items, and set quantities.
+                Choose a service to pick your items and quantities.
               </p>
             </div>
           </div>
@@ -207,329 +198,31 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
           </section>
         }
 
-        <!-- Active service header & Gender switcher tabs -->
-        @if (activeServiceReady()) {
-          <section class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-[16px] font-bold text-[#111113]">
-                  {{ topMode() === 'dry_cleaning' ? 'Dry Cleaning catalogue' : activeLaundryService()?.label }}
-                </h2>
-                <p class="text-[12px] text-[#5E5E64]">
-                  @if (isSharedOnly()) {
-                    Shared bedding &amp; duvet catalogue
-                  } @else {
-                    Select items &amp; quantities · {{ genderSelectionLabel() }}
-                  }
-                </p>
-              </div>
-              @if (!isSharedOnly()) {
-                <button
-                  type="button"
-                  (click)="genderModalOpen.set(true)"
-                  class="min-h-[36px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] hover:border-[#F5B800] text-[12px] font-semibold text-[#8A5E00] inline-flex items-center gap-1"
-                >
-                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">swap_horiz</mat-icon>
-                  <span>Change section</span>
-                </button>
-              }
-            </div>
-
-            <!-- Search bar -->
-            <div class="relative">
-              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#5E5E64] absolute left-3.5 top-1/2 -translate-y-1/2">
-                search
-              </mat-icon>
-              <input
-                type="search"
-                [value]="searchQuery()"
-                (input)="onSearchInput($event)"
-                placeholder="Search items in catalogue..."
-                class="w-full h-[44px] pl-10 pr-4 rounded-[13px] bg-white border border-[#E6E6DF] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
-              />
-            </div>
-
-            <!-- Women / Men tabs when Both selected (under search bar) -->
-            @if (!isSharedOnly() && genderChoice() === 'both') {
-              <div class="grid grid-cols-2 gap-2 bg-white border border-[#E6E6DF] rounded-[14px] p-1">
-                <button
-                  type="button"
-                  (click)="activeGenderTab.set('men')"
-                  class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
-                  [class]="activeGenderTab() === 'men' ? 'bg-[#F5B800] text-black' : 'text-[#5E5E64] hover:text-[#111113]'"
-                >
-                  <span>Men</span>
-                  @if (menItemCount() > 0) {
-                    <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
-                      {{ menItemCount() }}
-                    </span>
-                  }
-                </button>
-                <button
-                  type="button"
-                  (click)="activeGenderTab.set('women')"
-                  class="min-h-[40px] rounded-[10px] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
-                  [class]="activeGenderTab() === 'women' ? 'bg-[#F5B800] text-black' : 'text-[#5E5E64] hover:text-[#111113]'"
-                >
-                  <span>Women</span>
-                  @if (womenItemCount() > 0) {
-                    <span class="px-1.5 py-0.5 rounded-md bg-black/10 text-[11px] font-bold tabular-nums">
-                      {{ womenItemCount() }}
-                    </span>
-                  }
-                </button>
-              </div>
-            }
-
-            <!-- Loading skeleton -->
-            @if (store.catalogueStatus() === 'loading') {
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                @for (n of [1, 2, 3, 4]; track n) {
-                  <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 animate-pulse space-y-2">
-                    <div class="h-4 w-2/3 bg-[#E6E6DF] rounded"></div>
-                    <div class="h-3 w-1/2 bg-[#E6E6DF] rounded"></div>
-                    <div class="h-9 w-28 bg-[#E6E6DF] rounded-lg mt-2"></div>
-                  </div>
-                }
-              </div>
-            } @else if (store.catalogueStatus() === 'error' && visibleProducts().length === 0) {
-              <div class="bg-white border border-[#F5C2C0] rounded-[18px] p-5 text-center space-y-2.5">
-                <mat-icon class="!text-[28px] !w-7 !h-7 text-[#B42318]">cloud_off</mat-icon>
-                <p class="text-[14px] font-bold text-[#111113]">Unable to load catalogue</p>
-                <p class="text-[12px] text-[#5E5E64]">{{ store.catalogueError() }}</p>
-                <button
-                  type="button"
-                  (click)="retryLoad()"
-                  class="min-h-[40px] px-4 rounded-[11px] bg-[#F5B800] text-black text-[13px] font-semibold"
-                >
-                  Retry
-                </button>
-              </div>
-            } @else if (visibleProducts().length === 0) {
-              <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-6 text-center space-y-2">
-                <mat-icon class="!text-[30px] !w-[30px] !h-[30px] text-[#8A5E00]">inventory_2</mat-icon>
-                <p class="text-[14px] font-bold text-[#111113]">No active items returned yet</p>
-                <p class="text-[12px] text-[#5E5E64] max-w-sm mx-auto">
-                  This catalogue section has no active backend items matching your filter right now. We never display placeholder items or invented prices.
-                </p>
-                <div class="pt-1 flex justify-center gap-2">
-                  @if (searchQuery()) {
-                    <button
-                      type="button"
-                      (click)="searchQuery.set('')"
-                      class="min-h-[38px] px-3.5 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold"
-                    >
-                      Clear search
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    (click)="retryLoad()"
-                    class="min-h-[38px] px-3.5 rounded-[10px] bg-white border border-[#E6E6DF] text-[12px] font-semibold text-[#111113]"
-                  >
-                    Refresh catalogue
-                  </button>
+        <!-- Dry Cleaning entry card -->
+        @if (topMode() === 'dry_cleaning') {
+          <section class="space-y-2.5">
+            <h2 class="text-[16px] font-bold text-[#111113]">Dry Cleaning service</h2>
+            <button
+              type="button"
+              (click)="openDryCleaningGenderModal()"
+              class="w-full text-left rounded-[18px] p-4 sm:p-5 bg-white border border-[#E6E6DF] hover:border-[#F5B800] hover:bg-[#FEF6D8]/35 transition-all flex items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3.5 min-w-0">
+                <span class="w-11 h-11 rounded-[12px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
+                  <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">dry_cleaning</mat-icon>
+                </span>
+                <div class="min-w-0">
+                  <p class="text-[15px] font-bold text-[#111113]">Select dry cleaning items</p>
+                  <p class="text-[12px] sm:text-[13px] text-[#5E5E64] mt-0.5">
+                    Choose Women, Men, or Both, then pick items and quantities on the request page.
+                  </p>
                 </div>
               </div>
-            } @else {
-              <!-- Grouped by backend subcategory -->
-              <div class="space-y-4">
-                @for (group of groupedProducts(); track group.key) {
-                  <div class="space-y-2">
-                    <h3 class="text-[13px] font-bold uppercase tracking-wide text-[#5E5E64]">
-                      {{ group.label }}
-                    </h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      @for (product of group.items; track product.id) {
-                        <div
-                          class="bg-white rounded-[16px] p-3.5 border transition-all space-y-3"
-                          [class]="
-                            getItemQty(product) > 0
-                              ? 'border-[#F5B800] bg-[#FEF6D8]/25 shadow-sm'
-                              : 'border-[#E6E6DF]'
-                          "
-                        >
-                          <div class="flex items-start justify-between gap-2.5">
-                            <div class="flex items-start gap-2.5 min-w-0">
-                              @if (product.hasExplicitImage && product.image) {
-                                <img
-                                  [src]="product.image"
-                                  [alt]="product.name"
-                                  referrerpolicy="no-referrer"
-                                  class="w-12 h-12 rounded-[10px] object-cover border border-[#E6E6DF] shrink-0"
-                                />
-                              } @else {
-                                <span class="w-11 h-11 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
-                                  <mat-icon class="!text-[20px] !w-5 !h-5">checkroom</mat-icon>
-                                </span>
-                              }
-                              <div class="min-w-0">
-                                <p class="text-[14px] font-bold text-[#111113] leading-snug">
-                                  {{ product.name }}
-                                </p>
-                                @if (product.shortDescription) {
-                                  <p class="text-[11px] text-[#5E5E64] line-clamp-1 mt-0.5">
-                                    {{ product.shortDescription }}
-                                  </p>
-                                }
-                                <p class="text-[12px] font-semibold mt-1" [class]="product.startingPrice ? 'text-[#8A5E00]' : 'text-[#5E5E64]'">
-                                  @if (product.startingPrice) {
-                                    From {{ store.formatNgn(product.startingPrice) }}
-                                  } @else {
-                                    Priced by matched provider
-                                  }
-                                </p>
-                              </div>
-                            </div>
-
-                            @if (getItemQty(product) > 0) {
-                              <span class="px-2 py-0.5 rounded-lg bg-[#F5B800] text-black text-[11px] font-bold tabular-nums shrink-0">
-                                ×{{ getItemQty(product) }}
-                              </span>
-                            }
-                          </div>
-
-                          <!-- Backend variations if provided by API -->
-                          @if (product.variationGroup; as vg) {
-                            <div class="pt-2 border-t border-[#E6E6DF]/80 space-y-2">
-                              <p class="text-[11px] font-semibold text-[#5E5E64]">{{ vg.label }}</p>
-                              @for (opt of vg.options; track opt.id) {
-                                <div class="flex items-center justify-between gap-2">
-                                  <div class="flex items-center gap-2 min-w-0">
-                                    @if (opt.swatchHex) {
-                                      <span
-                                        class="w-4 h-4 rounded-full border border-black/15 shrink-0"
-                                        [style.background-color]="opt.swatchHex"
-                                      ></span>
-                                    }
-                                    <span class="text-[13px] text-[#111113] truncate">{{ opt.label }}</span>
-                                  </div>
-                                  <div class="inline-flex items-center gap-1.5 shrink-0">
-                                    <button
-                                      type="button"
-                                      (click)="adjustVariationQty(product, opt.id, -1)"
-                                      [disabled]="getVariationQty(product, opt.id) === 0"
-                                      aria-label="Decrease quantity"
-                                      class="w-8 h-8 rounded-[9px] border border-[#E6E6DF] bg-white disabled:opacity-40 flex items-center justify-center text-[#111113]"
-                                    >
-                                      <mat-icon class="!text-[16px] !w-4 !h-4">remove</mat-icon>
-                                    </button>
-                                    <span class="w-7 text-center text-[13px] font-bold tabular-nums">
-                                      {{ getVariationQty(product, opt.id) }}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      (click)="adjustVariationQty(product, opt.id, 1)"
-                                      aria-label="Increase quantity"
-                                      class="w-8 h-8 rounded-[9px] bg-[#111113] text-white flex items-center justify-center"
-                                    >
-                                      <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
-                                    </button>
-                                  </div>
-                                </div>
-                              }
-                            </div>
-                          } @else {
-                            <div class="flex items-center justify-between pt-2 border-t border-[#E6E6DF]/80">
-                              <span class="text-[12px] text-[#5E5E64]">
-                                {{ product.unitLabel || 'Per item' }}
-                              </span>
-                              <div class="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  (click)="adjustBaseQty(product, -1)"
-                                  [disabled]="getItemQty(product) === 0"
-                                  aria-label="Decrease quantity"
-                                  class="w-9 h-9 rounded-[10px] border border-[#E6E6DF] bg-white disabled:opacity-40 flex items-center justify-center text-[#111113]"
-                                >
-                                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">remove</mat-icon>
-                                </button>
-                                <span class="w-8 text-center text-[14px] font-bold tabular-nums">
-                                  {{ getItemQty(product) }}
-                                </span>
-                                <button
-                                  type="button"
-                                  (click)="adjustBaseQty(product, 1)"
-                                  aria-label="Increase quantity"
-                                  class="w-9 h-9 rounded-[10px] bg-[#111113] text-white flex items-center justify-center"
-                                >
-                                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
-                                </button>
-                              </div>
-                            </div>
-                          }
-                        </div>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
-            }
-          </section>
-        }
-
-        <!-- Grouped Selection Summary -->
-        @if (totalSelectedCount() > 0) {
-          <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-[15px] font-bold text-[#111113]">Selection summary</h2>
-              <button
-                type="button"
-                (click)="clearAll()"
-                class="text-[12px] font-semibold text-[#B42318] hover:underline"
-              >
-                Clear all
-              </button>
-            </div>
-
-            @for (section of summarySections(); track section.group) {
-              <div class="space-y-1.5">
-                <p class="text-[12px] font-bold text-[#8A5E00] uppercase tracking-wide">
-                  {{ section.label }} ({{ section.count }})
-                </p>
-                @for (entry of section.items; track entry.key) {
-                  <div class="flex items-center justify-between gap-2 text-[13px]">
-                    <span class="text-[#111113] truncate">
-                      {{ entry.item.productName }}
-                      @if (entry.item.serviceGroupLabel) {
-                        <span class="text-[#5E5E64]"> · {{ entry.item.serviceGroupLabel }}</span>
-                      }
-                    </span>
-                    <span class="font-semibold tabular-nums shrink-0">×{{ entry.qty }}</span>
-                  </div>
-                }
-              </div>
-            }
+              <mat-icon class="!text-[20px] !w-5 !h-5 text-[#8A5E00] shrink-0">arrow_forward</mat-icon>
+            </button>
           </section>
         }
       </main>
-
-      <!-- Sticky Bottom Summary Bar -->
-      <div class="fixed bottom-[70px] lg:bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E6E6DF] px-4 py-3">
-        <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-[12px] text-[#5E5E64]">
-              {{ totalSelectedCount() }} {{ totalSelectedCount() === 1 ? 'item' : 'items' }} selected
-            </p>
-            <p class="text-[14px] font-bold text-[#111113] tabular-nums truncate">
-              @if (estimatedSubtotal() !== null) {
-                Est. {{ store.formatNgn(estimatedSubtotal()!) }}
-              } @else {
-                Priced by matched providers
-              }
-            </p>
-          </div>
-          <button
-            type="button"
-            (click)="continueToBooking()"
-            [disabled]="totalSelectedCount() === 0"
-            class="min-h-[46px] px-5 rounded-[13px] bg-[#F5B800] hover:bg-[#E0A800] disabled:bg-[#E6E6DF] disabled:text-[#5E5E64] text-black text-[14px] font-bold inline-flex items-center gap-1.5 shrink-0"
-          >
-            <span>Continue</span>
-            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">arrow_forward</mat-icon>
-          </button>
-        </div>
-      </div>
 
       <!-- Gender Selection Popup (skipped for Bedding & Duvet Cleaning) -->
       @if (genderModalOpen()) {
@@ -634,40 +327,7 @@ export class LaundryPage implements OnInit {
 
   readonly topMode = signal<LaundryTopMode>('laundry');
   readonly activeLaundryService = signal<LaundryServiceOption | null>(null);
-  readonly genderChoice = signal<GenderChoice | null>(null);
-  readonly activeGenderTab = signal<'women' | 'men'>('men');
   readonly genderModalOpen = signal(false);
-  readonly searchQuery = signal('');
-
-  readonly isSharedOnly = computed(
-    () => this.topMode() === 'laundry' && Boolean(this.activeLaundryService()?.skipGender),
-  );
-
-  readonly activeServiceReady = computed(() => {
-    if (this.topMode() === 'dry_cleaning') {
-      return this.genderChoice() !== null;
-    }
-    const svc = this.activeLaundryService();
-    if (!svc) return false;
-    if (svc.skipGender) return true;
-    return this.genderChoice() !== null;
-  });
-
-  readonly currentGenderGroup = computed<LaundryGenderGroup>(() => {
-    if (this.isSharedOnly()) return 'shared';
-    const choice = this.genderChoice();
-    if (choice === 'men') return 'men';
-    if (choice === 'women') return 'women';
-    return this.activeGenderTab();
-  });
-
-  readonly genderSelectionLabel = computed(() => {
-    const choice = this.genderChoice();
-    if (choice === 'women') return 'Women';
-    if (choice === 'men') return 'Men';
-    if (choice === 'both') return 'Women & Men';
-    return 'Select section';
-  });
 
   readonly targetCategoryId = computed(() => {
     const cats = this.store.categories();
@@ -685,114 +345,6 @@ export class LaundryPage implements OnInit {
     return laundryCat?.id ?? '';
   });
 
-  private readonly draftItemsForCategory = computed<SelectedOrderItem[]>(() => {
-    const catId = this.targetCategoryId();
-    if (!catId) return [];
-    return this.store.bookingDraft().selectedItemsByCategory[catId] ?? [];
-  });
-
-  readonly womenItemCount = computed(() =>
-    this.draftItemsForCategory()
-      .filter((i) => i.genderGroup === 'women')
-      .reduce((sum, i) => sum + this.resolveQty(i), 0),
-  );
-
-  readonly menItemCount = computed(() =>
-    this.draftItemsForCategory()
-      .filter((i) => i.genderGroup === 'men')
-      .reduce((sum, i) => sum + this.resolveQty(i), 0),
-  );
-
-  readonly totalSelectedCount = computed(() =>
-    this.draftItemsForCategory().reduce((sum, i) => sum + this.resolveQty(i), 0),
-  );
-
-  readonly estimatedSubtotal = computed<number | null>(() => {
-    const items = this.draftItemsForCategory();
-    if (items.length === 0) return null;
-    let total = 0;
-    let hasAnyPrice = false;
-    for (const item of items) {
-      const qty = this.resolveQty(item);
-      if (qty > 0 && typeof item.estimatedUnitPrice === 'number' && item.estimatedUnitPrice > 0) {
-        total += item.estimatedUnitPrice * qty;
-        hasAnyPrice = true;
-      }
-    }
-    return hasAnyPrice ? total : null;
-  });
-
-  readonly visibleProducts = computed<ServiceItem[]>(() => {
-    const catId = this.targetCategoryId();
-    const all = this.store.services().filter((s) => !catId || s.categoryId === catId);
-    const mode = this.topMode();
-    const svcOpt = this.activeLaundryService();
-    const query = this.searchQuery().trim().toLowerCase();
-
-    const filteredByService = all.filter((item) => {
-      const text = `${item.name} ${item.subcategoryName ?? ''} ${item.shortDescription ?? ''} ${item.slug ?? ''}`.toLowerCase();
-      if (mode === 'dry_cleaning') {
-        const hasSeparateDryCat = this.store.categories().some((c) =>
-          `${c.slug ?? ''} ${c.name}`.toLowerCase().includes('dry'),
-        );
-        return hasSeparateDryCat ? true : text.includes('dry');
-      }
-      if (svcOpt?.skipGender) {
-        return svcOpt.keywords.some((kw) => text.includes(kw));
-      }
-      // Show active items from the laundry category matching non-bedding when not in bedding service
-      return true;
-    });
-
-    if (!query) return filteredByService;
-    return filteredByService.filter((item) =>
-      `${item.name} ${item.subcategoryName ?? ''} ${item.shortDescription ?? ''}`
-        .toLowerCase()
-        .includes(query),
-    );
-  });
-
-  readonly groupedProducts = computed(() => {
-    const map = new Map<string, {key: string; label: string; items: ServiceItem[]}>();
-    for (const product of this.visibleProducts()) {
-      const key = product.subcategoryId ?? product.subcategoryName ?? 'items';
-      const label = product.subcategoryName ?? 'Catalogue items';
-      const existing = map.get(key);
-      if (existing) {
-        existing.items.push(product);
-      } else {
-        map.set(key, {key, label, items: [product]});
-      }
-    }
-    return Array.from(map.values());
-  });
-
-  readonly summarySections = computed(() => {
-    const items = this.draftItemsForCategory();
-    const order: {group: LaundryGenderGroup; label: string}[] = [
-      {group: 'women', label: 'Women'},
-      {group: 'men', label: 'Men'},
-      {group: 'shared', label: 'Shared'},
-    ];
-    return order
-      .map((sec) => {
-        const secItems = items
-          .filter((i) => (i.genderGroup ?? 'shared') === sec.group)
-          .map((item) => ({
-            key: `${item.serviceId}:${item.genderGroup ?? 'shared'}:${item.serviceOptionSlug ?? ''}`,
-            item,
-            qty: this.resolveQty(item),
-          }))
-          .filter((x) => x.qty > 0);
-        return {
-          ...sec,
-          count: secItems.reduce((s, x) => s + x.qty, 0),
-          items: secItems,
-        };
-      })
-      .filter((s) => s.items.length > 0);
-  });
-
   ngOnInit(): void {
     void this.store.ensureCatalogueLoaded();
   }
@@ -806,174 +358,54 @@ export class LaundryPage implements OnInit {
     this.topMode.set(mode);
     if (mode === 'dry_cleaning') {
       this.activeLaundryService.set(null);
-      if (!this.genderChoice()) {
-        this.genderModalOpen.set(true);
-      }
+      this.genderModalOpen.set(true);
     }
+  }
+
+  openDryCleaningGenderModal(): void {
+    this.topMode.set('dry_cleaning');
+    this.activeLaundryService.set(null);
+    this.genderModalOpen.set(true);
   }
 
   chooseLaundryService(svc: LaundryServiceOption): void {
     this.activeLaundryService.set(svc);
     if (svc.skipGender) {
       this.genderModalOpen.set(false);
+      void this.navigateToBooking(svc.slug, svc.label, 'shared');
     } else {
       this.genderModalOpen.set(true);
     }
   }
 
   confirmGender(choice: GenderChoice): void {
-    this.genderChoice.set(choice);
-    if (choice === 'women') {
-      this.activeGenderTab.set('women');
-    } else {
-      this.activeGenderTab.set('men');
-    }
     this.genderModalOpen.set(false);
+    const serviceOption =
+      this.topMode() === 'dry_cleaning'
+        ? 'dry-cleaning'
+        : (this.activeLaundryService()?.slug ?? 'laundry');
+    const serviceLabel =
+      this.topMode() === 'dry_cleaning'
+        ? 'Dry Cleaning'
+        : (this.activeLaundryService()?.label ?? 'Laundry');
+    void this.navigateToBooking(serviceOption, serviceLabel, choice);
   }
 
-  onSearchInput(event: Event): void {
-    const val = (event.target as HTMLInputElement | null)?.value ?? '';
-    this.searchQuery.set(val);
-  }
-
-  private matchKey(item: SelectedOrderItem, product: ServiceItem): boolean {
-    return (
-      item.serviceId === product.id &&
-      (item.genderGroup ?? 'shared') === this.currentGenderGroup() &&
-      (item.serviceOptionSlug ?? '') === this.currentServiceSlug()
-    );
-  }
-
-  private currentServiceSlug(): string {
-    return this.topMode() === 'dry_cleaning'
-      ? 'dry-cleaning'
-      : this.activeLaundryService()?.slug ?? 'laundry';
-  }
-
-  private currentServiceLabel(): string {
-    return this.topMode() === 'dry_cleaning'
-      ? 'Dry Cleaning'
-      : this.activeLaundryService()?.label ?? 'Laundry';
-  }
-
-  private resolveQty(item: SelectedOrderItem): number {
-    const svc = this.store.getService(item.serviceId);
-    return computeSelectedItemQuantity(item, svc?.variationGroup);
-  }
-
-  getItemQty(product: ServiceItem): number {
-    const found = this.draftItemsForCategory().find((i) => this.matchKey(i, product));
-    return found ? computeSelectedItemQuantity(found, product.variationGroup) : 0;
-  }
-
-  getVariationQty(product: ServiceItem, optionId: string): number {
-    const found = this.draftItemsForCategory().find((i) => this.matchKey(i, product));
-    return sanitizeItemQuantity(found?.variationQuantities?.[optionId] ?? 0);
-  }
-
-  adjustBaseQty(product: ServiceItem, delta: number): void {
-    const catId = this.targetCategoryId() || product.categoryId;
-    if (!catId) return;
-    const currentList = [...(this.store.bookingDraft().selectedItemsByCategory[catId] ?? [])];
-    const idx = currentList.findIndex((i) => this.matchKey(i, product));
-    const currentQty = idx >= 0 ? sanitizeItemQuantity(currentList[idx].quantity) : 0;
-    const nextQty = sanitizeItemQuantity(currentQty + delta);
-
-    if (nextQty === 0) {
-      if (idx >= 0) currentList.splice(idx, 1);
-    } else if (idx >= 0) {
-      currentList[idx] = {...currentList[idx], quantity: nextQty};
-    } else {
-      currentList.push({
-        serviceId: product.id,
-        productId: product.backendProductId ?? product.id,
-        categoryId: catId,
-        subcategoryId: product.backendSubcategoryId ?? product.subcategoryId,
-        subcategoryName: product.subcategoryName,
-        productName: product.name,
-        unitLabel: product.unitLabel,
-        estimatedUnitPrice: product.startingPrice,
-        serviceOperation:
-          this.topMode() === 'dry_cleaning' ? 'dry_clean' : product.supportedOperations?.[0],
-        quantity: nextQty,
-        variationQuantities: {},
-        genderGroup: this.currentGenderGroup(),
-        serviceOptionSlug: this.currentServiceSlug(),
-        serviceGroupLabel: this.currentServiceLabel(),
-      });
-    }
-
-    this.saveCategoryItems(catId, currentList);
-  }
-
-  adjustVariationQty(product: ServiceItem, optionId: string, delta: number): void {
-    const catId = this.targetCategoryId() || product.categoryId;
-    if (!catId) return;
-    const currentList = [...(this.store.bookingDraft().selectedItemsByCategory[catId] ?? [])];
-    const idx = currentList.findIndex((i) => this.matchKey(i, product));
-    const existingVars = idx >= 0 ? {...currentList[idx].variationQuantities} : {};
-    const nextOptQty = sanitizeItemQuantity((existingVars[optionId] ?? 0) + delta);
-    if (nextOptQty === 0) {
-      delete existingVars[optionId];
-    } else {
-      existingVars[optionId] = nextOptQty;
-    }
-    const total = Object.values(existingVars).reduce((s, q) => s + sanitizeItemQuantity(q), 0);
-
-    if (total === 0) {
-      if (idx >= 0) currentList.splice(idx, 1);
-    } else if (idx >= 0) {
-      currentList[idx] = {
-        ...currentList[idx],
-        quantity: total,
-        variationQuantities: existingVars,
-      };
-    } else {
-      currentList.push({
-        serviceId: product.id,
-        productId: product.backendProductId ?? product.id,
-        categoryId: catId,
-        subcategoryId: product.backendSubcategoryId ?? product.subcategoryId,
-        subcategoryName: product.subcategoryName,
-        productName: product.name,
-        unitLabel: product.unitLabel,
-        estimatedUnitPrice: product.startingPrice,
-        serviceOperation:
-          this.topMode() === 'dry_cleaning' ? 'dry_clean' : product.supportedOperations?.[0],
-        quantity: total,
-        variationQuantities: existingVars,
-        genderGroup: this.currentGenderGroup(),
-        serviceOptionSlug: this.currentServiceSlug(),
-        serviceGroupLabel: this.currentServiceLabel(),
-      });
-    }
-
-    this.saveCategoryItems(catId, currentList);
-  }
-
-  private saveCategoryItems(categoryId: string, items: SelectedOrderItem[]): void {
-    const currentMap = {...this.store.bookingDraft().selectedItemsByCategory};
-    if (items.length === 0) {
-      delete currentMap[categoryId];
-    } else {
-      currentMap[categoryId] = items;
-    }
-    this.store.updateBookingDraft({
-      categoryId,
-      selectedItemsByCategory: currentMap,
-      fulfilmentMode: 'pickup_delivery',
-    });
-  }
-
-  clearAll(): void {
+  private navigateToBooking(
+    serviceOption: string,
+    serviceLabel: string,
+    gender: GenderChoice | 'shared',
+  ): Promise<boolean> {
+    const queryParams: Record<string, string> = {
+      mode: this.topMode(),
+      serviceOption,
+      serviceLabel,
+      gender,
+    };
     const catId = this.targetCategoryId();
-    if (!catId) return;
-    this.saveCategoryItems(catId, []);
-  }
-
-  continueToBooking(): void {
-    const catId = this.targetCategoryId();
-    if (!catId || this.totalSelectedCount() === 0) return;
-    void this.router.navigate(['/book'], {queryParams: {categoryId: catId}});
+    if (catId) {
+      queryParams['categoryId'] = catId;
+    }
+    return this.router.navigate(['/book'], {queryParams});
   }
 }
