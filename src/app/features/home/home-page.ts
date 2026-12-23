@@ -47,7 +47,7 @@ import {ServiceCard} from '../../shared/service-card';
               </span>
               <p class="text-[12px] font-medium text-[#5E5E64] leading-tight">{{ greeting() }}</p>
               <h1 class="text-[20px] lg:text-[24px] font-bold text-[#111113] truncate leading-tight mt-0.5 pr-1">
-                {{ store.profile().fullName || 'Welcome' }}
+                {{ store.profile().displayName || store.profile().fullName || store.profile().firstName || 'Customer' }}
               </h1>
               <!-- Straight line under customer name (aligned at y=2 inside 12px track) -->
               <div class="h-[12px] w-full relative">

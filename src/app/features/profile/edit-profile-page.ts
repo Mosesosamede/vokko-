@@ -36,16 +36,57 @@ import {VokkoHeader} from '../../shared/vokko-header';
         </div>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="ep-first-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                First name
+              </label>
+              <input
+                id="ep-first-name"
+                type="text"
+                formControlName="firstName"
+                placeholder="e.g. Ada"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
+              />
+              @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+                <p class="text-[12px] text-[#D64545] mt-1">First name is required.</p>
+              }
+            </div>
+
+            <div>
+              <label for="ep-last-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                Last name
+              </label>
+              <input
+                id="ep-last-name"
+                type="text"
+                formControlName="lastName"
+                placeholder="e.g. Obi"
+                class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
+              />
+              @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+                <p class="text-[12px] text-[#D64545] mt-1">Last name is required.</p>
+              }
+            </div>
+          </div>
+
           <div>
-            <label for="ep-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-              Full name
+            <label for="ep-display-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+              Username (Display name)
             </label>
-            <input
-              id="ep-name"
-              type="text"
-              formControlName="fullName"
-              class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
-            />
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#919198] font-semibold text-[14px]">&#64;</span>
+              <input
+                id="ep-display-name"
+                type="text"
+                formControlName="displayName"
+                placeholder="username"
+                class="w-full h-[52px] pl-8 pr-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
+              />
+            </div>
+            @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
+              <p class="text-[12px] text-[#D64545] mt-1">Username is required.</p>
+            }
           </div>
 
           <div>
@@ -56,8 +97,12 @@ import {VokkoHeader} from '../../shared/vokko-header';
               id="ep-email"
               type="email"
               formControlName="email"
+              placeholder="name@example.com"
               class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
             />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <p class="text-[12px] text-[#D64545] mt-1">Enter a valid email address.</p>
+            }
           </div>
 
           <div>
@@ -68,6 +113,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               id="ep-phone"
               type="tel"
               formControlName="phone"
+              placeholder="+234..."
               class="w-full h-[52px] px-3.5 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px]"
             />
           </div>
@@ -111,10 +157,32 @@ export class EditProfilePage {
   readonly errorMessage = signal<string | null>(null);
 
   readonly form = new FormGroup({
-    fullName: new FormControl(this.store.profile().fullName, [Validators.required]),
+    firstName: new FormControl(this.initialFirstName(), [Validators.required]),
+    lastName: new FormControl(this.initialLastName(), [Validators.required]),
+    displayName: new FormControl(this.initialDisplayName(), [Validators.required]),
     email: new FormControl(this.store.profile().email, [Validators.required, Validators.email]),
-    phone: new FormControl(this.store.profile().phone, [Validators.required]),
+    phone: new FormControl(this.store.profile().phone || ''),
   });
+
+  private initialFirstName(): string {
+    const prof = this.store.profile();
+    if (prof.firstName) return prof.firstName;
+    const parts = prof.fullName.trim().split(/\s+/).filter(Boolean);
+    return parts[0] ?? '';
+  }
+
+  private initialLastName(): string {
+    const prof = this.store.profile();
+    if (prof.lastName) return prof.lastName;
+    const parts = prof.fullName.trim().split(/\s+/).filter(Boolean);
+    return parts.slice(1).join(' ');
+  }
+
+  private initialDisplayName(): string {
+    const prof = this.store.profile();
+    if (prof.displayName) return prof.displayName;
+    return prof.fullName || '';
+  }
 
   onPhoto(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -155,10 +223,18 @@ export class EditProfilePage {
     const v = this.form.getRawValue();
     this.saving.set(true);
     try {
+      const firstName = (v.firstName ?? '').trim();
+      const lastName = (v.lastName ?? '').trim();
+      const displayName = (v.displayName ?? '').trim();
+      const fullName = displayName || [firstName, lastName].filter(Boolean).join(' ');
+
       const res = await this.store.updateProfileWithCustomerApi({
-        fullName: v.fullName ?? '',
-        email: v.email ?? '',
-        phone: v.phone ?? '',
+        firstName,
+        lastName,
+        displayName,
+        fullName,
+        email: (v.email ?? '').trim(),
+        phone: (v.phone ?? '').trim(),
         photoUrl: this.uploadedAvatarUrl() ?? this.photoPreview(),
       });
       if (!res.ok) {

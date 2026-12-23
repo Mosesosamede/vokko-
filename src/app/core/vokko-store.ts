@@ -22,6 +22,7 @@ import {
   CustomerRegisterDto,
   CustomerServiceOfferingRow,
   GETCustomerPaymentsVerifyReferenceResponse,
+  GETCustomerProfileResponse,
   LoginDto,
   ServiceOperation,
   UpdateAddressDto,
@@ -68,6 +69,7 @@ const LEGACY_MOCK_STORAGE_KEY = 'vokko_marketplace_state_v1';
 const BOOKING_DRAFT_STORAGE_KEY = 'vokko_booking_draft_v1';
 const RECENT_SEARCHES_KEY = 'vokko_recent_searches_v1';
 const THEME_STORAGE_KEY = 'vokko_theme_v1';
+const PROFILE_STORAGE_KEY = 'blimi_customer_profile_v1';
 // Public-only catalogue cache (never stores auth tokens, wallet balances, payment methods, or PII).
 const PUBLIC_CATALOGUE_CACHE_KEY = 'blimi_public_catalogue_cache_v1';
 const CATALOGUE_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -87,6 +89,9 @@ export const DEFAULT_NO_SHOW_FEE = 0;
 function createEmptyProfile(): CustomerProfile {
   return {
     fullName: '',
+    firstName: '',
+    lastName: '',
+    displayName: '',
     initials: 'VK',
     email: '',
     phone: '',
@@ -309,21 +314,56 @@ export class VokkoStore {
           });
         }
       }
+      const rawProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (rawProfile) {
+        try {
+          const parsedProfile = JSON.parse(rawProfile) as Partial<CustomerProfile>;
+          if (parsedProfile && typeof parsedProfile === 'object') {
+            this.profile.update((curr) => ({
+              ...curr,
+              ...parsedProfile,
+              notifications: {
+                ...curr.notifications,
+                ...(parsedProfile.notifications ?? {}),
+              },
+            }));
+          }
+        } catch {
+          // Ignore parse errors
+        }
+      }
       if (this.customerApi.hasLiveSession()) {
         this.isAuthenticated.set(true);
         const user = this.customerApi.authUser();
         if (user) {
           const userEmail = typeof user.email === 'string' ? user.email : '';
-          const fullName =
-            user.fullName ||
-            this.profile().fullName ||
-            (userEmail ? userEmail.split('@')[0] : 'Customer');
-          this.profile.update((curr) => ({
-            ...curr,
-            email: userEmail || curr.email,
-            fullName: fullName || curr.fullName,
-            phone: user.phone || curr.phone,
-          }));
+          this.profile.update((curr) => {
+            const firstName = user.firstName || curr.firstName || '';
+            const lastName = user.lastName || curr.lastName || '';
+            const displayName = user.displayName || curr.displayName || '';
+            const fullName =
+              user.fullName ||
+              displayName ||
+              [firstName, lastName].filter(Boolean).join(' ') ||
+              curr.fullName ||
+              '';
+            const phone = user.phone || curr.phone || '';
+            const parts = fullName.trim().split(/\s+/).filter(Boolean);
+            const initials =
+              parts.length >= 2
+                ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+                : fullName.slice(0, 2).toUpperCase() || curr.initials || 'VK';
+            return {
+              ...curr,
+              email: userEmail || curr.email,
+              firstName: firstName || curr.firstName,
+              lastName: lastName || curr.lastName,
+              displayName: displayName || curr.displayName,
+              fullName: fullName || curr.fullName,
+              phone: phone || curr.phone,
+              initials: initials || curr.initials || 'VK',
+            };
+          });
         }
         void this.syncCustomerSessionData();
       }
@@ -339,6 +379,10 @@ export class VokkoStore {
     try {
       localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(this.recentSearches()));
       localStorage.setItem(BOOKING_DRAFT_STORAGE_KEY, JSON.stringify(this.bookingDraft()));
+      const prof = this.profile();
+      if (prof.email || prof.fullName || prof.phone || prof.displayName || prof.firstName) {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(prof));
+      }
     } catch {
       // Ignore quota errors
     }
@@ -620,10 +664,38 @@ export class VokkoStore {
     try {
       const res = await this.customerApi.login(dto);
       this.isAuthenticated.set(true);
-      this.profile.update((p) => ({
-        ...p,
-        email: typeof res.user.email === 'string' ? res.user.email : dto.email,
-      }));
+      const user = res.user;
+      const userEmail = typeof user.email === 'string' ? user.email : dto.email;
+
+      this.profile.update((curr) => {
+        const firstName = user.firstName || curr.firstName || '';
+        const lastName = user.lastName || curr.lastName || '';
+        const displayName = user.displayName || curr.displayName || '';
+        const fullName =
+          user.fullName ||
+          displayName ||
+          [firstName, lastName].filter(Boolean).join(' ') ||
+          curr.fullName ||
+          '';
+        const phone = user.phone || curr.phone || '';
+        const parts = fullName.trim().split(/\s+/).filter(Boolean);
+        const initials =
+          parts.length >= 2
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+            : fullName.slice(0, 2).toUpperCase() || curr.initials || 'VK';
+
+        return {
+          ...curr,
+          email: userEmail,
+          firstName: firstName || curr.firstName,
+          lastName: lastName || curr.lastName,
+          displayName: displayName || curr.displayName,
+          fullName: fullName || curr.fullName,
+          phone: phone || curr.phone,
+          initials: initials || 'VK',
+        };
+      });
+
       await this.syncCustomerSessionData();
       this.persist();
       return {ok: true};
@@ -637,11 +709,31 @@ export class VokkoStore {
   ): Promise<{ok: boolean; emailVerificationRequired?: boolean; error?: string}> {
     try {
       const res = await this.customerApi.register(dto);
-      const localName = (
-        dto.display_name?.trim() ||
-        `${dto.first_name} ${dto.last_name}`.trim()
-      );
-      this.register(localName, dto.email, dto.phone ?? '');
+      const cleanFirst = dto.first_name.trim();
+      const cleanLast = dto.last_name.trim();
+      const cleanDisplay = (dto.display_name ?? '').trim();
+      const localFullName = cleanDisplay || [cleanFirst, cleanLast].filter(Boolean).join(' ');
+      const cleanPhone = (dto.phone ?? '').trim();
+
+      const parts = localFullName.trim().split(/\s+/).filter(Boolean);
+      const initials =
+        parts.length >= 2
+          ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+          : localFullName.slice(0, 2).toUpperCase() || 'VK';
+
+      this.profile.update((p) => ({
+        ...p,
+        firstName: cleanFirst,
+        lastName: cleanLast,
+        displayName: cleanDisplay || localFullName,
+        fullName: localFullName,
+        email: dto.email.trim(),
+        phone: cleanPhone,
+        initials: initials || 'VK',
+      }));
+      this.isAuthenticated.set(true);
+      this.persist();
+
       return {
         ok: true,
         emailVerificationRequired: res.emailVerificationRequired,
@@ -1324,35 +1416,54 @@ export class VokkoStore {
     ]);
 
     if (profileRes.status === 'fulfilled') {
-      const p = profileRes.value;
+      const rawProfile = profileRes.value as Record<string, unknown>;
+      const p = (
+        rawProfile['data'] && typeof rawProfile['data'] === 'object'
+          ? rawProfile['data']
+          : rawProfile['profile'] && typeof rawProfile['profile'] === 'object'
+            ? rawProfile['profile']
+            : rawProfile
+      ) as GETCustomerProfileResponse;
+
       const meEmail =
         meRes.status === 'fulfilled' && typeof meRes.value.email === 'string'
           ? meRes.value.email
           : undefined;
+
+      const current = this.profile();
+      const firstName = p.first_name || current.firstName || '';
+      const lastName = p.last_name || current.lastName || '';
+      const displayName = p.display_name || current.displayName || '';
       const fullName =
         String(
-          p.display_name ||
+          displayName ||
             p.full_name ||
-            [p.first_name, p.last_name].filter(Boolean).join(' ') ||
-            this.profile().fullName ||
-            meEmail ||
-            'Customer',
+            [firstName, lastName].filter(Boolean).join(' ') ||
+            current.fullName ||
+            '',
         ).trim();
+
       const parts = fullName.split(/\s+/).filter(Boolean);
       const initials =
         parts.length >= 2
           ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-          : fullName.slice(0, 2).toUpperCase();
+          : fullName.slice(0, 2).toUpperCase() || current.initials || 'VK';
+
       this.profile.update((curr) => ({
         ...curr,
-        fullName,
-        initials: initials || 'VK',
+        firstName: firstName || curr.firstName,
+        lastName: lastName || curr.lastName,
+        displayName: displayName || curr.displayName,
+        fullName: fullName || curr.fullName,
+        initials: initials || curr.initials || 'VK',
         email: p.email || meEmail || curr.email,
         phone:
           p.phone ||
-          (meRes.status === 'fulfilled' ? meRes.value.phone ?? curr.phone : curr.phone),
+          (meRes.status === 'fulfilled' ? meRes.value.phone ?? curr.phone : curr.phone) ||
+          curr.phone,
         photoUrl: p.profile_url ?? p.avatar_url ?? curr.photoUrl,
       }));
+      this.persist();
     } else if (meRes.status === 'fulfilled') {
       const me = meRes.value;
       const meEmail = typeof me.email === 'string' ? me.email : '';
@@ -1360,9 +1471,9 @@ export class VokkoStore {
         this.profile.update((curr) => ({
           ...curr,
           email: curr.email || meEmail,
-          fullName: curr.fullName || meEmail.split('@')[0] || 'Customer',
-          initials: curr.initials === 'VK' ? meEmail.slice(0, 2).toUpperCase() : curr.initials,
+          phone: me.phone || curr.phone,
         }));
+        this.persist();
       }
     }
 
@@ -1641,6 +1752,7 @@ export class VokkoStore {
     if (typeof localStorage !== 'undefined') {
       try {
         localStorage.removeItem(BOOKING_DRAFT_STORAGE_KEY);
+        localStorage.removeItem(PROFILE_STORAGE_KEY);
       } catch {
         // Ignore storage errors
       }
@@ -3656,11 +3768,20 @@ export class VokkoStore {
   updateProfile(patch: Partial<CustomerProfile>): void {
     this.profile.update((p) => {
       const next = {...p, ...patch};
-      const parts = next.fullName.trim().split(/\s+/);
+      const firstName = next.firstName?.trim() || '';
+      const lastName = next.lastName?.trim() || '';
+      const displayName = next.displayName?.trim() || '';
+      const fullName =
+        next.fullName?.trim() ||
+        displayName ||
+        [firstName, lastName].filter(Boolean).join(' ') ||
+        '';
+      next.fullName = fullName;
+      const parts = fullName.trim().split(/\s+/).filter(Boolean);
       next.initials =
         parts.length >= 2
           ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-          : next.fullName.slice(0, 2).toUpperCase();
+          : fullName.slice(0, 2).toUpperCase() || next.initials || 'VK';
       return next;
     });
     this.persist();
@@ -3673,15 +3794,20 @@ export class VokkoStore {
     if (!this.customerApi.hasLiveSession()) {
       return {ok: true};
     }
-    const fullName = (patch.fullName ?? this.profile().fullName).trim();
-    const parts = fullName.split(/\s+/).filter(Boolean);
-    const firstName = parts[0] ?? fullName;
-    const lastName = parts.slice(1).join(' ') || firstName;
+    const current = this.profile();
+    const firstName = (patch.firstName ?? current.firstName ?? '').trim();
+    const lastName = (patch.lastName ?? current.lastName ?? '').trim();
+    const displayName = (patch.displayName ?? current.displayName ?? '').trim();
+    const fullName = (patch.fullName ?? current.fullName ?? displayName ?? [firstName, lastName].filter(Boolean).join(' ')).trim();
+    const phone = (patch.phone ?? current.phone ?? '').trim();
+    const email = (patch.email ?? current.email ?? '').trim();
+
     const dto: UpdateCustomerProfileDto = {
-      first_name: firstName,
-      last_name: lastName,
-      display_name: fullName,
-      phone: patch.phone ?? this.profile().phone,
+      first_name: firstName || undefined,
+      last_name: lastName || undefined,
+      display_name: displayName || fullName || undefined,
+      phone: phone || undefined,
+      email: email || undefined,
       profile_url:
         patch.photoUrl && patch.photoUrl.startsWith('http') ? patch.photoUrl : undefined,
     };

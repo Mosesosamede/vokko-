@@ -145,6 +145,9 @@ export interface CustomerAuthSessionUser {
   accountStatus: unknown;
   emailVerified: boolean;
   phoneVerified: boolean;
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
   fullName?: string;
   full_name?: string;
   phone?: string;

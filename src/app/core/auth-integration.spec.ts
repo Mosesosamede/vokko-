@@ -300,4 +300,86 @@ describe('Supabase Authentication Integration', () => {
     expect(res.sent).toBe(true);
     expect(res.message).toBe('Password reset instructions have been sent to your email.');
   });
+
+  it('extracts first_name, last_name, display_name, and phone from login session metadata', async () => {
+    const loginPromise = customerApi.login({
+      email: 'mosesoobaseki@gmail.com',
+      password: 'StrongPassword123',
+    });
+
+    const req = httpMock.expectOne(authUrl);
+    req.flush({
+      success: true,
+      data: {
+        access_token: 'sb-access-token-123',
+        refresh_token: 'sb-refresh-token-123',
+        expires_in: 3600,
+        user: {
+          id: 'usr-moses',
+          email: 'mosesoobaseki@gmail.com',
+          role: 'customer',
+          user_metadata: {
+            first_name: 'Moses',
+            last_name: 'Obaseki',
+            display_name: 'moses_king',
+            phone: '+2348012345678',
+          },
+        },
+      },
+    });
+
+    const res = await loginPromise;
+    expect(res.user.firstName).toBe('Moses');
+    expect(res.user.lastName).toBe('Obaseki');
+    expect(res.user.displayName).toBe('moses_king');
+    expect(res.user.fullName).toBe('moses_king');
+    expect(res.user.phone).toBe('+2348012345678');
+  });
+
+  it('unwraps data in getProfile and preserves first name, last name, username, and phone in store', async () => {
+    const foundationUrl = `${environment.vokkoApiBaseUrl}/foundation`;
+    const profilePromise = customerApi.getProfile();
+
+    const req = httpMock.expectOne(foundationUrl);
+    expect(req.request.body).toEqual({action: 'me'});
+
+    req.flush({
+      success: true,
+      data: {
+        id: 'usr-moses',
+        first_name: 'Moses',
+        last_name: 'Obaseki',
+        display_name: 'moses_king',
+        email: 'mosesoobaseki@gmail.com',
+        phone: '+2348012345678',
+        default_address: null,
+      },
+    });
+
+    const p = await profilePromise;
+    expect(p.first_name).toBe('Moses');
+    expect(p.last_name).toBe('Obaseki');
+    expect(p.display_name).toBe('moses_king');
+    expect(p.phone).toBe('+2348012345678');
+  });
+
+  it('persists profile to localStorage and restores it without falling back to email name', () => {
+    store.updateProfile({
+      firstName: 'Moses',
+      lastName: 'Obaseki',
+      displayName: 'moses_king',
+      fullName: 'Moses Obaseki',
+      email: 'mosesoobaseki@gmail.com',
+      phone: '+2348012345678',
+    });
+
+    const saved = localStorage.getItem('blimi_customer_profile_v1');
+    expect(saved).toBeTruthy();
+    const parsed = JSON.parse(saved!);
+    expect(parsed.firstName).toBe('Moses');
+    expect(parsed.lastName).toBe('Obaseki');
+    expect(parsed.displayName).toBe('moses_king');
+    expect(parsed.phone).toBe('+2348012345678');
+    expect(parsed.fullName).not.toBe('mosesoobaseki');
+  });
 });

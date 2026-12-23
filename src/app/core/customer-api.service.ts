@@ -635,6 +635,62 @@ export class CustomerApiService {
         ? (rawUser['user_metadata'] as Record<string, unknown>)
         : {};
 
+    const firstName = String(
+      metadata['first_name'] ??
+        metadata['firstName'] ??
+        rawUser['first_name'] ??
+        rawUser['firstName'] ??
+        data['first_name'] ??
+        resObj['first_name'] ??
+        '',
+    ).trim();
+
+    const lastName = String(
+      metadata['last_name'] ??
+        metadata['lastName'] ??
+        rawUser['last_name'] ??
+        rawUser['lastName'] ??
+        data['last_name'] ??
+        resObj['last_name'] ??
+        '',
+    ).trim();
+
+    const displayName = String(
+      metadata['display_name'] ??
+        metadata['displayName'] ??
+        rawUser['display_name'] ??
+        rawUser['displayName'] ??
+        data['display_name'] ??
+        resObj['display_name'] ??
+        '',
+    ).trim();
+
+    const rawFullName = String(
+      metadata['full_name'] ??
+        metadata['fullName'] ??
+        rawUser['full_name'] ??
+        rawUser['fullName'] ??
+        data['full_name'] ??
+        resObj['full_name'] ??
+        '',
+    ).trim();
+
+    const fullName =
+      rawFullName ||
+      displayName ||
+      [firstName, lastName].filter(Boolean).join(' ') ||
+      '';
+
+    const rawPhone = String(
+      rawUser['phone'] ??
+        metadata['phone'] ??
+        metadata['phone_number'] ??
+        rawUser['phone_number'] ??
+        data['phone'] ??
+        resObj['phone'] ??
+        '',
+    ).trim();
+
     const user: CustomerAuthSessionUser = {
       id: String(rawUser['id'] ?? ''),
       email: rawUser['email'] ?? metadata['email'] ?? '',
@@ -653,15 +709,12 @@ export class CustomerApiService {
           rawUser['phoneVerified'] ??
           false,
       ),
-      fullName: String(
-        metadata['display_name'] ??
-          metadata['displayName'] ??
-          metadata['full_name'] ??
-          rawUser['display_name'] ??
-          rawUser['full_name'] ??
-          '',
-      ),
-      phone: String(rawUser['phone'] ?? metadata['phone'] ?? ''),
+      firstName: firstName || undefined,
+      lastName: lastName || undefined,
+      displayName: displayName || undefined,
+      fullName: fullName || undefined,
+      full_name: fullName || undefined,
+      phone: rawPhone || undefined,
     };
 
     return {
@@ -681,8 +734,10 @@ export class CustomerApiService {
       password: dto.password,
       first_name: firstName,
       last_name: lastName,
-      display_name: (dto.display_name ?? '').trim() || [firstName, lastName].filter(Boolean).join(' '),
     };
+    if (dto.display_name && dto.display_name.trim()) {
+      payload['display_name'] = dto.display_name.trim();
+    }
     if (dto.phone && dto.phone.trim()) {
       payload['phone'] = dto.phone.trim();
     }
@@ -876,12 +931,28 @@ export class CustomerApiService {
   // ==========================================================================
   // Customer Profile, Addresses & Locations (/foundation, /location)
   // ==========================================================================
-  getProfile(): Promise<GETCustomerProfileResponse> {
-    return this.callFoundation<GETCustomerProfileResponse>('me', {});
+  async getProfile(): Promise<GETCustomerProfileResponse> {
+    const raw = await this.callFoundation<unknown>('me', {});
+    const resObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const data =
+      resObj['data'] && typeof resObj['data'] === 'object'
+        ? (resObj['data'] as Record<string, unknown>)
+        : resObj['profile'] && typeof resObj['profile'] === 'object'
+          ? (resObj['profile'] as Record<string, unknown>)
+          : resObj;
+    return data as GETCustomerProfileResponse;
   }
 
-  updateProfile(dto: UpdateCustomerProfileDto): Promise<PATCHCustomerProfileResponse> {
-    return this.callFoundation<PATCHCustomerProfileResponse>('update_profile', dto);
+  async updateProfile(dto: UpdateCustomerProfileDto): Promise<PATCHCustomerProfileResponse> {
+    const raw = await this.callFoundation<unknown>('update_profile', dto);
+    const resObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const data =
+      resObj['data'] && typeof resObj['data'] === 'object'
+        ? (resObj['data'] as Record<string, unknown>)
+        : resObj['profile'] && typeof resObj['profile'] === 'object'
+          ? (resObj['profile'] as Record<string, unknown>)
+          : resObj;
+    return data as PATCHCustomerProfileResponse;
   }
 
   listAddresses(): Promise<GETCustomerAddressesResponse> {

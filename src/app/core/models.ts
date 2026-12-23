@@ -398,6 +398,9 @@ export interface SupportTicket {
 
 export interface CustomerProfile {
   fullName: string;
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
   email: string;
   phone: string;
   initials: string;

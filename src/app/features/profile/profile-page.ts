@@ -36,8 +36,13 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
               </div>
               <div class="min-w-0">
                 <h1 class="text-[20px] font-bold text-[#111113] truncate">
-                  {{ store.profile().fullName }}
+                  {{ store.profile().fullName || store.profile().displayName || 'Customer' }}
                 </h1>
+                @if (store.profile().displayName) {
+                  <p class="text-[13px] font-semibold text-[#8A5E00] -mt-0.5">
+                    &#64;{{ store.profile().displayName }}
+                  </p>
+                }
                 <div class="h-[2px] w-16 rounded-full bg-gradient-to-r from-[#F5B800] to-[#FDE68A] my-1"></div>
                 <p class="text-[13px] text-[#5E5E64] truncate">{{ store.profile().email }}</p>
               </div>
@@ -49,6 +54,65 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
             >
               Edit profile
             </a>
+          </div>
+        </section>
+
+        <!-- Personal Details Summary Card -->
+        <section class="bg-white border border-[#E6E6DF] rounded-[22px] p-5 shadow-[0_2px_12px_rgba(17,17,19,0.03)] space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[15px] font-bold text-[#111113] flex items-center gap-2">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">badge</mat-icon>
+              <span>Personal Details</span>
+            </h2>
+            <a
+              routerLink="/profile/edit"
+              class="text-[12px] font-semibold text-[#8A5E00] hover:underline flex items-center gap-0.5"
+            >
+              <span>Edit</span>
+              <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">edit</mat-icon>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
+            <!-- Full Name / First & Last Name -->
+            <div class="p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF]/80">
+              <span class="block text-[11px] font-semibold text-[#7A7A80] uppercase tracking-wider mb-1">
+                Full Name
+              </span>
+              <span class="font-bold text-[#111113] text-[14px] block truncate">
+                {{ store.profile().fullName || (store.profile().firstName ? (store.profile().firstName + ' ' + (store.profile().lastName || '')) : 'Not set') }}
+              </span>
+            </div>
+
+            <!-- Username / Display Name -->
+            <div class="p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF]/80">
+              <span class="block text-[11px] font-semibold text-[#7A7A80] uppercase tracking-wider mb-1">
+                Username (Display Name)
+              </span>
+              <span class="font-bold text-[#111113] text-[14px] block truncate">
+                {{ store.profile().displayName ? ('@' + store.profile().displayName) : 'Not set' }}
+              </span>
+            </div>
+
+            <!-- Phone Number -->
+            <div class="p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF]/80">
+              <span class="block text-[11px] font-semibold text-[#7A7A80] uppercase tracking-wider mb-1">
+                Phone Number
+              </span>
+              <span class="font-bold text-[14px] block truncate" [class]="store.profile().phone ? 'text-[#111113]' : 'text-[#919198]'">
+                {{ store.profile().phone || 'No phone added' }}
+              </span>
+            </div>
+
+            <!-- Email Address -->
+            <div class="p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF]/80">
+              <span class="block text-[11px] font-semibold text-[#7A7A80] uppercase tracking-wider mb-1">
+                Email Address
+              </span>
+              <span class="font-bold text-[#111113] text-[14px] truncate block">
+                {{ store.profile().email || 'Not set' }}
+              </span>
+            </div>
           </div>
         </section>
 
