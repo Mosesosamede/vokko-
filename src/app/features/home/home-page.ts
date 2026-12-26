@@ -338,6 +338,40 @@ import {ServiceCard} from '../../shared/service-card';
           </div>
         </section>
 
+        <!-- Active customer bookings -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-[17px] font-bold text-[#111113]">Active bookings</h2>
+            <a routerLink="/bookings" class="text-[12px] font-semibold text-[#8A5E00] hover:underline">View all</a>
+          </div>
+          @if (activeBookings().length > 0) {
+            <div class="space-y-2.5">
+              @for (booking of activeBookings(); track booking.id) {
+                <a
+                  [routerLink]="['/bookings', booking.backendBookingId || booking.id]"
+                  class="block bg-white border border-[#E6E6DF] rounded-[16px] p-4 hover:border-[#F5B800] transition-colors"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-semibold text-[#111113] truncate">{{ booking.serviceName }}</p>
+                      <p class="text-[12px] text-[#5E5E64] mt-1">{{ booking.reference }}</p>
+                      <p class="text-[12px] text-[#5E5E64] mt-1">{{ booking.scheduledDate }} · {{ booking.scheduledSlot }}</p>
+                    </div>
+                    <span class="shrink-0 rounded-full bg-[#FEF6D8] px-2.5 py-1 text-[11px] font-semibold text-[#8A5E00]">
+                      {{ booking.status.replace('_', ' ') }}
+                    </span>
+                  </div>
+                </a>
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#5E5E64]">No active bookings yet.</p>
+              <a routerLink="/categories" class="text-[12px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap">Explore services</a>
+            </div>
+          }
+        </section>
+
         <!-- 4b. Service Categories (Row 1 always shown; Row 2 auto-collapses after 5s & on scroll up) -->
         <section class="space-y-2.5">
           <div class="flex items-center justify-between">
@@ -930,6 +964,11 @@ export class HomePage implements OnInit, OnDestroy {
 
   // Explore services collapse/expand state
   readonly showMoreCategories = signal(true);
+  readonly activeBookings = computed(() =>
+    this.store.bookings()
+      .filter((booking) => booking.status !== 'completed' && booking.status !== 'cancelled')
+      .slice(0, 2),
+  );
   readonly hasAutoCollapsedOnce = signal(false);
 
   retryCustomerData(): void {
