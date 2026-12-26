@@ -2,6 +2,7 @@ import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@a
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {GeocodedLocationResult} from '../../core/customer-api.models';
+import {formatApiErrorMessage} from '../../core/customer-api.service';
 import {SavedAddress} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
