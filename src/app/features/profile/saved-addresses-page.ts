@@ -5,11 +5,12 @@ import {GeocodedLocationResult} from '../../core/customer-api.models';
 import {SavedAddress} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
+import {LeafletLocationMap, SelectedMapPoint} from '../../shared/leaflet-location-map';
 
 @Component({
   selector: 'app-saved-addresses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
+  imports: [ReactiveFormsModule, MatIconModule, VokkoHeader, LeafletLocationMap],
   template: `
     <div class="min-h-screen bg-[#FAFAF7] pb-14">
       <app-vokko-header title="Saved addresses" backRoute="/profile" />
@@ -113,6 +114,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       }
                     </div>
                   }
+                  <app-leaflet-location-map
+                    [latitude]="mapLatitude()"
+                    [longitude]="mapLongitude()"
+                    (locationSelected)="selectMapLocation($event)"
+                  />
                 </div>
               }
 
@@ -204,6 +210,8 @@ export class SavedAddressesPage {
   readonly errorMessage = signal<string | null>(null);
   readonly locationSearchControl = new FormControl('');
   readonly locationSuggestions = signal<GeocodedLocationResult[]>([]);
+  readonly mapLatitude = signal<number | null>(null);
+  readonly mapLongitude = signal<number | null>(null);
 
   private selectedGeo: {latitude?: number; longitude?: number; formattedAddress?: string} = {};
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -251,8 +259,38 @@ export class SavedAddressesPage {
       longitude: loc.longitude,
       formattedAddress: loc.formattedAddress,
     };
+    this.mapLatitude.set(loc.latitude);
+    this.mapLongitude.set(loc.longitude);
     this.locationSuggestions.set([]);
     this.locationSearchControl.setValue('', {emitEvent: false});
+  }
+
+  async selectMapLocation(point: SelectedMapPoint): Promise<void> {
+    this.errorMessage.set(null);
+    this.mapLatitude.set(point.latitude);
+    this.mapLongitude.set(point.longitude);
+    this.selectedGeo = {latitude: point.latitude, longitude: point.longitude};
+    try {
+      await this.store.customerApi.saveCurrentLocation({
+        latitude: point.latitude,
+        longitude: point.longitude,
+        source: 'manual_pin',
+      });
+      const address = await this.store.customerApi.reverseGeocode(point.latitude, point.longitude);
+      this.selectedGeo = {
+        latitude: point.latitude,
+        longitude: point.longitude,
+        formattedAddress: address.formattedAddress,
+      };
+      const parts = address.formattedAddress.split(',').map((part) => part.trim()).filter(Boolean);
+      this.form.patchValue({
+        street: address.street || parts[0] || '',
+        area: parts[1] || address.city || 'Lagos',
+        city: address.city || address.state || 'Lagos',
+      });
+    } catch (err: unknown) {
+      this.errorMessage.set(formatApiErrorMessage(err, 'Unable to resolve this map point. You can still enter the address manually.'));
+    }
   }
 
   toggleForm(): void {
@@ -260,6 +298,8 @@ export class SavedAddressesPage {
     if (this.showForm()) {
       this.editingId.set(null);
       this.selectedGeo = {};
+      this.mapLatitude.set(null);
+      this.mapLongitude.set(null);
       this.form.reset({label: 'Home', city: 'Lagos'});
     }
     this.showForm.set(!this.showForm());
@@ -273,6 +313,8 @@ export class SavedAddressesPage {
       longitude: addr.longitude,
       formattedAddress: addr.formattedAddress,
     };
+    this.mapLatitude.set(addr.latitude ?? null);
+    this.mapLongitude.set(addr.longitude ?? null);
     this.form.setValue({
       label: addr.label,
       street: addr.street,
@@ -355,6 +397,8 @@ export class SavedAddressesPage {
       }
       this.editingId.set(null);
       this.selectedGeo = {};
+      this.mapLatitude.set(null);
+      this.mapLongitude.set(null);
       this.form.reset({label: 'Home', city: 'Lagos'});
       this.showForm.set(false);
     } finally {
