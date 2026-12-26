@@ -237,7 +237,7 @@ export class LocationSetupPage {
   readonly mapLatitude = signal<number | null>(null);
   readonly mapLongitude = signal<number | null>(null);
 
-  private detectedCoords: {latitude: number; longitude: number; formattedAddress?: string} | null = null;
+  private detectedCoords: {latitude: number; longitude: number; formattedAddress?: string; state?: string | null; country?: string} | null = null;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly manualForm = new FormGroup({
@@ -323,6 +323,8 @@ export class LocationSetupPage {
         formattedAddress: loc.formattedAddress,
         latitude: loc.latitude,
         longitude: loc.longitude,
+        state: loc.state ?? undefined,
+        country: loc.country,
       });
       if (!res.ok) {
         this.errorMessage.set(res.error ?? 'Unable to save this location.');
@@ -351,7 +353,7 @@ export class LocationSetupPage {
         source: 'manual_pin',
       });
       const address = await this.store.customerApi.reverseGeocode(point.latitude, point.longitude);
-      this.detectedCoords = {latitude: point.latitude, longitude: point.longitude, formattedAddress: address.formattedAddress};
+      this.detectedCoords = {latitude: point.latitude, longitude: point.longitude, formattedAddress: address.formattedAddress, state: address.state, country: address.country};
       const parts = address.formattedAddress.split(',').map((part) => part.trim()).filter(Boolean);
       this.manualForm.patchValue({
         street: address.street || parts[0] || '',
@@ -417,6 +419,8 @@ export class LocationSetupPage {
           latitude: lat,
           longitude: lon,
           formattedAddress: rev.formattedAddress,
+          state: rev.state,
+          country: rev.country,
         };
         const parts = rev.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
         this.manualForm.patchValue({
@@ -458,6 +462,8 @@ export class LocationSetupPage {
         latitude: this.detectedCoords?.latitude,
         longitude: this.detectedCoords?.longitude,
         formattedAddress: this.detectedCoords?.formattedAddress,
+        state: this.detectedCoords?.state ?? undefined,
+        country: this.detectedCoords?.country,
       });
       if (!res.ok) {
         this.errorMessage.set(res.error ?? 'Unable to save this address.');
