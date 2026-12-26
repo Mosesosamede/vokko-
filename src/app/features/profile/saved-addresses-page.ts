@@ -384,8 +384,8 @@ export class SavedAddressesPage {
           formattedAddress:
             this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
         });
-        if (!res.ok && res.error) {
-          this.errorMessage.set(res.error);
+        if (!res.ok) {
+          this.errorMessage.set(res.error ?? 'Unable to save this address.');
           return;
         }
       } else {
