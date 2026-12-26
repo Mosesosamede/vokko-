@@ -24,7 +24,7 @@ The seven-phase customer PRD remains authoritative. No database migrations, Edge
 - Added a real Leaflet/OpenStreetMap map picker with draggable marker and map-tap coordinate selection.
 - Address state and country values are retained when they are returned by geocoding or the database.
 - Bottom navigation now presents Home, Services, Bookings, Notifications, and Profile. Added a protected `/notifications` route alias to the existing activity screen.
-- Home category loading now distinguishes loading, empty, and error states and provides a retry action. It does not invent category data when the catalogue API fails.
+- Home now has an active-bookings section with an empty state, plus category loading, empty, error, and retry states. It does not invent category data when the catalogue API fails.
 
 ## Existing architecture reused
 
