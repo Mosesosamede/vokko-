@@ -1416,6 +1416,12 @@ export class VokkoStore {
       this.customerApi.listReviews(),
     ]);
 
+    if (meRes.status === 'rejected' && !this.customerApi.hasLiveSession()) {
+      this.isAuthenticated.set(false);
+      this.liveApiSynced.set(false);
+      return;
+    }
+
     if (profileRes.status === 'fulfilled') {
       const rawProfile = profileRes.value as Record<string, unknown>;
       const p = (
