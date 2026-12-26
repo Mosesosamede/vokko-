@@ -424,17 +424,27 @@ import {ServiceCard} from '../../shared/service-card';
                 }
               }
             </div>
-          } @else {
-            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex items-center justify-between gap-3">
-              <p class="text-[13px] text-[#5E5E64]">
-                Service categories are loading from your blimi catalog.
+          } @else if (store.catalogueStatus() === 'loading') {
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex items-center gap-3" role="status">
+              <mat-icon class="animate-spin text-[#8A5E00]">sync</mat-icon>
+              <p class="text-[13px] text-[#5E5E64]">Loading service categories...</p>
+            </div>
+          } @else if (store.catalogueStatus() === 'error') {
+            <div class="bg-white border border-[#F5B7B7] rounded-[18px] p-4 space-y-3">
+              <p role="alert" class="text-[13px] text-[#D64545]">
+                {{ store.catalogueError() || 'Service categories could not be loaded.' }}
               </p>
-              <a
-                routerLink="/book"
-                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold inline-flex items-center shrink-0"
+              <button
+                type="button"
+                (click)="retryCustomerData()"
+                class="min-h-[40px] px-4 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold"
               >
-                Request service
-              </a>
+                Retry
+              </button>
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4">
+              <p class="text-[13px] text-[#5E5E64]">No service categories are available yet.</p>
             </div>
           }
         </section>
@@ -921,6 +931,10 @@ export class HomePage implements OnInit, OnDestroy {
   // Explore services collapse/expand state
   readonly showMoreCategories = signal(true);
   readonly hasAutoCollapsedOnce = signal(false);
+
+  retryCustomerData(): void {
+    void this.store.syncCustomerSessionData();
+  }
 
   private collapseTimer: ReturnType<typeof setTimeout> | null = null;
   private popupTimer: ReturnType<typeof setTimeout> | null = null;
