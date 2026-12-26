@@ -202,6 +202,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/activity/activity-page').then((m) => m.ActivityPage),
   },
+  {
+    path: 'notifications',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/activity/activity-page').then((m) => m.ActivityPage),
+  },
   // Payments & Checkout
   {
     path: 'wallet',
