@@ -338,25 +338,37 @@ export class LocationSetupPage {
     this.detecting.set(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        void this.handleDetectedCoords(pos.coords.latitude, pos.coords.longitude);
+        void this.handleDetectedCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, pos.timestamp);
       },
       () => {
         this.detecting.set(false);
         this.geoMessage.set('Location permission was declined. You can select a saved address or enter one manually.');
         this.showManual.set(true);
       },
-      {timeout: 6000},
+      {enableHighAccuracy: true, timeout: 15000, maximumAge: 0},
     );
   }
 
-  private async handleDetectedCoords(lat: number, lon: number): Promise<void> {
+  private async handleDetectedCoords(lat: number, lon: number, accuracy?: number, capturedAt?: number): Promise<void> {
+    // Keep the device coordinates as the source of truth; reverse geocoding only supplies address text.
     this.detectedCoords = {latitude: lat, longitude: lon};
     if (this.store.customerApi.hasLiveSession()) {
       try {
+        await this.store.customerApi.saveCurrentLocation({
+          latitude: lat,
+          longitude: lon,
+          accuracyM: Number.isFinite(accuracy) ? accuracy : undefined,
+          capturedAt: Number.isFinite(capturedAt) ? new Date(capturedAt as number).toISOString() : undefined,
+          source: 'device_gps',
+        });
+      } catch (err: unknown) {
+        this.errorMessage.set(formatApiErrorMessage(err, 'Your GPS point was detected but could not be synced yet.'));
+      }
+      try {
         const rev = await this.store.customerApi.reverseGeocode(lat, lon);
         this.detectedCoords = {
-          latitude: rev.latitude,
-          longitude: rev.longitude,
+          latitude: lat,
+          longitude: lon,
           formattedAddress: rev.formattedAddress,
         };
         const parts = rev.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
