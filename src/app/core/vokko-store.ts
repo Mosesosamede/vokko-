@@ -1489,12 +1489,21 @@ export class VokkoStore {
     if (addressesRes.status === 'fulfilled') {
       const mapped = addressesRes.value.map((row) => this.mapBackendAddress(row));
       this.addresses.set(mapped);
-      const def = mapped.find((a) => a.isDefault) ?? mapped[0];
-      if (def) {
-        this.activeAddressId.set(def.id);
-        this.bookingDraft.update((d) => ({...d, addressId: d.addressId || def.id}));
+      const preferredId = this.activeAddressId() || this.bookingDraft().addressId;
+      const selected = mapped.find((address) => address.id === preferredId) ??
+        mapped.find((address) => address.isDefault) ??
+        mapped[0];
+      if (selected) {
+        this.activeAddressId.set(selected.id);
+        this.bookingDraft.update((draft) => ({
+          ...draft,
+          addressId: mapped.some((address) => address.id === draft.addressId)
+            ? draft.addressId
+            : selected.id,
+        }));
       } else {
         this.activeAddressId.set('');
+        this.bookingDraft.update((draft) => ({...draft, addressId: ''}));
       }
     }
 
