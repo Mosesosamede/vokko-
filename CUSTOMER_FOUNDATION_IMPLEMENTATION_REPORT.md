@@ -14,7 +14,7 @@ The seven-phase customer PRD remains authoritative. No database migrations, Edge
 - Registration no longer marks an unverified account as authenticated when Supabase did not return a session.
 - Post-registration login failures are surfaced instead of navigating to the protected home page.
 - Password recovery now redirects to `/reset-password`, reads Supabase recovery tokens from the URL fragment, enforces the eight-character password policy, and clears the temporary recovery session after success.
-- Protected and guest routes now require a real Supabase session rather than a stale local authenticated flag.
+- Protected and guest routes now require a real Supabase session rather than a stale local authenticated flag. Bearer tokens remain memory-only; the legacy localStorage session key is cleared.
 - Customer API read requests use longer operation-specific timeouts and bounded exponential retry. Transactional mutations are not automatically retried.
 - Location API response mapping now matches the deployed `location` function response envelope.
 - Address create, update, default selection, and deletion now wait for backend confirmation before changing the displayed saved-address state.
@@ -57,8 +57,9 @@ These missing deployed operations prevent a truthful claim that the complete cus
 2. **Profile image upload:** `marketplace` has no signed-upload action, and there is no deployed ImgBB upload operation. The frontend now fails closed rather than pretending an upload succeeded.
 3. **Database catalogue:** `marketplace` has no customer `list_categories`, `list_products`, or `discover_services` actions. Home categories and product catalogue cannot load from the database until those read operations are deployed.
 4. **Booking history:** `orders` supports `list_my_orders`, but not the frontend's `list_bookings` action. Active booking restoration and booking-history views need the correct customer booking read contract.
-5. **Notifications:** no deployed customer notification-list/read actions or notification function were found. The UI route exists, but live notification data and unread counts cannot be verified.
-6. **Customer account ecosystem:** support, disputes, and customer messaging operations were not present in the inspected function action sets.
+5. **Session restoration:** bearer tokens are deliberately not persisted in browser storage. The current Edge Functions return tokens in JSON and do not establish an HttpOnly cookie. Therefore a full page reload cannot restore the session until a secure server-managed cookie bridge is deployed.
+6. **Notifications:** no deployed customer notification-list/read actions or notification function were found. The UI route exists, but live notification data and unread counts cannot be verified.
+7. **Customer account ecosystem:** support, disputes, and customer messaging operations were not present in the inspected function action sets.
 
 These are backend contract gaps, not frontend workarounds. They were intentionally not implemented because this task explicitly prohibits Edge Function and database changes.
 
@@ -77,6 +78,7 @@ These are backend contract gaps, not frontend workarounds. They were intentional
 - Angular unit tests: not run in this environment.
 - Browser end-to-end tests: not run.
 - Live registration/login/password recovery: not executed against a test account.
+- Session restoration after a full reload: intentionally not implemented because it would require storing bearer credentials in browser storage; an HttpOnly cookie bridge is a backend prerequisite.
 - Live address CRUD/GPS/map tests: not executed against a test account/device.
 - Payment and logistics: out of scope and not tested.
 
