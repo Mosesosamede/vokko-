@@ -316,7 +316,7 @@ export function formatApiErrorMessage(err: unknown, fallback = 'Something went w
 export class CustomerApiService {
   private readonly http = inject(HttpClient);
 
-  // Persist only the Supabase Auth session pair so refresh/reopen can restore the session. Never persist passwords, service-role keys or payment credentials.
+  // Keep bearer credentials in memory only; never persist passwords, tokens, service-role keys or payment credentials.
   private readonly _accessToken = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
   readonly expiresAt = signal<string | null>(null);
@@ -328,19 +328,12 @@ export class CustomerApiService {
   private refreshInFlight: Promise<boolean> | null = null;
 
   constructor() {
+    // Remove legacy persisted bearer tokens. A secure HttpOnly-cookie session
+    // bridge is required before authenticated sessions can safely survive reloads.
     try {
-      const raw = localStorage.getItem('blimi_customer_session_v1');
-      if (raw) {
-        const session = JSON.parse(raw) as POSTCustomerAuthLoginResponse;
-        if (session && session.accessToken) {
-          this._accessToken.set(session.accessToken);
-          this._refreshToken.set(session.refreshToken);
-          this.expiresAt.set(session.expiresAt);
-          this.authUser.set(session.user);
-        }
-      }
+      localStorage.removeItem('blimi_customer_session_v1');
     } catch {
-      // ignore
+      // Storage may be unavailable in restricted browser contexts.
     }
   }
 
@@ -350,11 +343,6 @@ export class CustomerApiService {
     this.expiresAt.set(session.expiresAt);
     this.authUser.set(session.user);
     this.lastError.set(null);
-    try {
-      localStorage.setItem('blimi_customer_session_v1', JSON.stringify(session));
-    } catch {
-      // ignore
-    }
   }
 
   clearSession(): void {
@@ -365,7 +353,7 @@ export class CustomerApiService {
     try {
       localStorage.removeItem('blimi_customer_session_v1');
     } catch {
-      // ignore
+      // Storage may be unavailable in restricted browser contexts.
     }
   }
 
