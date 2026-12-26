@@ -97,15 +97,15 @@ import {NavMotion, NavTabKey} from './nav-motion';
           ></span>
         </a>
 
-        <!-- Activity -->
+        <!-- Notifications -->
         <a
-          routerLink="/activity"
+          routerLink="/notifications"
           routerLinkActive="text-[#8A5E00]"
-          #rlaActivity="routerLinkActive"
-          data-nav-tab="activity"
-          (click)="animateNav('activity', $event)"
+          #rlaNotifications="routerLinkActive"
+          data-nav-tab="notifications"
+          (click)="animateNav('notifications', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaActivity.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
+          [class]="rlaNotifications.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
@@ -119,7 +119,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
               [class]="rlaActivity.isActive ? 'scale-105' : ''"
             >
-              bolt
+              notifications
             </mat-icon>
             @if (store.unreadNotificationCount() > 0) {
               <span
@@ -133,7 +133,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
             [class]="rlaActivity.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
-            Activity
+            Notifications
           </span>
           <span
             aria-hidden="true"
@@ -142,15 +142,15 @@ import {NavMotion, NavTabKey} from './nav-motion';
           ></span>
         </a>
 
-        <!-- Payments -->
+        <!-- Services -->
         <a
-          routerLink="/wallet"
+          routerLink="/categories"
           routerLinkActive="text-[#8A5E00]"
-          #rlaWallet="routerLinkActive"
-          data-nav-tab="wallet"
-          (click)="animateNav('wallet', $event)"
+          #rlaServices="routerLinkActive"
+          data-nav-tab="services"
+          (click)="animateNav('services', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaWallet.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
+          [class]="rlaServices.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
@@ -164,14 +164,14 @@ import {NavMotion, NavTabKey} from './nav-motion';
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
               [class]="rlaWallet.isActive ? 'scale-105' : ''"
             >
-              account_balance_wallet
+              grid_view
             </mat-icon>
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
             [class]="rlaWallet.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
-            Payments
+            Services
           </span>
           <span
             aria-hidden="true"
