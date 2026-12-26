@@ -51,7 +51,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             </div>
             <h1 class="text-[26px] font-bold text-[#111113]">Create new password</h1>
             <p class="text-[14px] text-[#5E5E64] leading-relaxed">
-              Your new password must be at least 6 characters long and different from your previous password.
+              Your new password must be at least 8 characters long and different from your previous password.
             </p>
           </div>
 
@@ -65,7 +65,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   id="reset-pass"
                   [type]="showPassword() ? 'text' : 'password'"
                   formControlName="newPassword"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   autocomplete="new-password"
                   class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113] placeholder:text-[#919198]"
                 />
@@ -81,7 +81,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                 </button>
               </div>
               @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
-                <p class="text-[12px] text-[#D64545] mt-1.5">Password must be at least 6 characters.</p>
+                <p class="text-[12px] text-[#D64545] mt-1.5">Password must be at least 8 characters.</p>
               }
             </div>
 
