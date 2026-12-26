@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+@import 'leaflet/dist/leaflet.css';
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark, .dark *));
@@ -536,3 +537,7 @@ a[href]:active {
     scroll-behavior: auto !important;
   }
 }
+
+/* Leaflet pin styling for the customer address picker. */
+.vokko-leaflet-marker { background: transparent; border: 0; }
+.vokko-leaflet-marker span { display: block; width: 25px; height: 25px; border: 3px solid #fff; border-radius: 50% 50% 50% 0; background: #F5B800; box-shadow: 0 2px 8px rgba(17,17,19,.28); transform: rotate(-45deg); }
