@@ -109,7 +109,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaActivity.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
+            [class]="rlaNotifications.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
@@ -117,7 +117,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
-              [class]="rlaActivity.isActive ? 'scale-105' : ''"
+              [class]="rlaNotifications.isActive ? 'scale-105' : ''"
             >
               notifications
             </mat-icon>
@@ -131,14 +131,14 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaActivity.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
+            [class]="rlaNotifications.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Notifications
           </span>
           <span
             aria-hidden="true"
             class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
-            [class]="rlaActivity.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
+            [class]="rlaNotifications.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
 
@@ -154,7 +154,7 @@ import {NavMotion, NavTabKey} from './nav-motion';
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaWallet.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
+            [class]="rlaServices.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
@@ -162,21 +162,21 @@ import {NavMotion, NavTabKey} from './nav-motion';
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
-              [class]="rlaWallet.isActive ? 'scale-105' : ''"
+              [class]="rlaServices.isActive ? 'scale-105' : ''"
             >
               grid_view
             </mat-icon>
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaWallet.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
+            [class]="rlaServices.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
             Services
           </span>
           <span
             aria-hidden="true"
             class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
-            [class]="rlaWallet.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
+            [class]="rlaServices.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
 
