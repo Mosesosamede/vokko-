@@ -15,6 +15,9 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <app-vokko-header title="Saved addresses" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-5">
+        @if (errorMessage()) {
+          <p role="alert" class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-3">{{ errorMessage() }}</p>
+        }
         <div class="space-y-3">
           @for (addr of store.addresses(); track addr.id) {
             <article class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
@@ -40,10 +43,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 @if (!addr.isDefault) {
                   <button
                     type="button"
-                    (click)="store.setDefaultAddress(addr.id)"
-                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] rounded-lg"
+                    (click)="setDefault(addr.id)"
+                    [disabled]="settingDefaultId() === addr.id"
+                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] rounded-lg disabled:opacity-50"
                   >
-                    Set default
+                    {{ settingDefaultId() === addr.id ? 'Saving...' : 'Set default' }}
                   </button>
                 }
                 <button
@@ -56,10 +60,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 @if (store.addresses().length > 1) {
                   <button
                     type="button"
-                    (click)="store.deleteAddress(addr.id)"
-                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg"
+                    (click)="deleteAddress(addr.id)"
+                    [disabled]="deletingId() === addr.id"
+                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg disabled:opacity-50"
                   >
-                    Delete
+                    {{ deletingId() === addr.id ? 'Deleting...' : 'Delete' }}
                   </button>
                 }
               </div>
@@ -194,6 +199,8 @@ export class SavedAddressesPage {
   readonly showForm = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly saving = signal(false);
+  readonly deletingId = signal<string | null>(null);
+  readonly settingDefaultId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly locationSearchControl = new FormControl('');
   readonly locationSuggestions = signal<GeocodedLocationResult[]>([]);
@@ -274,6 +281,28 @@ export class SavedAddressesPage {
       instructions: addr.instructions,
     });
     this.showForm.set(true);
+  }
+
+  async setDefault(addressId: string): Promise<void> {
+    this.errorMessage.set(null);
+    this.settingDefaultId.set(addressId);
+    try {
+      const result = await this.store.setDefaultAddress(addressId);
+      if (!result.ok) this.errorMessage.set(result.error ?? 'Unable to set the default address.');
+    } finally {
+      this.settingDefaultId.set(null);
+    }
+  }
+
+  async deleteAddress(addressId: string): Promise<void> {
+    this.errorMessage.set(null);
+    this.deletingId.set(addressId);
+    try {
+      const result = await this.store.deleteAddress(addressId);
+      if (!result.ok) this.errorMessage.set(result.error ?? 'Unable to delete this address.');
+    } finally {
+      this.deletingId.set(null);
+    }
   }
 
   async saveAddress(): Promise<void> {
