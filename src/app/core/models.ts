@@ -151,6 +151,8 @@ export interface SavedAddress {
   street: string;
   area: string;
   city: string;
+  state?: string;
+  country?: string;
   instructions: string;
   isDefault: boolean;
   formattedAddress?: string;

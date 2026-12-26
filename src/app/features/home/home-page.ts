@@ -338,6 +338,40 @@ import {ServiceCard} from '../../shared/service-card';
           </div>
         </section>
 
+        <!-- Active customer bookings -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-[17px] font-bold text-[#111113]">Active bookings</h2>
+            <a routerLink="/bookings" class="text-[12px] font-semibold text-[#8A5E00] hover:underline">View all</a>
+          </div>
+          @if (activeBookings().length > 0) {
+            <div class="space-y-2.5">
+              @for (booking of activeBookings(); track booking.id) {
+                <a
+                  [routerLink]="['/bookings', booking.backendBookingId || booking.id]"
+                  class="block bg-white border border-[#E6E6DF] rounded-[16px] p-4 hover:border-[#F5B800] transition-colors"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-semibold text-[#111113] truncate">{{ booking.serviceName }}</p>
+                      <p class="text-[12px] text-[#5E5E64] mt-1">{{ booking.reference }}</p>
+                      <p class="text-[12px] text-[#5E5E64] mt-1">{{ booking.scheduledDate }} · {{ booking.scheduledSlot }}</p>
+                    </div>
+                    <span class="shrink-0 rounded-full bg-[#FEF6D8] px-2.5 py-1 text-[11px] font-semibold text-[#8A5E00]">
+                      {{ booking.status.replace('_', ' ') }}
+                    </span>
+                  </div>
+                </a>
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#5E5E64]">No active bookings yet.</p>
+              <a routerLink="/categories" class="text-[12px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap">Explore services</a>
+            </div>
+          }
+        </section>
+
         <!-- 4b. Service Categories (Row 1 always shown; Row 2 auto-collapses after 5s & on scroll up) -->
         <section class="space-y-2.5">
           <div class="flex items-center justify-between">
@@ -424,17 +458,27 @@ import {ServiceCard} from '../../shared/service-card';
                 }
               }
             </div>
-          } @else {
-            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex items-center justify-between gap-3">
-              <p class="text-[13px] text-[#5E5E64]">
-                Service categories are loading from your blimi catalog.
+          } @else if (store.catalogueStatus() === 'loading') {
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4 flex items-center gap-3" role="status">
+              <mat-icon class="animate-spin text-[#8A5E00]">sync</mat-icon>
+              <p class="text-[13px] text-[#5E5E64]">Loading service categories...</p>
+            </div>
+          } @else if (store.catalogueStatus() === 'error') {
+            <div class="bg-white border border-[#F5B7B7] rounded-[18px] p-4 space-y-3">
+              <p role="alert" class="text-[13px] text-[#D64545]">
+                {{ store.catalogueError() || 'Service categories could not be loaded.' }}
               </p>
-              <a
-                routerLink="/book"
-                class="min-h-[40px] px-3.5 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold inline-flex items-center shrink-0"
+              <button
+                type="button"
+                (click)="retryCustomerData()"
+                class="min-h-[40px] px-4 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold"
               >
-                Request service
-              </a>
+                Retry
+              </button>
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-4">
+              <p class="text-[13px] text-[#5E5E64]">No service categories are available yet.</p>
             </div>
           }
         </section>
@@ -920,7 +964,16 @@ export class HomePage implements OnInit, OnDestroy {
 
   // Explore services collapse/expand state
   readonly showMoreCategories = signal(true);
+  readonly activeBookings = computed(() =>
+    this.store.bookings()
+      .filter((booking) => booking.status !== 'completed' && booking.status !== 'cancelled')
+      .slice(0, 2),
+  );
   readonly hasAutoCollapsedOnce = signal(false);
+
+  retryCustomerData(): void {
+    void this.store.syncCustomerSessionData();
+  }
 
   private collapseTimer: ReturnType<typeof setTimeout> | null = null;
   private popupTimer: ReturnType<typeof setTimeout> | null = null;

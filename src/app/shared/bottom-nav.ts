@@ -59,6 +59,44 @@ import {NavMotion, NavTabKey} from './nav-motion';
           ></span>
         </a>
 
+        <!-- Services -->
+        <a
+          routerLink="/categories"
+          routerLinkActive="text-[#8A5E00]"
+          #rlaServices="routerLinkActive"
+          data-nav-tab="services"
+          (click)="animateNav('services', $event)"
+          class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
+          [class]="rlaServices.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
+        >
+          <span
+            class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
+            [class]="rlaServices.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
+          >
+            <span
+              aria-hidden="true"
+              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
+            ></span>
+            <mat-icon
+              class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
+              [class]="rlaServices.isActive ? 'scale-105' : ''"
+            >
+              grid_view
+            </mat-icon>
+          </span>
+          <span
+            class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
+            [class]="rlaServices.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
+          >
+            Services
+          </span>
+          <span
+            aria-hidden="true"
+            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
+            [class]="rlaServices.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
+          ></span>
+        </a>
+
         <!-- Bookings -->
         <a
           routerLink="/bookings"
@@ -97,19 +135,19 @@ import {NavMotion, NavTabKey} from './nav-motion';
           ></span>
         </a>
 
-        <!-- Activity -->
+        <!-- Notifications -->
         <a
-          routerLink="/activity"
+          routerLink="/notifications"
           routerLinkActive="text-[#8A5E00]"
-          #rlaActivity="routerLinkActive"
-          data-nav-tab="activity"
-          (click)="animateNav('activity', $event)"
+          #rlaNotifications="routerLinkActive"
+          data-nav-tab="notifications"
+          (click)="animateNav('notifications', $event)"
           class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaActivity.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
+          [class]="rlaNotifications.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
         >
           <span
             class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaActivity.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
+            [class]="rlaNotifications.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
           >
             <span
               aria-hidden="true"
@@ -117,9 +155,9 @@ import {NavMotion, NavTabKey} from './nav-motion';
             ></span>
             <mat-icon
               class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
-              [class]="rlaActivity.isActive ? 'scale-105' : ''"
+              [class]="rlaNotifications.isActive ? 'scale-105' : ''"
             >
-              bolt
+              notifications
             </mat-icon>
             @if (store.unreadNotificationCount() > 0) {
               <span
@@ -131,52 +169,14 @@ import {NavMotion, NavTabKey} from './nav-motion';
           </span>
           <span
             class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaActivity.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
+            [class]="rlaNotifications.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
           >
-            Activity
+            Notifications
           </span>
           <span
             aria-hidden="true"
             class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
-            [class]="rlaActivity.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
-          ></span>
-        </a>
-
-        <!-- Payments -->
-        <a
-          routerLink="/wallet"
-          routerLinkActive="text-[#8A5E00]"
-          #rlaWallet="routerLinkActive"
-          data-nav-tab="wallet"
-          (click)="animateNav('wallet', $event)"
-          class="ig-nav-item relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors"
-          [class]="rlaWallet.isActive ? 'text-[#8A5E00]' : 'text-[#74747A] hover:text-[#111113]'"
-        >
-          <span
-            class="ig-icon-wrap relative px-3.5 py-1 rounded-[13px] flex items-center justify-center"
-            [class]="rlaWallet.isActive ? 'bg-[#FEF6D8]' : 'bg-transparent'"
-          >
-            <span
-              aria-hidden="true"
-              class="ig-ripple pointer-events-none absolute inset-0 rounded-[13px] bg-[#F5B800]/20 opacity-0"
-            ></span>
-            <mat-icon
-              class="!text-[22px] !w-[22px] !h-[22px] relative z-10 transition-transform duration-200"
-              [class]="rlaWallet.isActive ? 'scale-105' : ''"
-            >
-              account_balance_wallet
-            </mat-icon>
-          </span>
-          <span
-            class="text-[11px] leading-none whitespace-nowrap transition-all duration-200"
-            [class]="rlaWallet.isActive ? 'font-bold text-[#8A5E00]' : 'font-semibold'"
-          >
-            Payments
-          </span>
-          <span
-            aria-hidden="true"
-            class="ig-indicator h-[3px] rounded-full bg-[#F5B800] transition-all duration-300"
-            [class]="rlaWallet.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
+            [class]="rlaNotifications.isActive ? 'w-4 opacity-100 scale-x-100' : 'w-0 opacity-0 scale-x-0'"
           ></span>
         </a>
 

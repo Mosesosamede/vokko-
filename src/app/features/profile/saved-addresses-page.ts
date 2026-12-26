@@ -2,19 +2,24 @@ import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@a
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {GeocodedLocationResult} from '../../core/customer-api.models';
+import {formatApiErrorMessage} from '../../core/customer-api.service';
 import {SavedAddress} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
+import {LeafletLocationMap, SelectedMapPoint} from '../../shared/leaflet-location-map';
 
 @Component({
   selector: 'app-saved-addresses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
+  imports: [ReactiveFormsModule, MatIconModule, VokkoHeader, LeafletLocationMap],
   template: `
     <div class="min-h-screen bg-[#FAFAF7] pb-14">
       <app-vokko-header title="Saved addresses" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-5">
+        @if (errorMessage()) {
+          <p role="alert" class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-3">{{ errorMessage() }}</p>
+        }
         <div class="space-y-3">
           @for (addr of store.addresses(); track addr.id) {
             <article class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
@@ -40,10 +45,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 @if (!addr.isDefault) {
                   <button
                     type="button"
-                    (click)="store.setDefaultAddress(addr.id)"
-                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] rounded-lg"
+                    (click)="setDefault(addr.id)"
+                    [disabled]="settingDefaultId() === addr.id"
+                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] rounded-lg disabled:opacity-50"
                   >
-                    Set default
+                    {{ settingDefaultId() === addr.id ? 'Saving...' : 'Set default' }}
                   </button>
                 }
                 <button
@@ -53,17 +59,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 >
                   Edit
                 </button>
-                @if (store.addresses().length > 1) {
-                  <button
-                    type="button"
-                    (click)="store.deleteAddress(addr.id)"
-                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg"
-                  >
-                    Delete
-                  </button>
-                }
+                <button
+                  type="button"
+                  (click)="deleteAddress(addr.id)"
+                  [disabled]="deletingId() === addr.id"
+                  class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg disabled:opacity-50"
+                >
+                  {{ deletingId() === addr.id ? 'Deleting...' : 'Delete' }}
+                </button>
               </div>
             </article>
+          } @empty {
+            <p class="text-[13px] text-[#5E5E64] bg-white border border-[#E6E6DF] rounded-[14px] p-4">
+              No saved addresses yet. Add one below to make future bookings faster.
+            </p>
           }
         </div>
 
@@ -108,6 +117,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       }
                     </div>
                   }
+                  <app-leaflet-location-map
+                    [latitude]="mapLatitude()"
+                    [longitude]="mapLongitude()"
+                    (locationSelected)="selectMapLocation($event)"
+                  />
                 </div>
               }
 
@@ -194,11 +208,15 @@ export class SavedAddressesPage {
   readonly showForm = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly saving = signal(false);
+  readonly deletingId = signal<string | null>(null);
+  readonly settingDefaultId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly locationSearchControl = new FormControl('');
   readonly locationSuggestions = signal<GeocodedLocationResult[]>([]);
+  readonly mapLatitude = signal<number | null>(null);
+  readonly mapLongitude = signal<number | null>(null);
 
-  private selectedGeo: {latitude?: number; longitude?: number; formattedAddress?: string} = {};
+  private selectedGeo: {latitude?: number; longitude?: number; formattedAddress?: string; state?: string | null; country?: string} = {};
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly form = new FormGroup({
@@ -243,9 +261,43 @@ export class SavedAddressesPage {
       latitude: loc.latitude,
       longitude: loc.longitude,
       formattedAddress: loc.formattedAddress,
+      state: loc.state,
+      country: loc.country,
     };
+    this.mapLatitude.set(loc.latitude);
+    this.mapLongitude.set(loc.longitude);
     this.locationSuggestions.set([]);
     this.locationSearchControl.setValue('', {emitEvent: false});
+  }
+
+  async selectMapLocation(point: SelectedMapPoint): Promise<void> {
+    this.errorMessage.set(null);
+    this.mapLatitude.set(point.latitude);
+    this.mapLongitude.set(point.longitude);
+    this.selectedGeo = {latitude: point.latitude, longitude: point.longitude};
+    try {
+      await this.store.customerApi.saveCurrentLocation({
+        latitude: point.latitude,
+        longitude: point.longitude,
+        source: 'manual_pin',
+      });
+      const address = await this.store.customerApi.reverseGeocode(point.latitude, point.longitude);
+      this.selectedGeo = {
+        latitude: point.latitude,
+        longitude: point.longitude,
+        formattedAddress: address.formattedAddress,
+        state: address.state,
+        country: address.country,
+      };
+      const parts = address.formattedAddress.split(',').map((part) => part.trim()).filter(Boolean);
+      this.form.patchValue({
+        street: address.street || parts[0] || '',
+        area: parts[1] || address.city || 'Lagos',
+        city: address.city || address.state || 'Lagos',
+      });
+    } catch (err: unknown) {
+      this.errorMessage.set(formatApiErrorMessage(err, 'Unable to resolve this map point. You can still enter the address manually.'));
+    }
   }
 
   toggleForm(): void {
@@ -253,6 +305,8 @@ export class SavedAddressesPage {
     if (this.showForm()) {
       this.editingId.set(null);
       this.selectedGeo = {};
+      this.mapLatitude.set(null);
+      this.mapLongitude.set(null);
       this.form.reset({label: 'Home', city: 'Lagos'});
     }
     this.showForm.set(!this.showForm());
@@ -265,7 +319,11 @@ export class SavedAddressesPage {
       latitude: addr.latitude,
       longitude: addr.longitude,
       formattedAddress: addr.formattedAddress,
+      state: addr.state,
+      country: addr.country,
     };
+    this.mapLatitude.set(addr.latitude ?? null);
+    this.mapLongitude.set(addr.longitude ?? null);
     this.form.setValue({
       label: addr.label,
       street: addr.street,
@@ -274,6 +332,28 @@ export class SavedAddressesPage {
       instructions: addr.instructions,
     });
     this.showForm.set(true);
+  }
+
+  async setDefault(addressId: string): Promise<void> {
+    this.errorMessage.set(null);
+    this.settingDefaultId.set(addressId);
+    try {
+      const result = await this.store.setDefaultAddress(addressId);
+      if (!result.ok) this.errorMessage.set(result.error ?? 'Unable to set the default address.');
+    } finally {
+      this.settingDefaultId.set(null);
+    }
+  }
+
+  async deleteAddress(addressId: string): Promise<void> {
+    this.errorMessage.set(null);
+    this.deletingId.set(addressId);
+    try {
+      const result = await this.store.deleteAddress(addressId);
+      if (!result.ok) this.errorMessage.set(result.error ?? 'Unable to delete this address.');
+    } finally {
+      this.deletingId.set(null);
+    }
   }
 
   async saveAddress(): Promise<void> {
@@ -299,11 +379,13 @@ export class SavedAddressesPage {
           isDefault: existing?.isDefault ?? false,
           latitude: this.selectedGeo.latitude ?? existing?.latitude,
           longitude: this.selectedGeo.longitude ?? existing?.longitude,
+          state: this.selectedGeo.state ?? existing?.state,
+          country: this.selectedGeo.country ?? existing?.country,
           formattedAddress:
             this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
         });
-        if (!res.ok && res.error) {
-          this.errorMessage.set(res.error);
+        if (!res.ok) {
+          this.errorMessage.set(res.error ?? 'Unable to save this address.');
           return;
         }
       } else {
@@ -316,6 +398,8 @@ export class SavedAddressesPage {
           isDefault: false,
           latitude: this.selectedGeo.latitude,
           longitude: this.selectedGeo.longitude,
+          state: this.selectedGeo.state ?? undefined,
+          country: this.selectedGeo.country,
           formattedAddress:
             this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
         });
@@ -326,6 +410,8 @@ export class SavedAddressesPage {
       }
       this.editingId.set(null);
       this.selectedGeo = {};
+      this.mapLatitude.set(null);
+      this.mapLongitude.set(null);
       this.form.reset({label: 'Home', city: 'Lagos'});
       this.showForm.set(false);
     } finally {

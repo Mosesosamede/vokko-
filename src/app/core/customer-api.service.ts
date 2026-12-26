@@ -30,6 +30,7 @@ import {
   GETCustomerBookingsResponse,
   GETCustomerCategoriesResponse,
   GETCustomerLocationsMapConfigResponse,
+  GeocodedLocationResult,
   GETCustomerLocationsReverseResponse,
   GETCustomerLocationsSearchResponse,
   GETCustomerNotificationsResponse,
@@ -117,6 +118,35 @@ export function sanitizeExternalHttpsUrl(raw: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+function normalizeNominatimResult(raw: unknown): GeocodedLocationResult | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const item = raw as Record<string, unknown>;
+  const address = item['address'] && typeof item['address'] === 'object'
+    ? item['address'] as Record<string, unknown>
+    : {};
+  const latitude = Number(item['lat']);
+  const longitude = Number(item['lon']);
+  const formattedAddress = String(item['display_name'] ?? '').trim();
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !formattedAddress) return null;
+  const street = [address['house_number'], address['road']]
+    .filter((part) => typeof part === 'string' && part.trim())
+    .map(String)
+    .join(' ') || null;
+  const city = String(address['city'] ?? address['town'] ?? address['village'] ?? address['municipality'] ?? '').trim() || null;
+  return {
+    formattedAddress,
+    street,
+    city,
+    state: String(address['state'] ?? '').trim() || null,
+    country: String(address['country'] ?? 'Nigeria'),
+    postalCode: String(address['postcode'] ?? '').trim() || null,
+    latitude,
+    longitude,
+    placeId: String(item['place_id'] ?? item['osm_id'] ?? `${latitude},${longitude}`),
+    source: 'nominatim',
+  };
 }
 
 export class CustomerApiError extends Error {
@@ -286,7 +316,7 @@ export function formatApiErrorMessage(err: unknown, fallback = 'Something went w
 export class CustomerApiService {
   private readonly http = inject(HttpClient);
 
-  // Security: Keep Bearer JWT & refresh token strictly in memory (never localStorage/sessionStorage).
+  // Keep bearer credentials in memory only; never persist passwords, tokens, service-role keys or payment credentials.
   private readonly _accessToken = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
   readonly expiresAt = signal<string | null>(null);
@@ -298,19 +328,12 @@ export class CustomerApiService {
   private refreshInFlight: Promise<boolean> | null = null;
 
   constructor() {
+    // Remove legacy persisted bearer tokens. A secure HttpOnly-cookie session
+    // bridge is required before authenticated sessions can safely survive reloads.
     try {
-      const raw = localStorage.getItem('blimi_customer_session_v1');
-      if (raw) {
-        const session = JSON.parse(raw) as POSTCustomerAuthLoginResponse;
-        if (session && session.accessToken) {
-          this._accessToken.set(session.accessToken);
-          this._refreshToken.set(session.refreshToken);
-          this.expiresAt.set(session.expiresAt);
-          this.authUser.set(session.user);
-        }
-      }
+      localStorage.removeItem('blimi_customer_session_v1');
     } catch {
-      // ignore
+      // Storage may be unavailable in restricted browser contexts.
     }
   }
 
@@ -320,11 +343,6 @@ export class CustomerApiService {
     this.expiresAt.set(session.expiresAt);
     this.authUser.set(session.user);
     this.lastError.set(null);
-    try {
-      localStorage.setItem('blimi_customer_session_v1', JSON.stringify(session));
-    } catch {
-      // ignore
-    }
   }
 
   clearSession(): void {
@@ -335,7 +353,7 @@ export class CustomerApiService {
     try {
       localStorage.removeItem('blimi_customer_session_v1');
     } catch {
-      // ignore
+      // Storage may be unavailable in restricted browser contexts.
     }
   }
 
@@ -378,8 +396,8 @@ export class CustomerApiService {
     const withAuth = options?.auth ?? true;
     const retryOn401 = options?.retryOn401 ?? true;
     const isSafeGet = method === 'GET' || options?.retrySafe === true;
-    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
-    const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
+    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 2 : 0);
+    const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 20000 : 45000);
     const headers = this.buildHeaders(withAuth);
     const params = this.toHttpParams(options?.query);
     const url = resolveVokkoApiUrl(path);
@@ -426,7 +444,7 @@ export class CustomerApiService {
         apiErr.statusCode === 503 ||
         apiErr.statusCode === 504;
       if (isSafeGet && retriesLeft > 0 && isTransient) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        await new Promise((resolve) => setTimeout(resolve, retriesLeft >= 2 ? 500 : 1000));
         return this.request<T>(method, path, {...options, retriesLeft: retriesLeft - 1});
       }
       this.lastError.set(apiErr);
@@ -874,22 +892,32 @@ export class CustomerApiService {
   }
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
+    const accessToken = this._accessToken();
+    const refreshToken = this._refreshToken();
+
+    // End the local session immediately so route guards cannot reopen protected screens
+    // while the best-effort server-side revocation request is in flight.
+    this.clearSession();
+    if (!accessToken && !refreshToken) return {loggedOut: true};
+
+    const headers = new HttpHeaders({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(accessToken ? {Authorization: `Bearer ${accessToken}`} : {}),
+    });
     try {
-      const refreshToken = this._refreshToken();
-      await this.callAuth<unknown>(
-        'logout',
-        {
-          action: 'logout',
-          ...(refreshToken ? {refresh_token: refreshToken} : {}),
-        },
-        true,
+      await firstValueFrom(
+        this.http.post<unknown>(
+          resolveVokkoApiUrl('/auth'),
+          {action: 'logout', ...(refreshToken ? {refresh_token: refreshToken} : {})},
+          {headers},
+        ).pipe(timeout(8000)),
       );
-      return {loggedOut: true};
     } catch {
-      return {loggedOut: true};
-    } finally {
-      this.clearSession();
+      // Local logout remains complete even when the device is offline.
+      this.lastError.set('Signed out on this device. Server-side revocation could not be confirmed.');
     }
+    return {loggedOut: true};
   }
 
   async me(): Promise<GETCustomerAuthMeResponse> {
@@ -955,44 +983,105 @@ export class CustomerApiService {
     return data as PATCHCustomerProfileResponse;
   }
 
-  listAddresses(): Promise<GETCustomerAddressesResponse> {
-    return this.callLocation<GETCustomerAddressesResponse>('list_addresses', {});
+  async listAddresses(): Promise<GETCustomerAddressesResponse> {
+    const raw = await this.callLocation<unknown>('list_addresses', {});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const rows = Array.isArray(payload['addresses']) ? payload['addresses'] : [];
+    return rows as GETCustomerAddressesResponse;
   }
 
-  createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
-    return this.callLocation<POSTCustomerAddressesResponse>('save_address', dto);
+  async createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
+    const raw = await this.callLocation<unknown>('save_address', {
+      label: dto.label,
+      address_line: dto.formattedAddress || [dto.street, dto.city].filter(Boolean).join(', '),
+      city: dto.city,
+      state: dto.state,
+      country: dto.country ?? 'Nigeria',
+      latitude: dto.latitude ?? null,
+      longitude: dto.longitude ?? null,
+      landmark: dto.landmark ?? dto.deliveryInstructions,
+      recipient_name: dto.recipientName,
+      recipient_phone: dto.recipientPhone,
+      is_default: dto.isDefault === true,
+    });
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    return (payload['address'] ?? raw) as POSTCustomerAddressesResponse;
   }
 
-  updateAddress(
+  async updateAddress(
     addressId: string,
     dto: UpdateAddressDto,
   ): Promise<PATCHCustomerAddressesAddressIdResponse> {
-    return this.callLocation<PATCHCustomerAddressesAddressIdResponse>('update_address', {
-      address_id: addressId,
-      ...dto,
+    const body: Record<string, unknown> = {address_id: addressId};
+    if (dto.label !== undefined) body['label'] = dto.label;
+    if (dto.formattedAddress !== undefined || dto.street !== undefined) {
+      body['address_line'] = dto.formattedAddress ?? [dto.street, dto.city].filter(Boolean).join(', ');
+    }
+    for (const [source, target] of [
+      ['city', 'city'], ['state', 'state'], ['country', 'country'],
+      ['latitude', 'latitude'], ['longitude', 'longitude'], ['isDefault', 'is_default'],
+    ] as const) {
+      if (dto[source] !== undefined) body[target] = dto[source];
+    }
+    const landmark = dto.landmark ?? dto.deliveryInstructions;
+    if (landmark !== undefined) body['landmark'] = landmark;
+    const raw = await this.callLocation<unknown>('update_address', body);
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    return (payload['address'] ?? raw) as PATCHCustomerAddressesAddressIdResponse;
+  }
+
+  async setDefaultAddress(addressId: string): Promise<PATCHCustomerAddressesAddressIdResponse> {
+    const raw = await this.callLocation<unknown>('set_default_address', {address_id: addressId});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    return (payload['address'] ?? raw) as PATCHCustomerAddressesAddressIdResponse;
+  }
+
+  async deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
+    const raw = await this.callLocation<unknown>('delete_address', {address_id: addressId});
+    return {deleted: Boolean((raw as Record<string, unknown> | null)?.['success']), addressId};
+  }
+
+  saveCurrentLocation(input: {
+    latitude: number;
+    longitude: number;
+    accuracyM?: number;
+    capturedAt?: string;
+    source?: 'device_gps' | 'manual_pin';
+  }): Promise<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string}}> {
+    return this.callLocation<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string}}>('save_current_location', {
+      latitude: input.latitude,
+      longitude: input.longitude,
+      accuracy_m: input.accuracyM ?? null,
+      captured_at: input.capturedAt ?? new Date().toISOString(),
+      source: input.source ?? 'device_gps',
     });
   }
 
-  deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
-    return this.callLocation<DELETECustomerAddressesAddressIdResponse>('delete_address', {
-      address_id: addressId,
-    });
+  async getCurrentLocation(): Promise<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string} | null}> {
+    return this.callLocation<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string} | null}>('get_current_location', {});
   }
 
   getBookingHistory(): Promise<GETCustomerProfileBookingHistoryResponse> {
     return this.callFoundation<GETCustomerProfileBookingHistoryResponse>('booking_history', {});
   }
 
-  searchLocations(query: {
+  async searchLocations(query: {
     q: string;
     limit?: number;
     countryCodes?: string;
   }): Promise<GETCustomerLocationsSearchResponse> {
-    return this.callLocation<GETCustomerLocationsSearchResponse>('geocode_address', {address: query.q});
+    const raw = await this.callLocation<unknown>('geocode_address', {address: query.q});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const result = normalizeNominatimResult(payload['result']);
+    return result ? [result] : [];
   }
 
-  reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
-    return this.callLocation<GETCustomerLocationsReverseResponse>('geocode_address', {latitude: lat, longitude: lon});
+  async reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
+    const raw = await this.callLocation<unknown>('geocode_address', {latitude: lat, longitude: lon});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const result = normalizeNominatimResult(payload['result']);
+    if (!result) throw new Error('No address could be resolved for the selected coordinates.');
+    return result;
   }
 
   getMapConfig(): Promise<GETCustomerLocationsMapConfigResponse> {
@@ -1306,11 +1395,15 @@ export class CustomerApiService {
       fileSizeBytes: file.size,
     });
     const uploadTarget = signed.signedUploadUrl || signed.uploadEndpoint;
-    if (uploadTarget) {
-      const formData = new FormData();
-      formData.append('fileId', signed.fileId);
-      formData.append('file', file);
-      await fetch(uploadTarget, {method: 'POST', body: formData}).catch(() => undefined);
+    if (!uploadTarget) {
+      throw new Error('Profile image upload is not available from the current customer backend.');
+    }
+    const formData = new FormData();
+    formData.append('fileId', signed.fileId);
+    formData.append('file', file);
+    const response = await fetch(uploadTarget, {method: 'POST', body: formData});
+    if (!response.ok) {
+      throw new Error('The image upload failed. Please try again.');
     }
     return signed;
   }
