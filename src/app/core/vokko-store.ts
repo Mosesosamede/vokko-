@@ -731,8 +731,8 @@ export class VokkoStore {
         phone: cleanPhone,
         initials: initials || 'VK',
       }));
-      this.isAuthenticated.set(true);
-      this.persist();
+      this.isAuthenticated.set(this.customerApi.hasLiveSession());
+      if (this.customerApi.hasLiveSession()) this.persist();
 
       return {
         ok: true,
@@ -771,7 +771,8 @@ export class VokkoStore {
     email: string,
   ): Promise<{ok: boolean; message?: string; error?: string}> {
     try {
-      const res = await this.customerApi.forgotPassword({email});
+      const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+      const res = await this.customerApi.forgotPassword({email, redirectTo});
       return {
         ok: true,
         message: res.message || 'Password reset instructions have been sent to your email.',
