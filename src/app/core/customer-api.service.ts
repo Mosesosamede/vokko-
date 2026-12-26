@@ -30,6 +30,7 @@ import {
   GETCustomerBookingsResponse,
   GETCustomerCategoriesResponse,
   GETCustomerLocationsMapConfigResponse,
+  GeocodedLocationResult,
   GETCustomerLocationsReverseResponse,
   GETCustomerLocationsSearchResponse,
   GETCustomerNotificationsResponse,
@@ -117,6 +118,35 @@ export function sanitizeExternalHttpsUrl(raw: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+function normalizeNominatimResult(raw: unknown): GeocodedLocationResult | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const item = raw as Record<string, unknown>;
+  const address = item['address'] && typeof item['address'] === 'object'
+    ? item['address'] as Record<string, unknown>
+    : {};
+  const latitude = Number(item['lat']);
+  const longitude = Number(item['lon']);
+  const formattedAddress = String(item['display_name'] ?? '').trim();
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !formattedAddress) return null;
+  const street = [address['house_number'], address['road']]
+    .filter((part) => typeof part === 'string' && part.trim())
+    .map(String)
+    .join(' ') || null;
+  const city = String(address['city'] ?? address['town'] ?? address['village'] ?? address['municipality'] ?? '').trim() || null;
+  return {
+    formattedAddress,
+    street,
+    city,
+    state: String(address['state'] ?? '').trim() || null,
+    country: String(address['country'] ?? 'Nigeria'),
+    postalCode: String(address['postcode'] ?? '').trim() || null,
+    latitude,
+    longitude,
+    placeId: String(item['place_id'] ?? item['osm_id'] ?? `${latitude},${longitude}`),
+    source: 'nominatim',
+  };
 }
 
 export class CustomerApiError extends Error {
@@ -955,44 +985,105 @@ export class CustomerApiService {
     return data as PATCHCustomerProfileResponse;
   }
 
-  listAddresses(): Promise<GETCustomerAddressesResponse> {
-    return this.callLocation<GETCustomerAddressesResponse>('list_addresses', {});
+  async listAddresses(): Promise<GETCustomerAddressesResponse> {
+    const raw = await this.callLocation<unknown>('list_addresses', {});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const rows = Array.isArray(payload['addresses']) ? payload['addresses'] : [];
+    return rows as GETCustomerAddressesResponse;
   }
 
-  createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
-    return this.callLocation<POSTCustomerAddressesResponse>('save_address', dto);
+  async createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
+    const raw = await this.callLocation<unknown>('save_address', {
+      label: dto.label,
+      address_line: dto.formattedAddress || [dto.street, dto.city].filter(Boolean).join(', '),
+      city: dto.city,
+      state: dto.state,
+      country: dto.country ?? 'Nigeria',
+      latitude: dto.latitude ?? null,
+      longitude: dto.longitude ?? null,
+      landmark: dto.landmark ?? dto.deliveryInstructions,
+      recipient_name: dto.recipientName,
+      recipient_phone: dto.recipientPhone,
+      is_default: dto.isDefault === true,
+    });
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    return (payload['address'] ?? raw) as POSTCustomerAddressesResponse;
   }
 
-  updateAddress(
+  async updateAddress(
     addressId: string,
     dto: UpdateAddressDto,
   ): Promise<PATCHCustomerAddressesAddressIdResponse> {
-    return this.callLocation<PATCHCustomerAddressesAddressIdResponse>('update_address', {
-      address_id: addressId,
-      ...dto,
+    const body: Record<string, unknown> = {address_id: addressId};
+    if (dto.label !== undefined) body['label'] = dto.label;
+    if (dto.formattedAddress !== undefined || dto.street !== undefined) {
+      body['address_line'] = dto.formattedAddress ?? [dto.street, dto.city].filter(Boolean).join(', ');
+    }
+    for (const [source, target] of [
+      ['city', 'city'], ['state', 'state'], ['country', 'country'],
+      ['latitude', 'latitude'], ['longitude', 'longitude'], ['isDefault', 'is_default'],
+    ] as const) {
+      if (dto[source] !== undefined) body[target] = dto[source];
+    }
+    const landmark = dto.landmark ?? dto.deliveryInstructions;
+    if (landmark !== undefined) body['landmark'] = landmark;
+    const raw = await this.callLocation<unknown>('update_address', body);
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    return (payload['address'] ?? raw) as PATCHCustomerAddressesAddressIdResponse;
+  }
+
+  async setDefaultAddress(addressId: string): Promise<PATCHCustomerAddressesAddressIdResponse> {
+    const raw = await this.callLocation<unknown>('set_default_address', {address_id: addressId});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    return (payload['address'] ?? raw) as PATCHCustomerAddressesAddressIdResponse;
+  }
+
+  async deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
+    const raw = await this.callLocation<unknown>('delete_address', {address_id: addressId});
+    return {deleted: Boolean((raw as Record<string, unknown> | null)?.['success']), addressId};
+  }
+
+  saveCurrentLocation(input: {
+    latitude: number;
+    longitude: number;
+    accuracyM?: number;
+    capturedAt?: string;
+    source?: 'device_gps' | 'manual_pin';
+  }): Promise<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string}}> {
+    return this.callLocation('save_current_location', {
+      latitude: input.latitude,
+      longitude: input.longitude,
+      accuracy_m: input.accuracyM ?? null,
+      captured_at: input.capturedAt ?? new Date().toISOString(),
+      source: input.source ?? 'device_gps',
     });
   }
 
-  deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
-    return this.callLocation<DELETECustomerAddressesAddressIdResponse>('delete_address', {
-      address_id: addressId,
-    });
+  async getCurrentLocation(): Promise<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string} | null}> {
+    return this.callLocation('get_current_location', {});
   }
 
   getBookingHistory(): Promise<GETCustomerProfileBookingHistoryResponse> {
     return this.callFoundation<GETCustomerProfileBookingHistoryResponse>('booking_history', {});
   }
 
-  searchLocations(query: {
+  async searchLocations(query: {
     q: string;
     limit?: number;
     countryCodes?: string;
   }): Promise<GETCustomerLocationsSearchResponse> {
-    return this.callLocation<GETCustomerLocationsSearchResponse>('geocode_address', {address: query.q});
+    const raw = await this.callLocation<unknown>('geocode_address', {address: query.q});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const result = normalizeNominatimResult(payload['result']);
+    return result ? [result] : [];
   }
 
-  reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
-    return this.callLocation<GETCustomerLocationsReverseResponse>('geocode_address', {latitude: lat, longitude: lon});
+  async reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
+    const raw = await this.callLocation<unknown>('geocode_address', {latitude: lat, longitude: lon});
+    const payload = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const result = normalizeNominatimResult(payload['result']);
+    if (!result) throw new Error('No address could be resolved for the selected coordinates.');
+    return result;
   }
 
   getMapConfig(): Promise<GETCustomerLocationsMapConfigResponse> {
@@ -1306,11 +1397,15 @@ export class CustomerApiService {
       fileSizeBytes: file.size,
     });
     const uploadTarget = signed.signedUploadUrl || signed.uploadEndpoint;
-    if (uploadTarget) {
-      const formData = new FormData();
-      formData.append('fileId', signed.fileId);
-      formData.append('file', file);
-      await fetch(uploadTarget, {method: 'POST', body: formData}).catch(() => undefined);
+    if (!uploadTarget) {
+      throw new Error('Profile image upload is not available from the current customer backend.');
+    }
+    const formData = new FormData();
+    formData.append('fileId', signed.fileId);
+    formData.append('file', file);
+    const response = await fetch(uploadTarget, {method: 'POST', body: formData});
+    if (!response.ok) {
+      throw new Error('The image upload failed. Please try again.');
     }
     return signed;
   }
