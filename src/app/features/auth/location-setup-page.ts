@@ -6,11 +6,12 @@ import {GeocodedLocationResult} from '../../core/customer-api.models';
 import {formatApiErrorMessage} from '../../core/customer-api.service';
 import {VokkoStore} from '../../core/vokko-store';
 import {VokkoHeader} from '../../shared/vokko-header';
+import {LeafletLocationMap, SelectedMapPoint} from '../../shared/leaflet-location-map';
 
 @Component({
   selector: 'app-location-setup-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, VokkoHeader],
+  imports: [ReactiveFormsModule, MatIconModule, VokkoHeader, LeafletLocationMap],
   template: `
     <div class="min-h-screen bg-[#FAFAF7] flex flex-col">
       <app-vokko-header title="Service location" [showBack]="true" backRoute="/" />
@@ -80,6 +81,15 @@ import {VokkoHeader} from '../../shared/vokko-header';
             {{ geoMessage() }}
           </p>
         }
+
+        <section class="space-y-2">
+          <h3 class="text-[14px] font-semibold text-[#111113]">Pin your exact location</h3>
+          <app-leaflet-location-map
+            [latitude]="mapLatitude()"
+            [longitude]="mapLongitude()"
+            (locationSelected)="selectMapLocation($event)"
+          />
+        </section>
 
         @if (errorMessage()) {
           <div class="p-3 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px]">
@@ -224,6 +234,8 @@ export class LocationSetupPage {
   readonly errorMessage = signal<string | null>(null);
   readonly showManual = signal(false);
   readonly liveLocations = signal<GeocodedLocationResult[]>([]);
+  readonly mapLatitude = signal<number | null>(null);
+  readonly mapLongitude = signal<number | null>(null);
 
   private detectedCoords: {latitude: number; longitude: number; formattedAddress?: string} | null = null;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -298,6 +310,8 @@ export class LocationSetupPage {
       const parts = loc.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
       const street = loc.street || parts[0] || loc.formattedAddress;
       const area = parts[1] || loc.city || loc.state || 'Lagos';
+      this.mapLatitude.set(loc.latitude);
+      this.mapLongitude.set(loc.longitude);
       const city = loc.city || loc.state || 'Lagos';
       const res = await this.store.addAddressWithCustomerApi({
         label: 'Home',
@@ -310,8 +324,9 @@ export class LocationSetupPage {
         latitude: loc.latitude,
         longitude: loc.longitude,
       });
-      if (!res.ok && res.error) {
-        this.errorMessage.set(res.error);
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Unable to save this location.');
+        return;
       }
       this.selectedId.set(res.address.id);
       this.liveLocations.set([]);
@@ -320,6 +335,36 @@ export class LocationSetupPage {
       this.geoMessage.set(`Selected ${loc.formattedAddress}`);
     } finally {
       this.savingAddress.set(false);
+    }
+  }
+
+  async selectMapLocation(point: SelectedMapPoint): Promise<void> {
+    this.errorMessage.set(null);
+    this.mapLatitude.set(point.latitude);
+    this.mapLongitude.set(point.longitude);
+    this.detectedCoords = {latitude: point.latitude, longitude: point.longitude};
+    this.detecting.set(true);
+    try {
+      await this.store.customerApi.saveCurrentLocation({
+        latitude: point.latitude,
+        longitude: point.longitude,
+        source: 'manual_pin',
+      });
+      const address = await this.store.customerApi.reverseGeocode(point.latitude, point.longitude);
+      this.detectedCoords = {latitude: point.latitude, longitude: point.longitude, formattedAddress: address.formattedAddress};
+      const parts = address.formattedAddress.split(',').map((part) => part.trim()).filter(Boolean);
+      this.manualForm.patchValue({
+        street: address.street || parts[0] || '',
+        area: parts[1] || address.city || 'Lagos',
+        city: address.city || address.state || 'Lagos',
+      });
+      this.geoMessage.set(`Selected ${address.formattedAddress}. Review and save below.`);
+      this.showManual.set(true);
+    } catch (err: unknown) {
+      this.errorMessage.set(formatApiErrorMessage(err, 'Unable to resolve this map point. Try again or enter the address manually.'));
+      this.showManual.set(true);
+    } finally {
+      this.detecting.set(false);
     }
   }
 
@@ -352,6 +397,8 @@ export class LocationSetupPage {
   private async handleDetectedCoords(lat: number, lon: number, accuracy?: number, capturedAt?: number): Promise<void> {
     // Keep the device coordinates as the source of truth; reverse geocoding only supplies address text.
     this.detectedCoords = {latitude: lat, longitude: lon};
+    this.mapLatitude.set(lat);
+    this.mapLongitude.set(lon);
     if (this.store.customerApi.hasLiveSession()) {
       try {
         await this.store.customerApi.saveCurrentLocation({
@@ -412,8 +459,8 @@ export class LocationSetupPage {
         longitude: this.detectedCoords?.longitude,
         formattedAddress: this.detectedCoords?.formattedAddress,
       });
-      if (!res.ok && res.error) {
-        this.errorMessage.set(res.error);
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Unable to save this address.');
         return;
       }
       this.selectedId.set(res.address.id);
