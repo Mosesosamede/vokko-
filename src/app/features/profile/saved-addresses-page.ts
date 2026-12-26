@@ -59,18 +59,20 @@ import {LeafletLocationMap, SelectedMapPoint} from '../../shared/leaflet-locatio
                 >
                   Edit
                 </button>
-                @if (store.addresses().length > 1) {
-                  <button
-                    type="button"
-                    (click)="deleteAddress(addr.id)"
-                    [disabled]="deletingId() === addr.id"
-                    class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg disabled:opacity-50"
-                  >
-                    {{ deletingId() === addr.id ? 'Deleting...' : 'Delete' }}
-                  </button>
-                }
+                <button
+                  type="button"
+                  (click)="deleteAddress(addr.id)"
+                  [disabled]="deletingId() === addr.id"
+                  class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg disabled:opacity-50"
+                >
+                  {{ deletingId() === addr.id ? 'Deleting...' : 'Delete' }}
+                </button>
               </div>
             </article>
+          } @empty {
+            <p class="text-[13px] text-[#5E5E64] bg-white border border-[#E6E6DF] rounded-[14px] p-4">
+              No saved addresses yet. Add one below to make future bookings faster.
+            </p>
           }
         </div>
 
