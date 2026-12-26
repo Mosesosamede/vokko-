@@ -231,7 +231,9 @@ export interface CustomerAddressRow extends AppwriteRow {
   label?: string;
   formatted_address?: string;
   formattedAddress?: string;
+  address_line?: string;
   street?: string;
+  area?: string;
   city?: string;
   state?: string;
   country?: string;
@@ -241,6 +243,11 @@ export interface CustomerAddressRow extends AppwriteRow {
   landmark?: string;
   delivery_instructions?: string;
   deliveryInstructions?: string;
+  recipient_name?: string;
+  recipient_phone?: string;
+  state_id?: string | null;
+  lga_id?: string | null;
+  community_id?: string | null;
   location_verification_status?: LocationVerificationStatus;
   is_default?: boolean;
   isDefault?: boolean;
@@ -282,10 +289,15 @@ export interface CreateAddressDto {
   state?: string;
   country?: string;
   postalCode?: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   landmark?: string;
   deliveryInstructions?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  stateId?: string;
+  lgaId?: string;
+  communityId?: string;
   locationVerificationStatus?: LocationVerificationStatus;
   isDefault?: boolean;
 }
