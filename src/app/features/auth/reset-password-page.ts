@@ -187,7 +187,7 @@ export class ResetPasswordPage implements OnInit {
 
   readonly form = new FormGroup(
     {
-      newPassword: new FormControl('', [Validators.required, Validators.minLength(6)]),
+      newPassword: new FormControl('', [Validators.required, Validators.minLength(8)]),
       confirmPassword: new FormControl('', [Validators.required]),
     },
     {validators: [passwordMatchValidator]},
@@ -195,9 +195,13 @@ export class ResetPasswordPage implements OnInit {
 
   ngOnInit(): void {
     // If the reset link provided an access_token or token in query or hash fragment
+    const hash = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '';
+    const hashParams = new URLSearchParams(hash);
+    const recoveryType = hashParams.get('type');
     const token =
       this.route.snapshot.queryParamMap.get('access_token') ||
-      this.route.snapshot.queryParamMap.get('token');
+      this.route.snapshot.queryParamMap.get('token') ||
+      (recoveryType === 'recovery' ? hashParams.get('access_token') : null);
     if (token && !this.store.customerApi.hasLiveSession()) {
       // Store temporary access token to allow reset_password action call
       this.store.customerApi.setSession({
@@ -230,6 +234,11 @@ export class ResetPasswordPage implements OnInit {
       if (!res.ok) {
         this.errorMessage.set(res.error ?? 'Unable to reset password. Please request a new link.');
         return;
+      }
+      this.store.customerApi.clearSession();
+      this.store.isAuthenticated.set(false);
+      if (typeof window !== 'undefined' && window.location.hash) {
+        window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
       }
       this.completed.set(true);
     } finally {
