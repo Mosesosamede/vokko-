@@ -19,7 +19,7 @@ The seven-phase customer PRD remains authoritative. No database migrations, Edge
 - Location API response mapping now matches the deployed `location` function response envelope.
 - Address create, update, default selection, and deletion now wait for backend confirmation before changing the displayed saved-address state.
 - Address payloads now use the deployed snake_case fields, including `address_line`, `latitude`, `longitude`, `is_default`, and `landmark`.
-- Current GPS coordinates are saved through `save_current_location`. Reverse geocoding supplies address text only; it no longer replaces the original device coordinates.
+- Current GPS coordinates are saved through `save_current_location`. Reverse geocoding supplies address text only; it no longer replaces the original device coordinates. The selected saved address is restored from the persisted booking draft after refresh.
 - Manual pin selection, GPS detection, Nominatim search, and reverse geocoding are connected to the location service.
 - Added a real Leaflet/OpenStreetMap map picker with draggable marker and map-tap coordinate selection.
 - Address state and country values are retained when they are returned by geocoding or the database.
