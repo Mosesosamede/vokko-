@@ -904,22 +904,32 @@ export class CustomerApiService {
   }
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
+    const accessToken = this._accessToken();
+    const refreshToken = this._refreshToken();
+
+    // End the local session immediately so route guards cannot reopen protected screens
+    // while the best-effort server-side revocation request is in flight.
+    this.clearSession();
+    if (!accessToken && !refreshToken) return {loggedOut: true};
+
+    const headers = new HttpHeaders({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(accessToken ? {Authorization: `Bearer ${accessToken}`} : {}),
+    });
     try {
-      const refreshToken = this._refreshToken();
-      await this.callAuth<unknown>(
-        'logout',
-        {
-          action: 'logout',
-          ...(refreshToken ? {refresh_token: refreshToken} : {}),
-        },
-        true,
+      await firstValueFrom(
+        this.http.post<unknown>(
+          resolveVokkoApiUrl('/auth'),
+          {action: 'logout', ...(refreshToken ? {refresh_token: refreshToken} : {})},
+          {headers},
+        ).pipe(timeout(8000)),
       );
-      return {loggedOut: true};
     } catch {
-      return {loggedOut: true};
-    } finally {
-      this.clearSession();
+      // Local logout remains complete even when the device is offline.
+      this.lastError.set('Signed out on this device. Server-side revocation could not be confirmed.');
     }
+    return {loggedOut: true};
   }
 
   async me(): Promise<GETCustomerAuthMeResponse> {
