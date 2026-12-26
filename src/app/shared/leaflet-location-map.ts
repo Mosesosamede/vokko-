@@ -8,6 +8,7 @@ import {
   OnDestroy,
   SimpleChanges,
   input,
+  inject,
   output,
   signal,
   viewChild,
