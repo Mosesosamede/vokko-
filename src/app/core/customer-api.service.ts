@@ -316,7 +316,7 @@ export function formatApiErrorMessage(err: unknown, fallback = 'Something went w
 export class CustomerApiService {
   private readonly http = inject(HttpClient);
 
-  // Security: Keep Bearer JWT & refresh token strictly in memory (never localStorage/sessionStorage).
+  // Persist only the Supabase Auth session pair so refresh/reopen can restore the session. Never persist passwords, service-role keys or payment credentials.
   private readonly _accessToken = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
   readonly expiresAt = signal<string | null>(null);
@@ -408,8 +408,8 @@ export class CustomerApiService {
     const withAuth = options?.auth ?? true;
     const retryOn401 = options?.retryOn401 ?? true;
     const isSafeGet = method === 'GET' || options?.retrySafe === true;
-    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
-    const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
+    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 2 : 0);
+    const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 20000 : 45000);
     const headers = this.buildHeaders(withAuth);
     const params = this.toHttpParams(options?.query);
     const url = resolveVokkoApiUrl(path);
@@ -456,7 +456,7 @@ export class CustomerApiService {
         apiErr.statusCode === 503 ||
         apiErr.statusCode === 504;
       if (isSafeGet && retriesLeft > 0 && isTransient) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        await new Promise((resolve) => setTimeout(resolve, retriesLeft >= 2 ? 500 : 1000));
         return this.request<T>(method, path, {...options, retriesLeft: retriesLeft - 1});
       }
       this.lastError.set(apiErr);
@@ -1050,7 +1050,7 @@ export class CustomerApiService {
     capturedAt?: string;
     source?: 'device_gps' | 'manual_pin';
   }): Promise<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string}}> {
-    return this.callLocation('save_current_location', {
+    return this.callLocation<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string}}>('save_current_location', {
       latitude: input.latitude,
       longitude: input.longitude,
       accuracy_m: input.accuracyM ?? null,
@@ -1060,7 +1060,7 @@ export class CustomerApiService {
   }
 
   async getCurrentLocation(): Promise<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string} | null}> {
-    return this.callLocation('get_current_location', {});
+    return this.callLocation<{location: {latitude: number; longitude: number; accuracy_m?: number | null; source?: string; captured_at?: string} | null}>('get_current_location', {});
   }
 
   getBookingHistory(): Promise<GETCustomerProfileBookingHistoryResponse> {
