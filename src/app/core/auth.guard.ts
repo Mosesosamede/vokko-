@@ -5,7 +5,7 @@ import {VokkoStore} from './vokko-store';
 export const authGuard: CanActivateFn = () => {
   const store = inject(VokkoStore);
   const router = inject(Router);
-  if (store.customerApi.hasLiveSession() || store.isAuthenticated()) {
+  if (store.customerApi.hasLiveSession()) {
     if (!store.isAuthenticated() && store.customerApi.hasLiveSession()) {
       store.isAuthenticated.set(true);
       void store.syncCustomerSessionData();
@@ -18,7 +18,7 @@ export const authGuard: CanActivateFn = () => {
 export const guestGuard: CanActivateFn = () => {
   const store = inject(VokkoStore);
   const router = inject(Router);
-  if (store.customerApi.hasLiveSession() || store.isAuthenticated()) {
+  if (store.customerApi.hasLiveSession()) {
     return router.createUrlTree(['/']);
   }
   return true;
