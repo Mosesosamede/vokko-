@@ -3826,9 +3826,8 @@ export class VokkoStore {
   async updateProfileWithCustomerApi(
     patch: Partial<CustomerProfile>,
   ): Promise<{ok: boolean; error?: string}> {
-    this.updateProfile(patch);
     if (!this.customerApi.hasLiveSession()) {
-      return {ok: true};
+      return {ok: false, error: 'Your session has expired. Sign in again before updating your profile.'};
     }
     const current = this.profile();
     const firstName = (patch.firstName ?? current.firstName ?? '').trim();
@@ -3849,6 +3848,7 @@ export class VokkoStore {
     };
     try {
       await this.customerApi.updateProfile(dto);
+      this.updateProfile(patch);
       return {ok: true};
     } catch (err: unknown) {
       return {ok: false, error: formatApiErrorMessage(err, 'Unable to update profile.')};
