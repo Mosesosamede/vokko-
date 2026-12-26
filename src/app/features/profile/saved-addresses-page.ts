@@ -214,7 +214,7 @@ export class SavedAddressesPage {
   readonly mapLatitude = signal<number | null>(null);
   readonly mapLongitude = signal<number | null>(null);
 
-  private selectedGeo: {latitude?: number; longitude?: number; formattedAddress?: string} = {};
+  private selectedGeo: {latitude?: number; longitude?: number; formattedAddress?: string; state?: string | null; country?: string} = {};
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly form = new FormGroup({
@@ -259,6 +259,8 @@ export class SavedAddressesPage {
       latitude: loc.latitude,
       longitude: loc.longitude,
       formattedAddress: loc.formattedAddress,
+      state: loc.state,
+      country: loc.country,
     };
     this.mapLatitude.set(loc.latitude);
     this.mapLongitude.set(loc.longitude);
@@ -282,6 +284,8 @@ export class SavedAddressesPage {
         latitude: point.latitude,
         longitude: point.longitude,
         formattedAddress: address.formattedAddress,
+        state: address.state,
+        country: address.country,
       };
       const parts = address.formattedAddress.split(',').map((part) => part.trim()).filter(Boolean);
       this.form.patchValue({
@@ -313,6 +317,8 @@ export class SavedAddressesPage {
       latitude: addr.latitude,
       longitude: addr.longitude,
       formattedAddress: addr.formattedAddress,
+      state: addr.state,
+      country: addr.country,
     };
     this.mapLatitude.set(addr.latitude ?? null);
     this.mapLongitude.set(addr.longitude ?? null);
@@ -371,6 +377,8 @@ export class SavedAddressesPage {
           isDefault: existing?.isDefault ?? false,
           latitude: this.selectedGeo.latitude ?? existing?.latitude,
           longitude: this.selectedGeo.longitude ?? existing?.longitude,
+          state: this.selectedGeo.state ?? existing?.state,
+          country: this.selectedGeo.country ?? existing?.country,
           formattedAddress:
             this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
         });
@@ -388,6 +396,8 @@ export class SavedAddressesPage {
           isDefault: false,
           latitude: this.selectedGeo.latitude,
           longitude: this.selectedGeo.longitude,
+          state: this.selectedGeo.state ?? undefined,
+          country: this.selectedGeo.country,
           formattedAddress:
             this.selectedGeo.formattedAddress ?? `${v.street}, ${v.area}, ${v.city}`,
         });
