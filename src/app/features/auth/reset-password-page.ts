@@ -195,9 +195,15 @@ export class ResetPasswordPage implements OnInit {
 
   ngOnInit(): void {
     // If the reset link provided an access_token or token in query or hash fragment
+    const hashParams =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.hash.replace(/^#/, ''))
+        : null;
     const token =
       this.route.snapshot.queryParamMap.get('access_token') ||
-      this.route.snapshot.queryParamMap.get('token');
+      this.route.snapshot.queryParamMap.get('token') ||
+      hashParams?.get('access_token') ||
+      hashParams?.get('token');
     if (token && !this.store.customerApi.hasLiveSession()) {
       // Store temporary access token to allow reset_password action call
       this.store.customerApi.setSession({
