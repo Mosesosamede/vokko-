@@ -290,6 +290,11 @@ export class CustomerApiService {
 
   // Supabase Auth owns session persistence, refresh rotation and recovery callbacks.
   private readonly supabase: SupabaseClient;
+  private readonly isSupabaseConfigured = Boolean(
+    environment.supabaseUrl &&
+      environment.supabasePublishableKey &&
+      !environment.supabasePublishableKey.includes('REPLACE_WITH_YOUR_PROJECT_KEY'),
+  );
   private readonly _accessToken = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
   readonly expiresAt = signal<string | null>(null);
@@ -301,15 +306,9 @@ export class CustomerApiService {
   private readonly sessionReady: Promise<void>;
 
   constructor() {
-    if (!environment.supabaseUrl || !environment.supabasePublishableKey) {
-      throw new Error(
-        'Supabase Auth is not configured. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the build environment.',
-      );
-    }
-
     this.supabase = createClient(
-      environment.supabaseUrl,
-      environment.supabasePublishableKey,
+      environment.supabaseUrl || 'https://missing-project.supabase.co',
+      environment.supabasePublishableKey || 'missing-supabase-publishable-key',
       {
         auth: {
           persistSession: true,
@@ -320,18 +319,34 @@ export class CustomerApiService {
       },
     );
 
-    this.supabase.auth.onAuthStateChange((_event, session) => {
-      this.applySupabaseSession(session);
-    });
+    if (this.isSupabaseConfigured) {
+      this.supabase.auth.onAuthStateChange((_event, session) => {
+        this.applySupabaseSession(session);
+      });
+    }
 
-    this.sessionReady = this.supabase.auth
-      .getSession()
-      .then(({data}) => this.applySupabaseSession(data.session))
-      .catch(() => this.applySupabaseSession(null));
+    this.sessionReady = this.isSupabaseConfigured
+      ? this.supabase.auth
+          .getSession()
+          .then(({data}) => this.applySupabaseSession(data.session))
+          .catch(() => this.applySupabaseSession(null))
+      : Promise.resolve();
   }
 
   async initializeSession(): Promise<void> {
     await this.sessionReady;
+  }
+
+  private assertSupabaseConfigured(): void {
+    if (this.isSupabaseConfigured) return;
+    throw new CustomerApiError({
+      success: false,
+      statusCode: 500,
+      errorCode: 'SupabaseNotConfigured',
+      message: 'Supabase Auth is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the VOKKO build environment.',
+      path: '/auth',
+      timestamp: new Date().toISOString(),
+    });
   }
 
   private applySupabaseSession(session: Session | null): void {
@@ -383,6 +398,7 @@ export class CustomerApiService {
   }
 
   async setSessionFromTokens(accessToken: string, refreshToken: string): Promise<void> {
+    this.assertSupabaseConfigured();
     const {data, error} = await this.supabase.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
@@ -492,7 +508,7 @@ export class CustomerApiService {
   }
 
   private async tryRefreshSession(): Promise<boolean> {
-    if (!this._refreshToken()) return false;
+    if (!this.isSupabaseConfigured || !this._refreshToken()) return false;
     if (this.refreshInFlight) return this.refreshInFlight;
 
     this.refreshInFlight = (async () => {
@@ -577,6 +593,7 @@ export class CustomerApiService {
   // Customer Auth (Supabase Auth SDK)
   // ==========================================================================
   async register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
+    this.assertSupabaseConfigured();
     const metadata: Record<string, unknown> = {
       first_name: dto.first_name.trim(),
       last_name: dto.last_name.trim(),
@@ -615,6 +632,7 @@ export class CustomerApiService {
   }
 
   async login(dto: LoginDto): Promise<POSTCustomerAuthLoginResponse> {
+    this.assertSupabaseConfigured();
     const {data, error} = await this.supabase.auth.signInWithPassword({
       email: dto.email.trim(),
       password: dto.password,
@@ -640,6 +658,7 @@ export class CustomerApiService {
   }
 
   async refresh(dto: RefreshSessionDto): Promise<POSTCustomerAuthRefreshResponse> {
+    this.assertSupabaseConfigured();
     const {data, error} = await this.supabase.auth.refreshSession({
       refresh_token: dto.refreshToken,
     });
@@ -663,6 +682,7 @@ export class CustomerApiService {
   }
 
   async verifyEmail(dto: VerifyEmailOtpDto): Promise<POSTCustomerAuthVerifyEmailResponse> {
+    this.assertSupabaseConfigured();
     const {data, error} = await this.supabase.auth.verifyOtp({
       email: dto.email.trim(),
       token: dto.token.trim(),
@@ -680,6 +700,7 @@ export class CustomerApiService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<POSTCustomerAuthForgotPasswordResponse> {
+    this.assertSupabaseConfigured();
     const redirectTo =
       dto.redirectTo ??
       (typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined);
@@ -694,6 +715,7 @@ export class CustomerApiService {
   }
 
   async resetPassword(dto: ResetPasswordDto): Promise<POSTCustomerAuthResetPasswordResponse> {
+    this.assertSupabaseConfigured();
     const {data, error} = await this.supabase.auth.updateUser({password: dto.newPassword});
     if (error) throw this.toAuthError(error);
     if (!data.user) {
@@ -717,6 +739,7 @@ export class CustomerApiService {
   }
 
   async me(): Promise<GETCustomerAuthMeResponse> {
+    this.assertSupabaseConfigured();
     await this.initializeSession();
     const {data, error} = await this.supabase.auth.getUser();
     if (error) throw this.toAuthError(error, '/auth/user');
