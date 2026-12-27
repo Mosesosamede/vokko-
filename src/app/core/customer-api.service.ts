@@ -306,6 +306,15 @@ export class CustomerApiService {
   private readonly sessionReady: Promise<void>;
 
   constructor() {
+    // Discard the previous custom token cache; Supabase Auth now owns the session lifecycle.
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('blimi_customer_session_v1');
+      }
+    } catch {
+      // Browser storage may be unavailable; Supabase handles its own storage fallback.
+    }
+
     this.supabase = createClient(
       environment.supabaseUrl || 'https://missing-project.supabase.co',
       environment.supabasePublishableKey || 'missing-supabase-publishable-key',
