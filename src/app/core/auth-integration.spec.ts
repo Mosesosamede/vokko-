@@ -151,7 +151,6 @@ describe('Supabase customer authentication', () => {
 
   it('signs out of the local Supabase session', async () => {
     vi.spyOn(auth, 'signOut').mockResolvedValue({error: null} as never);
-    await customerApi.login.bind(customerApi);
     // Set the in-memory session through the SDK's supported method.
     vi.spyOn(auth, 'setSession').mockResolvedValue({
       data: {user, session},
