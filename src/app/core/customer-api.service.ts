@@ -732,10 +732,13 @@ export class CustomerApiService {
   }
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
-    const {error} = await this.supabase.auth.signOut({scope: 'local'});
-    this.clearSession();
-    if (error) throw this.toAuthError(error, '/auth/logout');
-    return {loggedOut: true};
+    try {
+      const {error} = await this.supabase.auth.signOut({scope: 'local'});
+      if (error) throw this.toAuthError(error, '/auth/logout');
+      return {loggedOut: true};
+    } finally {
+      this.clearSession();
+    }
   }
 
   async me(): Promise<GETCustomerAuthMeResponse> {
