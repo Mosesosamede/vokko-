@@ -688,7 +688,9 @@ export class CustomerApiService {
     return {
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
-      expiresAt: new Date(data.session.expires_at! * 1000).toISOString(),
+      expiresAt: new Date(
+        (data.session.expires_at ?? Math.floor(Date.now() / 1000) + data.session.expires_in) * 1000,
+      ).toISOString(),
     };
   }
 
