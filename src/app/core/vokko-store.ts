@@ -216,6 +216,12 @@ export class VokkoStore {
     this.restoreTheme();
     this.restoreState();
     this.registerConnectivityListeners();
+    void this.customerApi.initializeSession().then(() => {
+      if (this.customerApi.hasLiveSession()) {
+        this.isAuthenticated.set(true);
+        void this.syncCustomerSessionData();
+      }
+    });
   }
 
   private registerConnectivityListeners(): void {
