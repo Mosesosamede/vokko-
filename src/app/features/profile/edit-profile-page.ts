@@ -206,7 +206,9 @@ export class EditProfilePage {
           }
         })
         .catch(() => {
-          // Keep local data URL preview if storage upload fails
+          this.errorMessage.set('Profile photo upload failed. Check your connection and try again before saving.');
+          this.photoPreview.set(this.store.profile().photoUrl);
+          this.uploadedAvatarUrl.set(undefined);
         })
         .finally(() => {
           this.uploadingPhoto.set(false);
@@ -221,6 +223,10 @@ export class EditProfilePage {
       return;
     }
     const v = this.form.getRawValue();
+    if (this.photoPreview()?.startsWith('data:') && !this.uploadedAvatarUrl()) {
+      this.errorMessage.set('Upload your profile photo successfully before saving.');
+      return;
+    }
     this.saving.set(true);
     try {
       const firstName = (v.firstName ?? '').trim();
