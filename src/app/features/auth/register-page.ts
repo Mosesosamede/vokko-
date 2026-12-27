@@ -406,7 +406,7 @@ function optionalMinLength(min: number) {
           <div>
             <h1 class="text-[22px] font-bold text-[#111113]">Verify your email</h1>
             <p class="text-[14px] text-[#5E5E64] mt-1">
-              Enter the verification code sent to <strong class="text-[#111113]">{{ pendingVerificationEmail() }}</strong>.
+              Check your inbox for a verification email sent to <strong class="text-[#111113]">{{ pendingVerificationEmail() }}</strong>. Open its link to verify. If your email template sends a code, you can enter it below.
             </p>
           </div>
 
