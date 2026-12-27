@@ -41,10 +41,10 @@ function normalizeApiBaseUrl(rawUrl) {
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new Error(`Invalid VOKKO_API_BASE_URL "${trimmed}". Expected an http(s) URL.`);
+    throw new Error(`Invalid URL "${trimmed}". Expected an http(s) URL.`);
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`Invalid VOKKO_API_BASE_URL protocol "${parsed.protocol}". Expected http: or https:.`);
+    throw new Error(`Invalid URL protocol "${parsed.protocol}". Expected http: or https:.`);
   }
   return parsed.origin + (parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, ''));
 }
