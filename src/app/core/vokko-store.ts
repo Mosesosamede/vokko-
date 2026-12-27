@@ -1782,8 +1782,8 @@ export class VokkoStore {
     const coords = this.areaCoords(addr.area);
     const created: SavedAddress = {
       ...addr,
-      latitude: addr.latitude ?? coords.latitude,
-      longitude: addr.longitude ?? coords.longitude,
+      latitude: addr.latitude,
+      longitude: addr.longitude,
       formattedAddress: addr.formattedAddress ?? `${addr.street}, ${addr.area}, ${addr.city}`,
       id: `addr-${Date.now()}`,
     };
@@ -1801,36 +1801,68 @@ export class VokkoStore {
   async addAddressWithCustomerApi(
     addr: Omit<SavedAddress, 'id'>,
   ): Promise<{ok: boolean; address: SavedAddress; error?: string}> {
-    const local = this.addAddress(addr);
+    const formattedAddress =
+      addr.formattedAddress ?? `${addr.street}, ${addr.area}, ${addr.city}`;
     if (!this.customerApi.hasLiveSession()) {
-      return {ok: true, address: local};
+      return {
+        ok: false,
+        address: {...addr, id: 'unsaved'},
+        error: 'Your session is unavailable. Sign in again before saving this address.',
+      };
     }
-    const coords = this.areaCoords(addr.area);
+
+    let latitude = addr.latitude;
+    let longitude = addr.longitude;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      try {
+        const results = await this.customerApi.searchLocations({
+          q: formattedAddress,
+          limit: 1,
+          countryCodes: 'ng',
+        });
+        const match = results[0];
+        if (match && Number.isFinite(match.latitude) && Number.isFinite(match.longitude)) {
+          latitude = match.latitude;
+          longitude = match.longitude;
+        }
+      } catch {
+        // The user can retry address lookup without losing the entered address.
+      }
+    }
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return {
+        ok: false,
+        address: {...addr, id: 'unsaved'},
+        error: 'We could not locate this address. Search for it or use GPS so its exact coordinates can be saved.',
+      };
+    }
+
     const dto: CreateAddressDto = {
       label: addr.label,
-      formattedAddress: addr.formattedAddress ?? `${addr.street}, ${addr.area}, ${addr.city}`,
+      formattedAddress,
       street: addr.street,
       city: addr.city,
       state: 'Lagos State',
       country: 'Nigeria',
-      latitude: addr.latitude ?? coords.latitude,
-      longitude: addr.longitude ?? coords.longitude,
+      latitude: latitude as number,
+      longitude: longitude as number,
       landmark: addr.landmark,
       deliveryInstructions: addr.instructions || undefined,
-      locationVerificationStatus: addr.latitude ? 'geocoded' : 'unverified',
+      locationVerificationStatus: 'geocoded',
       isDefault: addr.isDefault,
     };
     try {
       const created = await this.customerApi.createAddress(dto);
       const mapped = this.mapBackendAddress(created);
-      this.addresses.update((list) => list.map((a) => (a.id === local.id ? mapped : a)));
-      if (mapped.isDefault) {
-        this.activeAddressId.set(mapped.id);
-      }
+      this.addresses.update((list) => [
+        ...(mapped.isDefault ? list.map((a) => ({...a, isDefault: false})) : list),
+        mapped,
+      ]);
+      if (mapped.isDefault) this.activeAddressId.set(mapped.id);
       this.persist();
       return {ok: true, address: mapped};
     } catch (err: unknown) {
-      return {ok: false, address: local, error: formatApiErrorMessage(err)};
+      return {ok: false, address: {...addr, id: 'unsaved'}, error: formatApiErrorMessage(err)};
     }
   }
 
@@ -1850,9 +1882,8 @@ export class VokkoStore {
   async updateAddressWithCustomerApi(
     updated: SavedAddress,
   ): Promise<{ok: boolean; error?: string}> {
-    this.updateAddress(updated);
     if (!this.customerApi.hasLiveSession() || !updated.backendAddressId) {
-      return {ok: true};
+      return {ok: false, error: 'This address is not linked to your account. Refresh your saved addresses and try again.'};
     }
     const dto: UpdateAddressDto = {
       label: updated.label,
@@ -1867,43 +1898,48 @@ export class VokkoStore {
     };
     try {
       await this.customerApi.updateAddress(updated.backendAddressId, dto);
+      this.updateAddress(updated);
       return {ok: true};
     } catch (err: unknown) {
       return {ok: false, error: formatApiErrorMessage(err)};
     }
   }
 
-  deleteAddress(addressId: string): void {
+  async deleteAddress(addressId: string): Promise<{ok: boolean; error?: string}> {
     const existing = this.addresses().find((a) => a.id === addressId);
-    if (this.customerApi.hasLiveSession() && existing?.backendAddressId) {
-      void this.customerApi.deleteAddress(existing.backendAddressId).catch(() => undefined);
+    if (!existing?.backendAddressId || !this.customerApi.hasLiveSession()) {
+      return {ok: false, error: 'This address is not linked to your account. Refresh and try again.'};
     }
-    this.addresses.update((list) => {
-      const remaining = list.filter((a) => a.id !== addressId);
-      if (remaining.length && !remaining.some((a) => a.isDefault)) {
-        remaining[0] = {...remaining[0], isDefault: true};
+    try {
+      await this.customerApi.deleteAddress(existing.backendAddressId);
+      this.addresses.update((list) => list.filter((a) => a.id !== addressId));
+      if (this.activeAddressId() === addressId) {
+        const fallback = this.addresses().find((a) => a.isDefault) ?? this.addresses()[0];
+        this.activeAddressId.set(fallback?.id ?? '');
       }
-      return remaining;
-    });
-    if (this.activeAddressId() === addressId) {
-      const fallback = this.addresses()[0];
-      this.activeAddressId.set(fallback ? fallback.id : '');
+      this.persist();
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err)};
     }
-    this.persist();
   }
 
-  setDefaultAddress(addressId: string): void {
+  async setDefaultAddress(addressId: string): Promise<{ok: boolean; error?: string}> {
     const target = this.addresses().find((a) => a.id === addressId);
-    this.addresses.update((list) =>
-      list.map((a) => ({...a, isDefault: a.id === addressId})),
-    );
-    this.activeAddressId.set(addressId);
-    if (this.customerApi.hasLiveSession() && target?.backendAddressId) {
-      void this.customerApi
-        .updateAddress(target.backendAddressId, {isDefault: true})
-        .catch(() => undefined);
+    if (!target?.backendAddressId || !this.customerApi.hasLiveSession()) {
+      return {ok: false, error: 'This address is not linked to your account. Refresh and try again.'};
     }
-    this.persist();
+    try {
+      await this.customerApi.updateAddress(target.backendAddressId, {isDefault: true});
+      this.addresses.update((list) =>
+        list.map((a) => ({...a, isDefault: a.id === addressId})),
+      );
+      this.activeAddressId.set(addressId);
+      this.persist();
+      return {ok: true};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err)};
+    }
   }
 
   matchServiceFromDescription(description: string): {
