@@ -2,6 +2,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 
 const DEFAULT_VOKKO_API_BASE_URL = 'https://fkgnsdevzelldfnphelr.supabase.co/functions/v1';
+const DEFAULT_SUPABASE_URL = 'https://fkgnsdevzelldfnphelr.supabase.co';
 const envTsPath = resolve(process.cwd(), 'src/environments/environment.ts');
 const dotEnvPath = resolve(process.cwd(), '.env');
 
@@ -48,19 +49,27 @@ function normalizeApiBaseUrl(rawUrl) {
   return parsed.origin + (parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, ''));
 }
 
-const configuredFromProcess = normalizeApiBaseUrl(process.env['VOKKO_API_BASE_URL']);
-const configuredFromDotEnv = configuredFromProcess ? '' : normalizeApiBaseUrl(readDotEnvValue('VOKKO_API_BASE_URL'));
-const resolvedBaseUrl = 'https://fkgnsdevzelldfnphelr.supabase.co/functions/v1';
+const configuredFromProcess = process.env['VOKKO_API_BASE_URL']?.trim() ?? '';
+const configuredFromDotEnv = configuredFromProcess ? '' : readDotEnvValue('VOKKO_API_BASE_URL');
+const resolvedBaseUrl = normalizeApiBaseUrl(configuredFromProcess || configuredFromDotEnv || DEFAULT_VOKKO_API_BASE_URL);
+const resolvedSupabaseUrl = normalizeApiBaseUrl(
+  process.env['SUPABASE_URL'] || readDotEnvValue('SUPABASE_URL') || DEFAULT_SUPABASE_URL,
+);
+const supabasePublishableKey = (
+  process.env['SUPABASE_PUBLISHABLE_KEY'] || readDotEnvValue('SUPABASE_PUBLISHABLE_KEY')
+).trim();
 
-const nextContent = `// Generated/maintained by scripts/generate-env.mjs from VOKKO_API_BASE_URL
+const nextContent = `// Generated/maintained by scripts/generate-env.mjs. Values are public browser config.
 export const environment = {
   vokkoApiBaseUrl: '${resolvedBaseUrl}',
+  supabaseUrl: '${resolvedSupabaseUrl}',
+  supabasePublishableKey: '${supabasePublishableKey.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}',
 } as const;
 `;
 
 mkdirSync(dirname(envTsPath), {recursive: true});
 
-if (!existsSync(envTsPath) || configuredFromProcess || configuredFromDotEnv) {
+if (!existsSync(envTsPath) || readFileSync(envTsPath, 'utf8') !== nextContent) {
   const existing = existsSync(envTsPath) ? readFileSync(envTsPath, 'utf8') : '';
   if (existing !== nextContent) {
     writeFileSync(envTsPath, nextContent, 'utf8');
