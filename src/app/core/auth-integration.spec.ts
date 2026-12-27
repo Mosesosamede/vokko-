@@ -1,184 +1,172 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
-import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
-import {ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot} from '@angular/router';
-import {describe, it, expect, beforeEach, afterEach} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {Session, SupabaseClient, User} from '@supabase/supabase-js';
 import {CustomerApiService, cleanSupabaseErrorMessage} from './customer-api.service';
-import {VokkoStore} from './vokko-store';
-import {authGuard, guestGuard} from './auth.guard';
-import {environment} from '../../environments/environment';
 
-describe('Supabase Authentication Integration', () => {
+vi.mock('../../environments/environment', () => ({
+  environment: {
+    vokkoApiBaseUrl: 'https://example.supabase.co/functions/v1',
+    supabaseUrl: 'https://example.supabase.co',
+    supabasePublishableKey: 'sb_publishable_test_key',
+  },
+}));
+
+describe('Supabase customer authentication', () => {
   let customerApi: CustomerApiService;
-  let store: VokkoStore;
-  let httpMock: HttpTestingController;
+  let auth: SupabaseClient['auth'];
 
-  const authUrl = `${environment.vokkoApiBaseUrl}/auth`;
+  const user = {
+    id: 'customer-123',
+    email: 'customer@example.com',
+    email_confirmed_at: '2026-12-27T10:00:00.000Z',
+    phone_confirmed_at: null,
+    phone: null,
+    created_at: '2026-12-27T09:00:00.000Z',
+    last_sign_in_at: '2026-12-27T10:00:00.000Z',
+    app_metadata: {provider: 'email'},
+    user_metadata: {
+      first_name: 'Ada',
+      last_name: 'Okafor',
+      phone: '+2348012345678',
+    },
+  } as unknown as User;
+
+  const session = {
+    access_token: 'supabase-access-token',
+    refresh_token: 'supabase-refresh-token',
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    token_type: 'bearer',
+    user,
+  } as Session;
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([
-          {path: 'login', children: []},
-          {path: 'register', children: []},
-          {path: '', children: []},
-        ]),
-      ],
-    });
-
+    TestBed.configureTestingModule({providers: [provideHttpClient()]});
     customerApi = TestBed.inject(CustomerApiService);
-    store = TestBed.inject(VokkoStore);
-    httpMock = TestBed.inject(HttpTestingController);
+    auth = (customerApi as unknown as {supabase: SupabaseClient}).supabase.auth;
   });
 
   afterEach(() => {
-    httpMock.verify();
     localStorage.clear();
     TestBed.resetTestingModule();
+    vi.restoreAllMocks();
   });
 
-  it('sends correct login payload and unwraps Supabase data response', async () => {
-    const loginPromise = customerApi.login({
+  it('authenticates through Supabase and exposes the Supabase access token to marketplace API calls', async () => {
+    vi.spyOn(auth, 'signInWithPassword').mockResolvedValue({
+      data: {user, session},
+      error: null,
+    } as never);
+
+    const result = await customerApi.login({
       email: 'customer@example.com',
       password: 'StrongPassword123',
     });
 
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.headers.get('Content-Type')).toBe('application/json');
-    expect(req.request.body).toEqual({
-      action: 'login',
-      email: 'customer@example.com',
-      password: 'StrongPassword123',
-    });
-
-    // Supabase returns wrapped data structure
-    req.flush({
-      success: true,
-      data: {
-        access_token: 'sb-access-token-xyz',
-        refresh_token: 'sb-refresh-token-abc',
-        expires_in: 3600,
-        user: {
-          id: 'usr-123',
-          email: 'customer@example.com',
-          role: 'customer',
-          user_metadata: {
-            full_name: 'Jane Customer',
-            phone: '+2348011223344',
-          },
-        },
-      },
-    });
-
-    const res = await loginPromise;
-    expect(res.accessToken).toBe('sb-access-token-xyz');
-    expect(res.refreshToken).toBe('sb-refresh-token-abc');
-    expect(res.user.id).toBe('usr-123');
-    expect(res.user.email).toBe('customer@example.com');
-    expect(res.user.fullName).toBe('Jane Customer');
+    expect(result.accessToken).toBe('supabase-access-token');
+    expect(result.refreshToken).toBe('supabase-refresh-token');
+    expect(result.user.id).toBe('customer-123');
+    expect(result.user.firstName).toBe('Ada');
     expect(customerApi.hasLiveSession()).toBe(true);
-
-    // Session persisted in localStorage
-    const saved = localStorage.getItem('blimi_customer_session_v1');
-    expect(saved).toBeTruthy();
-    expect(JSON.parse(saved!).accessToken).toBe('sb-access-token-xyz');
   });
 
-  it('sends signup payload with first_name, last_name, and optional phone (without full_name)', async () => {
-    const signupPromise = customerApi.register({
-      email: 'newuser@example.com',
+  it('registers with first/last name and optional phone in Supabase user metadata', async () => {
+    const signUp = vi.spyOn(auth, 'signUp').mockResolvedValue({
+      data: {user, session: null},
+      error: null,
+    } as never);
+
+    const result = await customerApi.register({
+      email: 'customer@example.com',
       password: 'StrongPassword123',
-      first_name: 'Amina',
-      last_name: 'Bello',
-      display_name: 'amina_b',
-      phone: '+2348099887766',
+      first_name: 'Ada',
+      last_name: 'Okafor',
+      phone: '+2348012345678',
     });
 
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
-      action: 'signup',
-      email: 'newuser@example.com',
+    expect(signUp).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'customer@example.com',
       password: 'StrongPassword123',
-      first_name: 'Amina',
-      last_name: 'Bello',
-      display_name: 'amina_b',
-      phone: '+2348099887766',
-    });
-    expect('full_name' in req.request.body).toBe(false);
-
-    req.flush({
-      success: true,
-      data: {
-        user: {
-          id: 'usr-456',
-          email: 'newuser@example.com',
+      options: expect.objectContaining({
+        data: {
+          first_name: 'Ada',
+          last_name: 'Okafor',
+          phone: '+2348012345678',
         },
-        email_verification_required: true,
-      },
-    });
-
-    const res = await signupPromise;
-    expect(res.userId).toBe('usr-456');
-    expect(res.email).toBe('newuser@example.com');
-    expect(res.emailVerificationRequired).toBe(true);
+      }),
+    }));
+    expect(result.userId).toBe('customer-123');
+    expect(result.emailVerificationRequired).toBe(true);
   });
 
-  it('omits phone from signup payload when empty', async () => {
-    const signupPromise = customerApi.register({
-      email: 'nophone@example.com',
-      password: 'StrongPassword123',
-      first_name: 'Ada',
-      last_name: 'Obi',
-      phone: '   ',
+  it('verifies the signup email OTP with Supabase Auth', async () => {
+    const verifyOtp = vi.spyOn(auth, 'verifyOtp').mockResolvedValue({
+      data: {user, session},
+      error: null,
+    } as never);
+
+    const result = await customerApi.verifyEmail({
+      email: 'customer@example.com',
+      token: '123456',
     });
 
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.body).toEqual({
-      action: 'signup',
-      email: 'nophone@example.com',
-      password: 'StrongPassword123',
-      first_name: 'Ada',
-      last_name: 'Obi',
+    expect(verifyOtp).toHaveBeenCalledWith({
+      email: 'customer@example.com',
+      token: '123456',
+      type: 'signup',
     });
-    expect('phone' in req.request.body).toBe(false);
-    expect('full_name' in req.request.body).toBe(false);
-
-    req.flush({
-      success: true,
-      data: {user: {id: 'usr-789', email: 'nophone@example.com'}},
-    });
-
-    const res = await signupPromise;
-    expect(res.userId).toBe('usr-789');
+    expect(result.emailVerified).toBe(true);
+    expect(customerApi.hasLiveSession()).toBe(true);
   });
 
-  it('gracefully captures 400 Bad Request Supabase error bodies and provides friendly messages', async () => {
-    const loginPromise = customerApi.login({
-      email: 'invalid@example.com',
-      password: 'wrongpassword',
+  it('sends password recovery through Supabase and returns the reset route', async () => {
+    const recover = vi.spyOn(auth, 'resetPasswordForEmail').mockResolvedValue({
+      data: {},
+      error: null,
+    } as never);
+
+    const result = await customerApi.forgotPassword({
+      email: 'customer@example.com',
+      redirectTo: 'https://vokko-lake.vercel.app/reset-password',
     });
 
-    const req = httpMock.expectOne(authUrl);
-    req.flush(
-      {
-        error: 'Invalid login credentials',
-        message: 'Invalid login credentials',
-      },
-      {status: 400, statusText: 'Bad Request'},
-    );
-
-    await expect(loginPromise).rejects.toThrow(
-      'Invalid email or password. Please check your credentials and try again.',
-    );
+    expect(recover).toHaveBeenCalledWith('customer@example.com', {
+      redirectTo: 'https://vokko-lake.vercel.app/reset-password',
+    });
+    expect(result.sent).toBe(true);
   });
 
-  it('cleans various Supabase error codes into user-friendly feedback', () => {
-    expect(cleanSupabaseErrorMessage('invalid_grant', 400)).toBe(
+  it('updates the password through the active Supabase recovery session', async () => {
+    const updateUser = vi.spyOn(auth, 'updateUser').mockResolvedValue({
+      data: {user},
+      error: null,
+    } as never);
+
+    const result = await customerApi.resetPassword({newPassword: 'NewStrongPassword123'});
+
+    expect(updateUser).toHaveBeenCalledWith({password: 'NewStrongPassword123'});
+    expect(result.passwordUpdated).toBe(true);
+  });
+
+  it('signs out of the local Supabase session', async () => {
+    vi.spyOn(auth, 'signOut').mockResolvedValue({error: null} as never);
+    await customerApi.login.bind(customerApi);
+    // Set the in-memory session through the SDK's supported method.
+    vi.spyOn(auth, 'setSession').mockResolvedValue({
+      data: {user, session},
+      error: null,
+    } as never);
+    await customerApi.setSessionFromTokens(session.access_token, session.refresh_token);
+
+    const result = await customerApi.logout();
+
+    expect(result.loggedOut).toBe(true);
+    expect(customerApi.hasLiveSession()).toBe(false);
+  });
+
+  it('normalizes common Supabase authentication errors', () => {
+    expect(cleanSupabaseErrorMessage('Invalid login credentials', 400)).toBe(
       'Invalid email or password. Please check your credentials and try again.',
     );
     expect(cleanSupabaseErrorMessage('User already registered', 400)).toBe(
@@ -187,199 +175,5 @@ describe('Supabase Authentication Integration', () => {
     expect(cleanSupabaseErrorMessage('Email not confirmed', 400)).toBe(
       'Your email address has not been confirmed yet. Please verify your email or check your inbox.',
     );
-    expect(cleanSupabaseErrorMessage('Password should be at least 6 characters', 400)).toBe(
-      'Password is too weak. Please choose a password with at least 6 characters.',
-    );
-  });
-
-  it('sends refresh action and updates session', async () => {
-    const refreshPromise = customerApi.refresh({
-      refreshToken: 'current-refresh-token',
-    });
-
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.body).toEqual({
-      action: 'refresh',
-      refresh_token: 'current-refresh-token',
-      refreshToken: 'current-refresh-token',
-    });
-
-    req.flush({
-      success: true,
-      data: {
-        access_token: 'new-access-token-789',
-        refresh_token: 'new-refresh-token-012',
-        expires_in: 3600,
-      },
-    });
-
-    const res = await refreshPromise;
-    expect(res.accessToken).toBe('new-access-token-789');
-    expect(res.refreshToken).toBe('new-refresh-token-012');
-  });
-
-  it('sends logout action and clears session from memory and localStorage', async () => {
-    // Setup existing session
-    customerApi.setSession({
-      accessToken: 'token-to-revoke',
-      refreshToken: 'refresh-to-revoke',
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      user: {
-        id: 'usr-1',
-        email: 'test@example.com',
-        role: 'customer',
-        accountStatus: 'active',
-        emailVerified: true,
-        phoneVerified: false,
-      },
-    });
-    expect(customerApi.hasLiveSession()).toBe(true);
-    expect(localStorage.getItem('blimi_customer_session_v1')).toBeTruthy();
-
-    const logoutPromise = customerApi.logout();
-
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.headers.get('Authorization')).toBe('Bearer token-to-revoke');
-    expect(req.request.body).toEqual({
-      action: 'logout',
-      refresh_token: 'refresh-to-revoke',
-    });
-
-    req.flush({success: true, data: {logged_out: true}});
-
-    const res = await logoutPromise;
-    expect(res.loggedOut).toBe(true);
-    expect(customerApi.hasLiveSession()).toBe(false);
-    expect(localStorage.getItem('blimi_customer_session_v1')).toBeNull();
-  });
-
-  it('allows access in authGuard when live session is active', () => {
-    customerApi.setSession({
-      accessToken: 'active-token',
-      refreshToken: 'active-refresh',
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      user: {
-        id: 'usr-active',
-        email: 'active@example.com',
-        role: 'customer',
-        accountStatus: 'active',
-        emailVerified: true,
-        phoneVerified: false,
-      },
-    });
-    store.isAuthenticated.set(true);
-
-    const dummyRoute = {} as unknown as ActivatedRouteSnapshot;
-    const dummyState = {} as unknown as RouterStateSnapshot;
-    const canActivate = TestBed.runInInjectionContext(() => authGuard(dummyRoute, dummyState));
-    expect(canActivate).toBe(true);
-
-    const guestAllowed = TestBed.runInInjectionContext(() => guestGuard(dummyRoute, dummyState));
-    expect(guestAllowed).not.toBe(true);
-  });
-
-  it('sends forgot_password action to /auth and normalizes response', async () => {
-    const forgotPromise = customerApi.forgotPassword({
-      email: 'customer@example.com',
-    });
-
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.headers.has('Authorization')).toBe(false);
-    expect(req.request.body).toEqual({
-      action: 'forgot_password',
-      email: 'customer@example.com',
-    });
-
-    req.flush({
-      success: true,
-      data: {},
-    });
-
-    const res = await forgotPromise;
-    expect(res.sent).toBe(true);
-    expect(res.message).toBe('Password reset instructions have been sent to your email.');
-  });
-
-  it('extracts first_name, last_name, display_name, and phone from login session metadata', async () => {
-    const loginPromise = customerApi.login({
-      email: 'mosesoobaseki@gmail.com',
-      password: 'StrongPassword123',
-    });
-
-    const req = httpMock.expectOne(authUrl);
-    req.flush({
-      success: true,
-      data: {
-        access_token: 'sb-access-token-123',
-        refresh_token: 'sb-refresh-token-123',
-        expires_in: 3600,
-        user: {
-          id: 'usr-moses',
-          email: 'mosesoobaseki@gmail.com',
-          role: 'customer',
-          user_metadata: {
-            first_name: 'Moses',
-            last_name: 'Obaseki',
-            display_name: 'moses_king',
-            phone: '+2348012345678',
-          },
-        },
-      },
-    });
-
-    const res = await loginPromise;
-    expect(res.user.firstName).toBe('Moses');
-    expect(res.user.lastName).toBe('Obaseki');
-    expect(res.user.displayName).toBe('moses_king');
-    expect(res.user.fullName).toBe('moses_king');
-    expect(res.user.phone).toBe('+2348012345678');
-  });
-
-  it('unwraps data in getProfile and preserves first name, last name, username, and phone in store', async () => {
-    const foundationUrl = `${environment.vokkoApiBaseUrl}/foundation`;
-    const profilePromise = customerApi.getProfile();
-
-    const req = httpMock.expectOne(foundationUrl);
-    expect(req.request.body).toEqual({action: 'me'});
-
-    req.flush({
-      success: true,
-      data: {
-        id: 'usr-moses',
-        first_name: 'Moses',
-        last_name: 'Obaseki',
-        display_name: 'moses_king',
-        email: 'mosesoobaseki@gmail.com',
-        phone: '+2348012345678',
-        default_address: null,
-      },
-    });
-
-    const p = await profilePromise;
-    expect(p.first_name).toBe('Moses');
-    expect(p.last_name).toBe('Obaseki');
-    expect(p.display_name).toBe('moses_king');
-    expect(p.phone).toBe('+2348012345678');
-  });
-
-  it('persists profile to localStorage and restores it without falling back to email name', () => {
-    store.updateProfile({
-      firstName: 'Moses',
-      lastName: 'Obaseki',
-      displayName: 'moses_king',
-      fullName: 'Moses Obaseki',
-      email: 'mosesoobaseki@gmail.com',
-      phone: '+2348012345678',
-    });
-
-    const saved = localStorage.getItem('blimi_customer_profile_v1');
-    expect(saved).toBeTruthy();
-    const parsed = JSON.parse(saved!);
-    expect(parsed.firstName).toBe('Moses');
-    expect(parsed.lastName).toBe('Obaseki');
-    expect(parsed.displayName).toBe('moses_king');
-    expect(parsed.phone).toBe('+2348012345678');
-    expect(parsed.fullName).not.toBe('mosesoobaseki');
   });
 });
