@@ -14,7 +14,6 @@ import {VokkoStore} from '../../core/vokko-store';
 type SignupField =
   | 'firstName'
   | 'lastName'
-  | 'displayName'
   | 'email'
   | 'phone'
   | 'password'
@@ -23,7 +22,6 @@ type SignupField =
 const FIELD_ORDER: SignupField[] = [
   'firstName',
   'lastName',
-  'displayName',
   'email',
   'phone',
   'password',
@@ -33,7 +31,6 @@ const FIELD_ORDER: SignupField[] = [
 const FIELD_INPUT_IDS: Record<SignupField, string> = {
   firstName: 'reg-first-name',
   lastName: 'reg-last-name',
-  displayName: 'reg-display-name',
   email: 'reg-email',
   phone: 'reg-phone',
   password: 'reg-pass',
@@ -164,50 +161,6 @@ function optionalMinLength(min: number) {
                   <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('lastName') }}</span>
                 } @else {
                   <span class="text-[14px] text-[#919198] truncate">Last name</span>
-                }
-                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
-              </button>
-            }
-
-            <!-- Username (Display name) -->
-            @if (activeField() === 'displayName') {
-              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
-                <label for="reg-display-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
-                  Username (display name)
-                </label>
-                <div class="flex items-center gap-2">
-                  <input
-                    id="reg-display-name"
-                    type="text"
-                    formControlName="displayName"
-                    placeholder="e.g. ada_obi"
-                    autocomplete="username"
-                    (keydown.enter)="onEnter($event, 'displayName')"
-                    class="flex-1 h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
-                  />
-                  <button
-                    type="button"
-                    (click)="advanceField('displayName')"
-                    aria-label="Next field"
-                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
-                  >
-                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
-                  </button>
-                </div>
-                @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
-                  <p class="text-[12px] text-[#D64545] mt-1.5">Please enter a username (display name).</p>
-                }
-              </div>
-            } @else {
-              <button
-                type="button"
-                (click)="openField('displayName')"
-                [class]="collapsedClass('displayName')"
-              >
-                @if (hasValue('displayName')) {
-                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('displayName') }}</span>
-                } @else {
-                  <span class="text-[14px] text-[#919198] truncate">Username (display name)</span>
                 }
                 <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
               </button>
@@ -514,7 +467,6 @@ export class RegisterPage {
   readonly form = new FormGroup({
     firstName: new FormControl('', [Validators.required, Validators.minLength(2)]),
     lastName: new FormControl('', [Validators.required, Validators.minLength(2)]),
-    displayName: new FormControl('', [Validators.required, Validators.minLength(2)]),
     email: new FormControl('', [Validators.required, Validators.email]),
     phone: new FormControl('', [optionalMinLength(7)]),
     password: new FormControl('', [Validators.required, Validators.minLength(8)]),
@@ -592,7 +544,7 @@ export class RegisterPage {
       }
       return;
     }
-    const {firstName, lastName, displayName, email, phone, password, confirmPassword} =
+    const {firstName, lastName, email, phone, password, confirmPassword} =
       this.form.getRawValue();
     if (password !== confirmPassword) {
       this.mismatchError.set(true);
@@ -603,7 +555,6 @@ export class RegisterPage {
 
     const cleanFirstName = (firstName ?? '').trim();
     const cleanLastName = (lastName ?? '').trim();
-    const cleanDisplayName = (displayName ?? '').trim();
     const cleanEmail = (email ?? '').trim();
     const cleanPhone = (phone ?? '').trim();
     const cleanPassword = password ?? '';
@@ -615,7 +566,6 @@ export class RegisterPage {
         password: cleanPassword,
         first_name: cleanFirstName,
         last_name: cleanLastName,
-        display_name: cleanDisplayName || undefined,
         phone: cleanPhone || undefined,
       });
 
