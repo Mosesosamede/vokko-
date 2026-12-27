@@ -580,10 +580,14 @@ export class RegisterPage {
         return;
       }
 
-      await this.store.loginWithCustomerApi({
+      const loginRes = await this.store.loginWithCustomerApi({
         email: cleanEmail,
         password: cleanPassword,
       });
+      if (!loginRes.ok) {
+        this.errorMessage.set(loginRes.error ?? 'Your account was created. Please log in to continue.');
+        return;
+      }
       await this.router.navigateByUrl(
         this.store.addresses().length > 0 ? '/' : '/location-setup',
       );
