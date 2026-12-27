@@ -1,7 +1,7 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {Session, SupabaseClient, User} from '@supabase/supabase-js';
+import type {Session, SupabaseClient, User} from '@supabase/supabase-js';
 import {CustomerApiService, cleanSupabaseErrorMessage} from './customer-api.service';
 
 vi.mock('../../environments/environment', () => ({
