@@ -310,8 +310,9 @@ export class LocationSetupPage {
         latitude: loc.latitude,
         longitude: loc.longitude,
       });
-      if (!res.ok && res.error) {
-        this.errorMessage.set(res.error);
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Could not save this address. Please try again.');
+        return;
       }
       this.selectedId.set(res.address.id);
       this.liveLocations.set([]);
