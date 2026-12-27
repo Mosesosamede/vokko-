@@ -731,7 +731,7 @@ export class VokkoStore {
         phone: cleanPhone,
         initials: initials || 'VK',
       }));
-      this.isAuthenticated.set(true);
+      this.isAuthenticated.set(this.customerApi.hasLiveSession());
       this.persist();
 
       return {
@@ -1779,7 +1779,6 @@ export class VokkoStore {
   }
 
   addAddress(addr: Omit<SavedAddress, 'id'>): SavedAddress {
-    const coords = this.areaCoords(addr.area);
     const created: SavedAddress = {
       ...addr,
       latitude: addr.latitude,
