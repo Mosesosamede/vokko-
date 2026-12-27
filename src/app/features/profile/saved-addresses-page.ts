@@ -40,7 +40,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 @if (!addr.isDefault) {
                   <button
                     type="button"
-                    (click)="store.setDefaultAddress(addr.id)"
+                    (click)="makeDefaultAddress(addr.id)"
                     class="min-h-[40px] px-3 text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] rounded-lg"
                   >
                     Set default
@@ -56,7 +56,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 @if (store.addresses().length > 1) {
                   <button
                     type="button"
-                    (click)="store.deleteAddress(addr.id)"
+                    (click)="removeAddress(addr.id)"
                     class="min-h-[40px] px-3 text-[12px] font-semibold text-[#D64545] hover:bg-[#FDECEC] rounded-lg"
                   >
                     Delete
@@ -230,6 +230,18 @@ export class SavedAddressesPage {
     this.destroyRef.onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
+  }
+
+  async makeDefaultAddress(addressId: string): Promise<void> {
+    this.errorMessage.set(null);
+    const result = await this.store.setDefaultAddress(addressId);
+    if (!result.ok) this.errorMessage.set(result.error ?? 'Could not update the default address.');
+  }
+
+  async removeAddress(addressId: string): Promise<void> {
+    this.errorMessage.set(null);
+    const result = await this.store.deleteAddress(addressId);
+    if (!result.ok) this.errorMessage.set(result.error ?? 'Could not delete this address.');
   }
 
   applySuggestion(loc: GeocodedLocationResult): void {

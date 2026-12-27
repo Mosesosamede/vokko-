@@ -1,6 +1,8 @@
 import {HttpClient, HttpErrorResponse, HttpHeaders, HttpParams} from '@angular/common/http';
 import {computed, inject, Injectable, signal} from '@angular/core';
 import {firstValueFrom, timeout, TimeoutError} from 'rxjs';
+import {createClient, type Session, type SupabaseClient, type User} from '@supabase/supabase-js';
+import {environment} from '../../environments/environment';
 import {resolveVokkoApiUrl} from './api-config';
 import {
   ApiErrorResponse,
@@ -286,57 +288,136 @@ export function formatApiErrorMessage(err: unknown, fallback = 'Something went w
 export class CustomerApiService {
   private readonly http = inject(HttpClient);
 
-  // Security: Keep Bearer JWT & refresh token strictly in memory (never localStorage/sessionStorage).
+  // Supabase Auth owns session persistence, refresh rotation and recovery callbacks.
+  private readonly supabase: SupabaseClient;
+  private readonly isSupabaseConfigured = Boolean(
+    environment.supabaseUrl &&
+      environment.supabasePublishableKey &&
+      !environment.supabasePublishableKey.includes('REPLACE_WITH_YOUR_PROJECT_KEY'),
+  );
   private readonly _accessToken = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
   readonly expiresAt = signal<string | null>(null);
   readonly authUser = signal<CustomerAuthSessionUser | null>(null);
   readonly lastError = signal<ApiErrorResponse | null>(null);
-
   readonly hasLiveSession = computed(() => Boolean(this._accessToken()));
 
   private refreshInFlight: Promise<boolean> | null = null;
+  private readonly sessionReady: Promise<void>;
 
   constructor() {
+    // Discard the previous custom token cache; Supabase Auth now owns the session lifecycle.
     try {
-      const raw = localStorage.getItem('blimi_customer_session_v1');
-      if (raw) {
-        const session = JSON.parse(raw) as POSTCustomerAuthLoginResponse;
-        if (session && session.accessToken) {
-          this._accessToken.set(session.accessToken);
-          this._refreshToken.set(session.refreshToken);
-          this.expiresAt.set(session.expiresAt);
-          this.authUser.set(session.user);
-        }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('blimi_customer_session_v1');
       }
     } catch {
-      // ignore
+      // Browser storage may be unavailable; Supabase handles its own storage fallback.
     }
+
+    this.supabase = createClient(
+      environment.supabaseUrl || 'https://missing-project.supabase.co',
+      environment.supabasePublishableKey || 'missing-supabase-publishable-key',
+      {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storageKey: 'vokko.customer.auth.v1',
+        },
+      },
+    );
+
+    if (this.isSupabaseConfigured) {
+      this.supabase.auth.onAuthStateChange((_event, session) => {
+        this.applySupabaseSession(session);
+      });
+    }
+
+    this.sessionReady = this.isSupabaseConfigured
+      ? this.supabase.auth
+          .getSession()
+          .then(({data}) => this.applySupabaseSession(data.session))
+          .catch(() => this.applySupabaseSession(null))
+      : Promise.resolve();
   }
 
-  setSession(session: POSTCustomerAuthLoginResponse): void {
-    this._accessToken.set(session.accessToken);
-    this._refreshToken.set(session.refreshToken);
-    this.expiresAt.set(session.expiresAt);
-    this.authUser.set(session.user);
+  async initializeSession(): Promise<void> {
+    await this.sessionReady;
+  }
+
+  private assertSupabaseConfigured(): void {
+    if (this.isSupabaseConfigured) return;
+    throw new CustomerApiError({
+      success: false,
+      statusCode: 500,
+      errorCode: 'SupabaseNotConfigured',
+      message: 'Supabase Auth is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the VOKKO build environment.',
+      path: '/auth',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  private applySupabaseSession(session: Session | null): void {
+    this._accessToken.set(session?.access_token ?? null);
+    this._refreshToken.set(session?.refresh_token ?? null);
+    this.expiresAt.set(
+      session?.expires_at ? new Date(session.expires_at * 1000).toISOString() : null,
+    );
+    this.authUser.set(session?.user ? this.mapSupabaseUser(session.user) : null);
     this.lastError.set(null);
-    try {
-      localStorage.setItem('blimi_customer_session_v1', JSON.stringify(session));
-    } catch {
-      // ignore
-    }
   }
 
-  clearSession(): void {
-    this._accessToken.set(null);
-    this._refreshToken.set(null);
-    this.expiresAt.set(null);
-    this.authUser.set(null);
-    try {
-      localStorage.removeItem('blimi_customer_session_v1');
-    } catch {
-      // ignore
-    }
+  private mapSupabaseUser(user: User): CustomerAuthSessionUser {
+    const metadata = user.user_metadata ?? {};
+    const appMetadata = user.app_metadata ?? {};
+    const firstName = String(metadata['first_name'] ?? metadata['firstName'] ?? '').trim();
+    const lastName = String(metadata['last_name'] ?? metadata['lastName'] ?? '').trim();
+    const displayName = String(metadata['display_name'] ?? metadata['displayName'] ?? '').trim();
+    const fullName =
+      String(metadata['full_name'] ?? metadata['fullName'] ?? '').trim() ||
+      displayName ||
+      [firstName, lastName].filter(Boolean).join(' ');
+    return {
+      id: user.id,
+      email: user.email ?? '',
+      role: (appMetadata['role'] ?? 'customer') as UserRole,
+      accountStatus: appMetadata['account_status'] ?? 'active',
+      emailVerified: Boolean(user.email_confirmed_at),
+      phoneVerified: Boolean(user.phone_confirmed_at),
+      firstName: firstName || undefined,
+      lastName: lastName || undefined,
+      displayName: displayName || undefined,
+      fullName: fullName || undefined,
+      full_name: fullName || undefined,
+      phone: String(user.phone ?? metadata['phone'] ?? '').trim() || undefined,
+    };
+  }
+
+  private toAuthError(error: {message: string; status?: number}, path = '/auth'): CustomerApiError {
+    const statusCode = error.status ?? 400;
+    return new CustomerApiError({
+      success: false,
+      statusCode,
+      errorCode: 'SupabaseAuthError',
+      message: cleanSupabaseErrorMessage(error.message, statusCode),
+      path,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  async setSessionFromTokens(accessToken: string, refreshToken: string): Promise<void> {
+    this.assertSupabaseConfigured();
+    const {data, error} = await this.supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) throw this.toAuthError(error);
+    this.applySupabaseSession(data.session);
+  }
+
+  private clearSession(): void {
+    this.applySupabaseSession(null);
   }
 
   private buildHeaders(withAuth: boolean): HttpHeaders {
@@ -380,11 +461,12 @@ export class CustomerApiService {
     const isSafeGet = method === 'GET' || options?.retrySafe === true;
     const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
     const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
-    const headers = this.buildHeaders(withAuth);
     const params = this.toHttpParams(options?.query);
     const url = resolveVokkoApiUrl(path);
 
     try {
+      if (withAuth) await this.initializeSession();
+      const headers = this.buildHeaders(withAuth);
       this.lastError.set(null);
       const req$ = this.http.request<T>(method, url, {
         body: options?.body,
@@ -435,33 +517,18 @@ export class CustomerApiService {
   }
 
   private async tryRefreshSession(): Promise<boolean> {
-    const token = this._refreshToken();
-    if (!token) return false;
+    if (!this.isSupabaseConfigured || !this._refreshToken()) return false;
     if (this.refreshInFlight) return this.refreshInFlight;
 
     this.refreshInFlight = (async () => {
       try {
-        const res = await this.refresh({refreshToken: token});
-        this._accessToken.set(res.accessToken);
-        this._refreshToken.set(res.refreshToken);
-        this.expiresAt.set(res.expiresAt);
-        try {
-          const raw = localStorage.getItem('blimi_customer_session_v1');
-          if (raw) {
-            const current = JSON.parse(raw) as POSTCustomerAuthLoginResponse;
-            localStorage.setItem(
-              'blimi_customer_session_v1',
-              JSON.stringify({
-                ...current,
-                accessToken: res.accessToken,
-                refreshToken: res.refreshToken,
-                expiresAt: res.expiresAt,
-              }),
-            );
-          }
-        } catch {
-          // ignore
+        const {data, error} = await this.supabase.auth.refreshSession();
+        if (error || !data.session) {
+          await this.supabase.auth.signOut({scope: 'local'}).catch(() => undefined);
+          this.clearSession();
+          return false;
         }
+        this.applySupabaseSession(data.session);
         return true;
       } catch {
         this.clearSession();
@@ -531,361 +598,156 @@ export class CustomerApiService {
   }
 
   // ==========================================================================
-  // Customer Auth (/auth)
   // ==========================================================================
-  private mapAuthSessionResponse(raw: unknown): POSTCustomerAuthLoginResponse {
-    if (!raw || typeof raw !== 'object') {
-      throw new CustomerApiError({
-        success: false,
-        statusCode: 500,
-        errorCode: 'InvalidResponse',
-        message: 'Invalid response received from authentication server.',
-        path: '/auth',
-        timestamp: new Date().toISOString(),
-      });
-    }
-
-    const resObj = raw as Record<string, unknown>;
-    if (resObj['success'] === false) {
-      const msg =
-        resObj['error'] && typeof resObj['error'] === 'object' && 'message' in (resObj['error'] as object)
-          ? String((resObj['error'] as {message: unknown}).message)
-          : String(resObj['error'] ?? resObj['message'] ?? 'Authentication failed');
-      throw new CustomerApiError({
-        success: false,
-        statusCode: 400,
-        errorCode: 'AuthError',
-        message: cleanSupabaseErrorMessage(msg, 400),
-        path: '/auth',
-        timestamp: new Date().toISOString(),
-      });
-    }
-
-    const data =
-      resObj['data'] && typeof resObj['data'] === 'object'
-        ? (resObj['data'] as Record<string, unknown>)
-        : resObj;
-
-    const sessionObj =
-      data['session'] && typeof data['session'] === 'object'
-        ? (data['session'] as Record<string, unknown>)
-        : resObj['session'] && typeof resObj['session'] === 'object'
-          ? (resObj['session'] as Record<string, unknown>)
-          : undefined;
-
-    const accessToken = String(
-      data['access_token'] ??
-        data['accessToken'] ??
-        sessionObj?.['access_token'] ??
-        resObj['access_token'] ??
-        resObj['accessToken'] ??
-        '',
-    );
-
-    const refreshToken = String(
-      data['refresh_token'] ??
-        data['refreshToken'] ??
-        sessionObj?.['refresh_token'] ??
-        resObj['refresh_token'] ??
-        resObj['refreshToken'] ??
-        '',
-    );
-
-    let expiresAt = '';
-    const expiresIn = Number(
-      data['expires_in'] ??
-        data['expiresIn'] ??
-        sessionObj?.['expires_in'] ??
-        resObj['expires_in'] ??
-        resObj['expiresIn'] ??
-        0,
-    );
-
-    const rawExpiresAt =
-      data['expires_at'] ??
-      data['expiresAt'] ??
-      sessionObj?.['expires_at'] ??
-      resObj['expires_at'] ??
-      resObj['expiresAt'];
-
-    if (rawExpiresAt) {
-      if (typeof rawExpiresAt === 'number') {
-        const ms = rawExpiresAt > 10_000_000_000 ? rawExpiresAt : rawExpiresAt * 1000;
-        expiresAt = new Date(ms).toISOString();
-      } else {
-        expiresAt = String(rawExpiresAt);
-      }
-    } else if (expiresIn > 0) {
-      expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
-    } else {
-      expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
-    }
-
-    const rawUser =
-      (data['user'] && typeof data['user'] === 'object'
-        ? (data['user'] as Record<string, unknown>)
-        : sessionObj?.['user'] && typeof sessionObj['user'] === 'object'
-          ? (sessionObj['user'] as Record<string, unknown>)
-          : resObj['user'] && typeof resObj['user'] === 'object'
-            ? (resObj['user'] as Record<string, unknown>)
-            : {}) as Record<string, unknown>;
-
-    const metadata =
-      rawUser['user_metadata'] && typeof rawUser['user_metadata'] === 'object'
-        ? (rawUser['user_metadata'] as Record<string, unknown>)
-        : {};
-
-    const firstName = String(
-      metadata['first_name'] ??
-        metadata['firstName'] ??
-        rawUser['first_name'] ??
-        rawUser['firstName'] ??
-        data['first_name'] ??
-        resObj['first_name'] ??
-        '',
-    ).trim();
-
-    const lastName = String(
-      metadata['last_name'] ??
-        metadata['lastName'] ??
-        rawUser['last_name'] ??
-        rawUser['lastName'] ??
-        data['last_name'] ??
-        resObj['last_name'] ??
-        '',
-    ).trim();
-
-    const displayName = String(
-      metadata['display_name'] ??
-        metadata['displayName'] ??
-        rawUser['display_name'] ??
-        rawUser['displayName'] ??
-        data['display_name'] ??
-        resObj['display_name'] ??
-        '',
-    ).trim();
-
-    const rawFullName = String(
-      metadata['full_name'] ??
-        metadata['fullName'] ??
-        rawUser['full_name'] ??
-        rawUser['fullName'] ??
-        data['full_name'] ??
-        resObj['full_name'] ??
-        '',
-    ).trim();
-
-    const fullName =
-      rawFullName ||
-      displayName ||
-      [firstName, lastName].filter(Boolean).join(' ') ||
-      '';
-
-    const rawPhone = String(
-      rawUser['phone'] ??
-        metadata['phone'] ??
-        metadata['phone_number'] ??
-        rawUser['phone_number'] ??
-        data['phone'] ??
-        resObj['phone'] ??
-        '',
-    ).trim();
-
-    const user: CustomerAuthSessionUser = {
-      id: String(rawUser['id'] ?? ''),
-      email: rawUser['email'] ?? metadata['email'] ?? '',
-      role: (rawUser['role'] ?? metadata['role'] ?? 'customer') as UserRole,
-      accountStatus: rawUser['account_status'] ?? rawUser['status'] ?? 'active',
-      emailVerified: Boolean(
-        rawUser['email_confirmed_at'] ??
-          rawUser['email_verified'] ??
-          rawUser['emailVerified'] ??
-          metadata['email_verified'] ??
-          false,
-      ),
-      phoneVerified: Boolean(
-        rawUser['phone_confirmed_at'] ??
-          rawUser['phone_verified'] ??
-          rawUser['phoneVerified'] ??
-          false,
-      ),
-      firstName: firstName || undefined,
-      lastName: lastName || undefined,
-      displayName: displayName || undefined,
-      fullName: fullName || undefined,
-      full_name: fullName || undefined,
-      phone: rawPhone || undefined,
-    };
-
-    return {
-      accessToken,
-      refreshToken,
-      expiresAt,
-      user,
-    };
-  }
-
+  // Customer Auth (Supabase Auth SDK)
+  // ==========================================================================
   async register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
-    const firstName = dto.first_name.trim();
-    const lastName = dto.last_name.trim();
+    this.assertSupabaseConfigured();
+    const metadata: Record<string, unknown> = {
+      first_name: dto.first_name.trim(),
+      last_name: dto.last_name.trim(),
+    };
+    if (dto.display_name?.trim()) metadata['display_name'] = dto.display_name.trim();
+    if (dto.phone?.trim()) metadata['phone'] = dto.phone.trim();
 
-    const payload: Record<string, unknown> = {
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/login?verified=1` : undefined;
+    const {data, error} = await this.supabase.auth.signUp({
       email: dto.email.trim(),
       password: dto.password,
-      first_name: firstName,
-      last_name: lastName,
-    };
-    if (dto.display_name && dto.display_name.trim()) {
-      payload['display_name'] = dto.display_name.trim();
-    }
-    if (dto.phone && dto.phone.trim()) {
-      payload['phone'] = dto.phone.trim();
-    }
-
-    const raw = await this.callAuth<unknown>('signup', payload, false);
-    if (!raw || typeof raw !== 'object') {
+      options: {
+        data: metadata,
+        ...(redirectTo ? {emailRedirectTo: redirectTo} : {}),
+      },
+    });
+    if (error) throw this.toAuthError(error);
+    if (!data.user) {
       throw new CustomerApiError({
         success: false,
         statusCode: 500,
-        errorCode: 'InvalidResponse',
-        message: 'Invalid response from registration server.',
-        path: '/auth',
+        errorCode: 'SignupUserMissing',
+        message: 'Supabase did not return the newly registered user.',
+        path: '/auth/signup',
         timestamp: new Date().toISOString(),
       });
     }
-
-    const resObj = raw as Record<string, unknown>;
-    const data =
-      resObj['data'] && typeof resObj['data'] === 'object'
-        ? (resObj['data'] as Record<string, unknown>)
-        : resObj;
-
-    const rawUser =
-      (data['user'] && typeof data['user'] === 'object'
-        ? (data['user'] as Record<string, unknown>)
-        : resObj['user'] && typeof resObj['user'] === 'object'
-          ? (resObj['user'] as Record<string, unknown>)
-          : {}) as Record<string, unknown>;
-
-    // If registration immediately returns a session token (auto-login enabled)
-    const hasToken = Boolean(
-      data['access_token'] ?? data['accessToken'] ?? resObj['access_token'] ?? resObj['accessToken'],
-    );
-    if (hasToken) {
-      try {
-        const session = this.mapAuthSessionResponse(raw);
-        if (session.accessToken) {
-          this.setSession(session);
-        }
-      } catch {
-        // Non-fatal if session mapping fails on signup
-      }
-    }
-
-    const emailConfirmed = Boolean(
-      rawUser['email_confirmed_at'] ??
-        rawUser['email_verified'] ??
-        data['email_confirmed'] ??
-        data['emailVerified'] ??
-        false,
-    );
-    const emailVerificationRequired = Boolean(
-      data['email_verification_required'] ??
-        data['emailVerificationRequired'] ??
-        resObj['email_verification_required'] ??
-        resObj['emailVerificationRequired'] ??
-        (rawUser['confirmation_sent_at'] && !emailConfirmed),
-    );
-
+    if (data.session) this.applySupabaseSession(data.session);
     return {
-      userId: String(rawUser['id'] ?? data['userId'] ?? data['id'] ?? resObj['userId'] ?? ''),
-      email: String(rawUser['email'] ?? data['email'] ?? resObj['email'] ?? dto.email),
-      role: (rawUser['role'] ?? data['role'] ?? resObj['role'] ?? 'customer') as UserRole,
-      emailVerificationRequired,
+      userId: data.user.id,
+      email: data.user.email ?? dto.email.trim(),
+      role: 'customer',
+      emailVerificationRequired: !data.session,
     };
   }
 
   async login(dto: LoginDto): Promise<POSTCustomerAuthLoginResponse> {
-    const raw = await this.callAuth<unknown>(
-      'login',
-      {
-        action: 'login',
-        email: dto.email.trim(),
-        password: dto.password,
-      },
-      false,
-    );
-    const session = this.mapAuthSessionResponse(raw);
-    this.setSession(session);
-    return session;
-  }
-
-  async refresh(dto: RefreshSessionDto): Promise<POSTCustomerAuthRefreshResponse> {
-    const raw = await this.callAuth<unknown>(
-      'refresh',
-      {
-        action: 'refresh',
-        refresh_token: dto.refreshToken,
-        refreshToken: dto.refreshToken,
-      },
-      false,
-    );
-    const session = this.mapAuthSessionResponse(raw);
+    this.assertSupabaseConfigured();
+    const {data, error} = await this.supabase.auth.signInWithPassword({
+      email: dto.email.trim(),
+      password: dto.password,
+    });
+    if (error) throw this.toAuthError(error);
+    if (!data.session) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 401,
+        errorCode: 'MissingAuthSession',
+        message: 'Supabase did not return an active session. Verify your email and try again.',
+        path: '/auth/token',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    this.applySupabaseSession(data.session);
     return {
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken || dto.refreshToken,
-      expiresAt: session.expiresAt,
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      expiresAt: new Date(
+        (data.session.expires_at ?? Math.floor(Date.now() / 1000) + data.session.expires_in) * 1000,
+      ).toISOString(),
+      user: this.mapSupabaseUser(data.user),
     };
   }
 
-  verifyEmail(dto: VerifyEmailOtpDto): Promise<POSTCustomerAuthVerifyEmailResponse> {
-    return this.callAuth<POSTCustomerAuthVerifyEmailResponse>('verify_email', dto, false);
+  async refresh(dto: RefreshSessionDto): Promise<POSTCustomerAuthRefreshResponse> {
+    this.assertSupabaseConfigured();
+    const {data, error} = await this.supabase.auth.refreshSession({
+      refresh_token: dto.refreshToken,
+    });
+    if (error) throw this.toAuthError(error);
+    if (!data.session) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 401,
+        errorCode: 'RefreshSessionMissing',
+        message: 'Your session has expired. Please sign in again.',
+        path: '/auth/token',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    this.applySupabaseSession(data.session);
+    return {
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      expiresAt: new Date(
+        (data.session.expires_at ?? Math.floor(Date.now() / 1000) + data.session.expires_in) * 1000,
+      ).toISOString(),
+    };
   }
 
+  async verifyEmail(dto: VerifyEmailOtpDto): Promise<POSTCustomerAuthVerifyEmailResponse> {
+    this.assertSupabaseConfigured();
+    const {data, error} = await this.supabase.auth.verifyOtp({
+      email: dto.email.trim(),
+      token: dto.token.trim(),
+      type: 'signup',
+    });
+    if (error) throw this.toAuthError(error);
+    if (data.session) this.applySupabaseSession(data.session);
+    return {emailVerified: Boolean(data.user?.email_confirmed_at), userId: data.user?.id ?? ''};
+  }
+
+  // Phone OTP remains on the existing verified phone-auth integration until VOKKO
+  // configures Supabase phone sign-in and an SMS provider for the customer project.
   verifyPhone(dto: VerifyPhoneOtpDto): Promise<POSTCustomerAuthVerifyPhoneResponse> {
     return this.callAuth<POSTCustomerAuthVerifyPhoneResponse>('verify_phone', dto, false);
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<POSTCustomerAuthForgotPasswordResponse> {
-    const raw = await this.callAuth<unknown>(
-      'forgot_password',
-      {
-        action: 'forgot_password',
-        email: dto.email.trim(),
-        ...(dto.redirectTo ? {redirectTo: dto.redirectTo, redirect_to: dto.redirectTo} : {}),
-      },
-      false,
-    );
-    const resObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    const data =
-      resObj['data'] && typeof resObj['data'] === 'object'
-        ? (resObj['data'] as Record<string, unknown>)
-        : resObj;
-    const defaultMsg = 'Password reset instructions have been sent to your email.';
-    const message = String(data['message'] ?? resObj['message'] ?? defaultMsg);
+    this.assertSupabaseConfigured();
+    const redirectTo =
+      dto.redirectTo ??
+      (typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined);
+    const {error} = await this.supabase.auth.resetPasswordForEmail(dto.email.trim(), {
+      ...(redirectTo ? {redirectTo} : {}),
+    });
+    if (error) throw this.toAuthError(error);
     return {
-      sent: Boolean(data['sent'] ?? resObj['sent'] ?? true),
-      message,
+      sent: true,
+      message: 'Password reset instructions have been sent to your email.',
     };
   }
 
-  resetPassword(dto: ResetPasswordDto): Promise<POSTCustomerAuthResetPasswordResponse> {
-    return this.callAuth<POSTCustomerAuthResetPasswordResponse>('update_password', {password: dto.newPassword}, true);
+  async resetPassword(dto: ResetPasswordDto): Promise<POSTCustomerAuthResetPasswordResponse> {
+    this.assertSupabaseConfigured();
+    const {data, error} = await this.supabase.auth.updateUser({password: dto.newPassword});
+    if (error) throw this.toAuthError(error);
+    if (!data.user) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 401,
+        errorCode: 'PasswordUpdateUserMissing',
+        message: 'Your password could not be updated. Request a new reset link.',
+        path: '/auth/user',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    return {passwordUpdated: true};
   }
 
   async logout(): Promise<POSTCustomerAuthLogoutResponse> {
     try {
-      const refreshToken = this._refreshToken();
-      await this.callAuth<unknown>(
-        'logout',
-        {
-          action: 'logout',
-          ...(refreshToken ? {refresh_token: refreshToken} : {}),
-        },
-        true,
-      );
-      return {loggedOut: true};
-    } catch {
+      const {error} = await this.supabase.auth.signOut({scope: 'local'});
+      if (error) throw this.toAuthError(error, '/auth/logout');
       return {loggedOut: true};
     } finally {
       this.clearSession();
@@ -893,42 +755,26 @@ export class CustomerApiService {
   }
 
   async me(): Promise<GETCustomerAuthMeResponse> {
-    const raw = await this.callAuth<unknown>('me', {}, true);
-    if (raw && typeof raw === 'object') {
-      const resObj = raw as Record<string, unknown>;
-      const data =
-        resObj['data'] && typeof resObj['data'] === 'object'
-          ? (resObj['data'] as Record<string, unknown>)
-          : resObj;
-      return {
-        id: String(data['id'] ?? ''),
-        email: data['email'] ?? '',
-        phone: (data['phone'] as string | null) ?? null,
-        role: (data['role'] as UserRole) ?? 'customer',
-        account_status: data['account_status'] ?? data['accountStatus'] ?? 'active',
-        email_verified: Boolean(
-          data['email_confirmed_at'] ??
-            data['email_verified'] ??
-            data['emailVerified'] ??
-            false,
-        ),
-        phone_verified: Boolean(
-          data['phone_confirmed_at'] ??
-            data['phone_verified'] ??
-            data['phoneVerified'] ??
-            false,
-        ),
-        last_login_at:
-          (data['last_login_at'] as string | null) ??
-          (data['last_sign_in_at'] as string | null) ??
-          null,
-        created_at: String(data['created_at'] ?? new Date().toISOString()),
-      };
-    }
-    return raw as GETCustomerAuthMeResponse;
+    this.assertSupabaseConfigured();
+    await this.initializeSession();
+    const {data, error} = await this.supabase.auth.getUser();
+    if (error) throw this.toAuthError(error, '/auth/user');
+    const user = data.user;
+    const metadata = user.user_metadata ?? {};
+    const appMetadata = user.app_metadata ?? {};
+    return {
+      id: user.id,
+      email: user.email ?? '',
+      phone: user.phone ?? (metadata['phone'] as string | null) ?? null,
+      role: (appMetadata['role'] as UserRole) ?? 'customer',
+      account_status: appMetadata['account_status'] ?? 'active',
+      email_verified: Boolean(user.email_confirmed_at),
+      phone_verified: Boolean(user.phone_confirmed_at),
+      last_login_at: user.last_sign_in_at ?? null,
+      created_at: user.created_at,
+    };
   }
 
-  // ==========================================================================
   // Customer Profile, Addresses & Locations (/foundation, /location)
   // ==========================================================================
   async getProfile(): Promise<GETCustomerProfileResponse> {

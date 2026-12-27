@@ -2,11 +2,13 @@ import {inject} from '@angular/core';
 import {CanActivateFn, Router} from '@angular/router';
 import {VokkoStore} from './vokko-store';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = async () => {
   const store = inject(VokkoStore);
   const router = inject(Router);
-  if (store.customerApi.hasLiveSession() || store.isAuthenticated()) {
-    if (!store.isAuthenticated() && store.customerApi.hasLiveSession()) {
+  await store.customerApi.initializeSession();
+
+  if (store.customerApi.hasLiveSession()) {
+    if (!store.isAuthenticated()) {
       store.isAuthenticated.set(true);
       void store.syncCustomerSessionData();
     }
@@ -15,10 +17,11 @@ export const authGuard: CanActivateFn = () => {
   return router.createUrlTree(['/login']);
 };
 
-export const guestGuard: CanActivateFn = () => {
+export const guestGuard: CanActivateFn = async () => {
   const store = inject(VokkoStore);
   const router = inject(Router);
-  if (store.customerApi.hasLiveSession() || store.isAuthenticated()) {
+  await store.customerApi.initializeSession();
+  if (store.customerApi.hasLiveSession()) {
     return router.createUrlTree(['/']);
   }
   return true;

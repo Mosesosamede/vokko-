@@ -193,26 +193,24 @@ export class ResetPasswordPage implements OnInit {
     {validators: [passwordMatchValidator]},
   );
 
-  ngOnInit(): void {
-    // If the reset link provided an access_token or token in query or hash fragment
-    const token =
-      this.route.snapshot.queryParamMap.get('access_token') ||
-      this.route.snapshot.queryParamMap.get('token');
-    if (token && !this.store.customerApi.hasLiveSession()) {
-      // Store temporary access token to allow reset_password action call
-      this.store.customerApi.setSession({
-        accessToken: token,
-        refreshToken: '',
-        expiresAt: new Date(Date.now() + 3600000).toISOString(),
-        user: {
-          id: '',
-          email: '',
-          role: 'customer',
-          accountStatus: 'active',
-          emailVerified: true,
-          phoneVerified: false,
-        },
-      });
+  async ngOnInit(): Promise<void> {
+    await this.store.customerApi.initializeSession();
+    if (this.store.customerApi.hasLiveSession() || typeof window === 'undefined') return;
+
+    // Supabase recovery links use access_token + refresh_token in the URL hash.
+    // PKCE links are exchanged automatically by the Supabase client on initialization.
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const accessToken =
+      this.route.snapshot.queryParamMap.get('access_token') || hashParams.get('access_token');
+    const refreshToken =
+      this.route.snapshot.queryParamMap.get('refresh_token') || hashParams.get('refresh_token');
+
+    if (accessToken && refreshToken) {
+      try {
+        await this.store.customerApi.setSessionFromTokens(accessToken, refreshToken);
+      } catch {
+        this.errorMessage.set('This password reset link is invalid or has expired. Request a new one.');
+      }
     }
   }
 

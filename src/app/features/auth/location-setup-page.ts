@@ -310,8 +310,9 @@ export class LocationSetupPage {
         latitude: loc.latitude,
         longitude: loc.longitude,
       });
-      if (!res.ok && res.error) {
-        this.errorMessage.set(res.error);
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Could not save this address. Please try again.');
+        return;
       }
       this.selectedId.set(res.address.id);
       this.liveLocations.set([]);
@@ -345,7 +346,7 @@ export class LocationSetupPage {
         this.geoMessage.set('Location permission was declined. You can select a saved address or enter one manually.');
         this.showManual.set(true);
       },
-      {timeout: 6000},
+      {enableHighAccuracy: true, timeout: 20000, maximumAge: 0},
     );
   }
 
@@ -355,8 +356,8 @@ export class LocationSetupPage {
       try {
         const rev = await this.store.customerApi.reverseGeocode(lat, lon);
         this.detectedCoords = {
-          latitude: rev.latitude,
-          longitude: rev.longitude,
+          latitude: lat,
+          longitude: lon,
           formattedAddress: rev.formattedAddress,
         };
         const parts = rev.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);
