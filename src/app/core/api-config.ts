@@ -12,11 +12,11 @@ function normalizeBaseUrl(raw: string): string {
   return `${parsed.origin}${parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '')}`;
 }
 
-export function getVokkoApiBaseUrl(): string {
-  return normalizeBaseUrl(environment.vokkoApiBaseUrl);
+export function getVokkoApiBaseUrl(overrideBaseUrl?: string): string {
+  return normalizeBaseUrl(overrideBaseUrl ?? environment.vokkoApiBaseUrl);
 }
 
-export function resolveVokkoApiUrl(endpointPath: string): string {
+export function resolveVokkoApiUrl(endpointPath: string, overrideBaseUrl?: string): string {
   const cleanPath = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
-  return `${getVokkoApiBaseUrl()}${cleanPath}`;
+  return `${getVokkoApiBaseUrl(overrideBaseUrl)}${cleanPath}`;
 }

@@ -51,6 +51,13 @@ import {VokkoStore} from '../../core/vokko-store';
             </p>
           </div>
 
+          @if (store.isOffline()) {
+            <div class="mt-4 p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+              <span>You are offline. Reconnect to send a reset email.</span>
+            </div>
+          }
+
           <form [formGroup]="form" (ngSubmit)="submit()" class="mt-7 space-y-4">
             <div>
               <label for="forgot-email" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
@@ -195,7 +202,7 @@ import {VokkoStore} from '../../core/vokko-store';
   `,
 })
 export class ForgotPasswordPage implements OnInit {
-  private readonly store = inject(VokkoStore);
+  readonly store = inject(VokkoStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

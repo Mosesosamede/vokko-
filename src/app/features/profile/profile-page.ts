@@ -14,6 +14,36 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
       <app-desktop-topbar />
 
       <main class="max-w-3xl mx-auto px-5 lg:px-8 py-6 space-y-6">
+        @if (store.isOffline()) {
+          <div class="p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Showing your last loaded profile details.</span>
+          </div>
+        }
+
+        @if (store.profileStatus() === 'error') {
+          <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[#D64545] text-[13px] flex items-center justify-between gap-2">
+            <span>{{ store.profileError() || 'Could not refresh your profile right now.' }}</span>
+            <button
+              type="button"
+              (click)="store.refreshProfile()"
+              class="px-3 py-1.5 rounded-[8px] bg-white text-[#D64545] text-[12px] font-semibold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        }
+
+        @if (store.profileStatus() === 'loading' && !store.profile().email) {
+          <section class="bg-white border border-[#E6E6DF] rounded-[22px] p-5 flex items-center gap-4 animate-pulse">
+            <div class="w-16 h-16 rounded-full bg-[#E6E6DF]"></div>
+            <div class="space-y-2 flex-1">
+              <div class="h-5 w-40 rounded bg-[#E6E6DF]"></div>
+              <div class="h-3.5 w-52 rounded bg-[#F3F3EE]"></div>
+            </div>
+          </section>
+        }
+
         <!-- Header Card with curved signature accent -->
         <section class="relative overflow-hidden bg-white border border-[#E6E6DF] rounded-[22px] p-5 shadow-[0_4px_16px_rgba(17,17,19,0.04)] space-y-3">
           <div
@@ -124,6 +154,16 @@ import {DesktopTopbar} from '../../shared/desktop-topbar';
                 <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">person_outline</mat-icon>
               </span>
               Personal information
+            </span>
+            <mat-icon class="text-[#919198]">chevron_right</mat-icon>
+          </a>
+
+          <a routerLink="/bookings" class="min-h-[58px] px-4 flex items-center justify-between hover:bg-[#FAFAF7] transition-colors">
+            <span class="flex items-center gap-3 text-[15px] font-medium text-[#111113]">
+              <span class="w-9 h-9 rounded-[11px] bg-[#FEF9E2] text-[#16834A] flex items-center justify-center shrink-0">
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">history</mat-icon>
+              </span>
+              Booking history
             </span>
             <mat-icon class="text-[#919198]">chevron_right</mat-icon>
           </a>
@@ -267,8 +307,8 @@ export class ProfilePage {
   readonly store = inject(VokkoStore);
   private readonly router = inject(Router);
 
-  logout(): void {
-    this.store.logout();
-    this.router.navigateByUrl('/login');
+  async logout(): Promise<void> {
+    await this.store.logout();
+    await this.router.navigateByUrl('/login');
   }
 }

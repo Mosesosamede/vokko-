@@ -14,6 +14,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <app-vokko-header title="Edit profile" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-6">
+        @if (store.isOffline()) {
+          <div class="p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Reconnect to upload photos or save profile changes.</span>
+          </div>
+        }
+
         <div class="flex flex-col items-center gap-3">
           <div class="w-20 h-20 rounded-full bg-[#FEF6D8] border border-[#FDE68A] flex items-center justify-center text-[24px] font-bold text-[#8A5E00] overflow-hidden">
             @if (photoPreview()) {
@@ -29,10 +36,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
           </div>
 
           <label class="min-h-[40px] px-4 rounded-[12px] bg-white border border-[#E4DFC8] text-[#8A5E00] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">photo_camera</mat-icon>
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" [class.animate-spin]="uploadingPhoto()">
+              {{ uploadingPhoto() ? 'sync' : 'photo_camera' }}
+            </mat-icon>
             <span>{{ uploadingPhoto() ? 'Uploading photo...' : 'Change profile photo' }}</span>
-            <input type="file" accept="image/*" class="hidden" (change)="onPhoto($event)" />
+            <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" [disabled]="uploadingPhoto()" (change)="onPhoto($event)" />
           </label>
+          <p class="text-[11px] text-[#74747A]">JPEG, PNG, or WebP · Max 5 MB</p>
         </div>
 
         <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
@@ -118,8 +128,15 @@ import {VokkoHeader} from '../../shared/vokko-header';
             />
           </div>
 
+          @if (successMessage()) {
+            <div role="status" class="p-3.5 rounded-[12px] bg-[#FEF9E2] border border-[#FDE68A] text-[#16834A] text-[13px] flex items-center gap-2">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
+              <span>{{ successMessage() }}</span>
+            </div>
+          }
+
           @if (errorMessage()) {
-            <div class="p-3.5 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px] flex items-center gap-2">
+            <div role="alert" class="p-3.5 rounded-[12px] bg-[#FDECEC] border border-[#F5B7B7] text-[#D64545] text-[13px] flex items-center gap-2">
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">error_outline</mat-icon>
               <span>{{ errorMessage() }}</span>
             </div>
@@ -154,12 +171,13 @@ export class EditProfilePage {
   readonly uploadedAvatarUrl = signal<string | undefined>(undefined);
   readonly uploadingPhoto = signal(false);
   readonly saving = signal(false);
+  readonly successMessage = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
   readonly form = new FormGroup({
     firstName: new FormControl(this.initialFirstName(), [Validators.required]),
     lastName: new FormControl(this.initialLastName(), [Validators.required]),
-    displayName: new FormControl(this.initialDisplayName(), [Validators.required]),
+    displayName: new FormControl(this.initialDisplayName(), [Validators.required, Validators.minLength(2)]),
     email: new FormControl(this.store.profile().email, [Validators.required, Validators.email]),
     phone: new FormControl(this.store.profile().phone || ''),
   });
@@ -181,13 +199,31 @@ export class EditProfilePage {
   private initialDisplayName(): string {
     const prof = this.store.profile();
     if (prof.displayName) return prof.displayName;
-    return prof.fullName || '';
+    return '';
   }
 
   onPhoto(event: Event): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
+
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!allowedTypes.has(file.type)) {
+      this.errorMessage.set('Please select a JPEG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.errorMessage.set('Profile image must be 5 MB or smaller.');
+      return;
+    }
+    if (!this.store.customerApi.hasLiveSession()) {
+      this.errorMessage.set('Sign in again before uploading a profile photo.');
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -196,28 +232,34 @@ export class EditProfilePage {
     };
     reader.readAsDataURL(file);
 
-    if (this.store.customerApi.hasLiveSession()) {
-      this.uploadingPhoto.set(true);
-      void this.store.customerApi
-        .uploadFileToBucket('profile-images', file)
-        .then((res) => {
-          if (res.publicUrl) {
-            this.uploadedAvatarUrl.set(res.publicUrl);
-          }
-        })
-        .catch(() => {
-          this.errorMessage.set('Profile photo upload failed. Check your connection and try again before saving.');
-          this.photoPreview.set(this.store.profile().photoUrl);
-          this.uploadedAvatarUrl.set(undefined);
-        })
-        .finally(() => {
-          this.uploadingPhoto.set(false);
-        });
-    }
+    this.uploadingPhoto.set(true);
+    void this.store.customerApi
+      .uploadFileToBucket('profile-images', file)
+      .then((res) => {
+        if (!res.publicUrl) {
+          throw new Error('Missing public URL from storage response.');
+        }
+        this.uploadedAvatarUrl.set(res.publicUrl);
+        this.photoPreview.set(res.publicUrl);
+        this.successMessage.set('Photo uploaded. Tap Save changes to update your profile.');
+      })
+      .catch((err: unknown) => {
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Profile photo upload failed. Check your connection and try again.';
+        this.errorMessage.set(message);
+        this.photoPreview.set(this.store.profile().photoUrl);
+        this.uploadedAvatarUrl.set(undefined);
+      })
+      .finally(() => {
+        this.uploadingPhoto.set(false);
+      });
   }
 
   async save(): Promise<void> {
     this.errorMessage.set(null);
+    this.successMessage.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -231,8 +273,8 @@ export class EditProfilePage {
     try {
       const firstName = (v.firstName ?? '').trim();
       const lastName = (v.lastName ?? '').trim();
-      const displayName = (v.displayName ?? '').trim();
-      const fullName = displayName || [firstName, lastName].filter(Boolean).join(' ');
+      const displayName = (v.displayName ?? '').trim().replace(/^@+/, '');
+      const fullName = [firstName, lastName].filter(Boolean).join(' ') || displayName;
 
       const res = await this.store.updateProfileWithCustomerApi({
         firstName,
@@ -247,6 +289,7 @@ export class EditProfilePage {
         this.errorMessage.set(res.error ?? 'Unable to update profile.');
         return;
       }
+      this.successMessage.set('Profile updated successfully.');
       await this.router.navigateByUrl('/profile');
     } finally {
       this.saving.set(false);

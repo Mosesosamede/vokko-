@@ -50,6 +50,26 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
       </header>
 
       <main class="max-w-5xl mx-auto px-5 lg:px-8 py-5 space-y-6">
+        @if (store.isOffline()) {
+          <div class="p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Showing your last loaded bookings.</span>
+          </div>
+        }
+
+        @if (store.bookingsStatus() === 'error') {
+          <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[#D64545] text-[13px] flex items-center justify-between gap-2">
+            <span>{{ store.bookingsError() || 'Could not refresh your bookings right now.' }}</span>
+            <button
+              type="button"
+              (click)="store.refreshBookings()"
+              class="px-3 py-1.5 rounded-[8px] bg-white text-[#D64545] text-[12px] font-semibold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        }
+
         <!-- Open requests awaiting offer acceptance -->
         @if (activeTab() === 'all' && store.openRequests().length > 0) {
           <section class="space-y-2.5">
@@ -90,7 +110,12 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
         }
 
         <section class="space-y-3">
-          @if (filteredBookings().length > 0) {
+          @if (store.bookingsStatus() === 'loading' && store.bookings().length === 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div class="h-32 rounded-[18px] bg-white border border-[#E6E6DF] animate-pulse"></div>
+              <div class="h-32 rounded-[18px] bg-white border border-[#E6E6DF] animate-pulse"></div>
+            </div>
+          } @else if (filteredBookings().length > 0) {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               @for (bk of filteredBookings(); track bk.id) {
                 <article

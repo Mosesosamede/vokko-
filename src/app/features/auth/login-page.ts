@@ -1,7 +1,7 @@
-import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
-import {Router, RouterLink} from '@angular/router';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {VokkoStore} from '../../core/vokko-store';
 
 @Component({
@@ -35,6 +35,23 @@ import {VokkoStore} from '../../core/vokko-store';
         <p class="text-[14px] text-[#5E5E64] mt-1.5">
           Sign in to manage your service requests, offers, and bookings.
         </p>
+
+        @if (store.isOffline()) {
+          <div class="mt-4 p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Reconnect to sign in to your account.</span>
+          </div>
+        }
+
+        @if (verifiedBanner()) {
+          <div
+            role="status"
+            class="mt-4 p-3.5 rounded-[12px] bg-[#FEF9E2] border border-[#FDE68A] text-[#16834A] text-[13px] flex items-center gap-2"
+          >
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
+            <span>Email verified! You can sign in to your account now.</span>
+          </div>
+        }
 
         <form [formGroup]="form" (ngSubmit)="submit()" class="mt-7 space-y-4">
           <div>
@@ -81,14 +98,7 @@ import {VokkoStore} from '../../core/vokko-store';
             }
           </div>
 
-          <div class="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              (click)="showOtpPanel.set(!showOtpPanel())"
-              class="min-h-[44px] text-[13px] font-semibold text-[#5E5E64] hover:text-[#8A5E00]"
-            >
-              Verify Email / Phone OTP
-            </button>
+          <div class="flex items-center justify-end gap-2">
             <a
               routerLink="/forgot-password"
               [queryParams]="form.controls.email.value ? {email: form.controls.email.value} : null"
@@ -97,13 +107,6 @@ import {VokkoStore} from '../../core/vokko-store';
               Forgot password?
             </a>
           </div>
-
-          @if (forgotMessage()) {
-            <div class="p-3.5 rounded-[12px] bg-[#FEF9E2] text-[#16834A] text-[13px] flex items-center gap-2">
-              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
-              <span>{{ forgotMessage() }}</span>
-            </div>
-          }
 
           @if (errorMessage()) {
             <div class="p-3.5 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px] flex items-center gap-2">
@@ -122,82 +125,6 @@ import {VokkoStore} from '../../core/vokko-store';
           </button>
         </form>
 
-        @if (showOtpPanel()) {
-          <section class="mt-5 p-4 rounded-[16px] bg-white border border-[#E6E6DF] space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-[14px] font-bold text-[#111113]">Verify account OTP</h2>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  (click)="otpMode.set('email')"
-                  class="px-2.5 py-1 rounded-full text-[12px] font-semibold border"
-                  [class]="
-                    otpMode() === 'email'
-                      ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
-                      : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
-                  "
-                >
-                  Email
-                </button>
-                <button
-                  type="button"
-                  (click)="otpMode.set('phone')"
-                  class="px-2.5 py-1 rounded-full text-[12px] font-semibold border"
-                  [class]="
-                    otpMode() === 'phone'
-                      ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
-                      : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
-                  "
-                >
-                  Phone
-                </button>
-              </div>
-            </div>
-
-            <form [formGroup]="otpForm" (ngSubmit)="submitOtp()" class="space-y-3">
-              <div>
-                <label for="otp-target" class="block text-[12px] font-semibold text-[#111113] mb-1">
-                  {{ otpMode() === 'email' ? 'Email address' : 'Phone number' }}
-                </label>
-                <input
-                  id="otp-target"
-                  [type]="otpMode() === 'email' ? 'email' : 'tel'"
-                  formControlName="target"
-                  [placeholder]="otpMode() === 'email' ? 'name@example.com' : '+234 800 000 0000'"
-                  class="w-full h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
-                />
-              </div>
-              <div>
-                <label for="otp-token" class="block text-[12px] font-semibold text-[#111113] mb-1">
-                  Verification code / token
-                </label>
-                <input
-                  id="otp-token"
-                  type="text"
-                  formControlName="token"
-                  placeholder="Enter OTP token"
-                  class="w-full h-[46px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
-                />
-              </div>
-              @if (otpStatus()) {
-                <p
-                  class="text-[12px] font-medium"
-                  [class]="otpStatus()!.ok ? 'text-[#16834A]' : 'text-[#D64545]'"
-                >
-                  {{ otpStatus()!.message }}
-                </p>
-              }
-              <button
-                type="submit"
-                [disabled]="verifyingOtp()"
-                class="w-full h-[44px] rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/60 text-[#8A5E00] text-[13px] font-semibold disabled:opacity-60"
-              >
-                {{ verifyingOtp() ? 'Verifying...' : 'Verify OTP' }}
-              </button>
-            </form>
-          </section>
-        }
-
       </div>
 
       <p class="text-center text-[14px] text-[#5E5E64] mt-8">
@@ -209,29 +136,25 @@ import {VokkoStore} from '../../core/vokko-store';
     </main>
   `,
 })
-export class LoginPage {
-  private readonly store = inject(VokkoStore);
+export class LoginPage implements OnInit {
+  readonly store = inject(VokkoStore);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly showPassword = signal(false);
   readonly submitting = signal(false);
-  readonly sendingForgot = signal(false);
-  readonly forgotMessage = signal<string | null>(null);
+  readonly verifiedBanner = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly showOtpPanel = signal(false);
-  readonly otpMode = signal<'email' | 'phone'>('email');
-  readonly verifyingOtp = signal(false);
-  readonly otpStatus = signal<{ok: boolean; message: string} | null>(null);
+  ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('verified') === '1') {
+      this.verifiedBanner.set(true);
+    }
+  }
 
   readonly form = new FormGroup({
     email: new FormControl('', [Validators.required, Validators.email]),
     password: new FormControl('', [Validators.required, Validators.minLength(6)]),
-  });
-
-  readonly otpForm = new FormGroup({
-    target: new FormControl('', [Validators.required]),
-    token: new FormControl('', [Validators.required]),
   });
 
   async submit(): Promise<void> {
@@ -255,62 +178,6 @@ export class LoginPage {
       await this.router.navigateByUrl(nextRoute);
     } finally {
       this.submitting.set(false);
-    }
-  }
-
-  async sendForgotPassword(): Promise<void> {
-    this.errorMessage.set(null);
-    this.forgotMessage.set(null);
-    const emailCtrl = this.form.controls.email;
-    const email = (emailCtrl.value ?? '').trim();
-    if (!email || emailCtrl.invalid) {
-      emailCtrl.markAsTouched();
-      this.errorMessage.set('Enter your email address above first to reset your password.');
-      return;
-    }
-    this.sendingForgot.set(true);
-    try {
-      const res = await this.store.forgotPasswordWithCustomerApi(email);
-      if (!res.ok) {
-        this.errorMessage.set(res.error ?? 'Unable to send reset instructions.');
-        return;
-      }
-      this.forgotMessage.set(
-        res.message ?? 'Password reset instructions have been sent to your email.',
-      );
-    } finally {
-      this.sendingForgot.set(false);
-    }
-  }
-
-  async submitOtp(): Promise<void> {
-    this.otpStatus.set(null);
-    if (this.otpForm.invalid) {
-      this.otpForm.markAllAsTouched();
-      return;
-    }
-    const raw = this.otpForm.getRawValue();
-    const target = (raw.target ?? '').trim();
-    const token = (raw.token ?? '').trim();
-    this.verifyingOtp.set(true);
-    try {
-      const res =
-        this.otpMode() === 'email'
-          ? await this.store.verifyEmailWithCustomerApi(target, token)
-          : await this.store.verifyPhoneWithCustomerApi(target, token);
-      if (!res.ok) {
-        this.otpStatus.set({ok: false, message: res.error ?? 'Invalid verification code.'});
-        return;
-      }
-      this.otpStatus.set({
-        ok: true,
-        message:
-          this.otpMode() === 'email'
-            ? 'Email verified! You can now log in above.'
-            : 'Phone verified! You can now log in above.',
-      });
-    } finally {
-      this.verifyingOtp.set(false);
     }
   }
 

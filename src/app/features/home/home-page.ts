@@ -26,6 +26,24 @@ import {ServiceCard} from '../../shared/service-card';
       <app-desktop-topbar />
 
       <main class="max-w-6xl mx-auto px-4 sm:px-5 lg:px-8 pt-3.5 lg:pt-6 space-y-4 lg:space-y-5">
+        @if (store.isOffline()) {
+          <div class="p-3 rounded-[14px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Showing saved information until connectivity returns.</span>
+          </div>
+        } @else if (store.sessionSyncStatus() === 'error') {
+          <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[#D64545] text-[13px] flex items-center justify-between gap-2">
+            <span>{{ store.sessionSyncError() || 'Could not refresh your account data.' }}</span>
+            <button
+              type="button"
+              (click)="store.retrySyncCustomerData()"
+              class="px-3 py-1.5 rounded-[8px] bg-white text-[#D64545] text-[12px] font-semibold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        }
+
         <!-- 1. Top Header Card with Curved Signature Line + Location + Search -->
         <section class="relative overflow-hidden bg-white border border-[#E6E6DF] rounded-[22px] p-4 shadow-[0_6px_22px_rgba(17,17,19,0.04)] space-y-2.5">
           <!-- Soft ambient mint decorative glow -->
@@ -126,10 +144,6 @@ import {ServiceCard} from '../../shared/service-card';
                 } @else {
                   <span>{{ store.profile().initials }}</span>
                 }
-                <span
-                  aria-hidden="true"
-                  class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#16834A] ring-2 ring-white"
-                ></span>
               </a>
 
               <!-- Underline directly beneath "TA" with subtle curved border end -->
@@ -278,7 +292,50 @@ import {ServiceCard} from '../../shared/service-card';
           </div>
         </section>
 
-        <!-- 4. Three Main Launch Service Cards -->
+        <!-- 4. Active Booking & Recent Bookings -->
+        @if (store.primaryActiveBooking(); as activeBk) {
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[18px] lg:text-[20px] font-bold text-[#111113]">Active booking</h2>
+              <a
+                routerLink="/bookings"
+                class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
+              >
+                View all
+              </a>
+            </div>
+            <div class="bg-gradient-to-r from-[#FEF6D8] via-[#FEF6D8] to-[#FFFDF2] border border-[#FDE68A] rounded-[18px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-[12px] font-semibold text-[#6E4900] tabular-nums">
+                  {{ activeBk.reference }} · {{ bookingStatusLabel(activeBk.status) }}
+                </p>
+                <p class="text-[16px] font-bold text-[#111113] truncate mt-0.5">{{ activeBk.serviceName }}</p>
+                <p class="text-[12px] text-[#5E5E64] truncate mt-0.5">
+                  {{ activeBk.scheduledDate }}@if (activeBk.scheduledSlot) { · {{ activeBk.scheduledSlot }}}
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <a
+                  [routerLink]="['/bookings', activeBk.id]"
+                  class="min-h-[40px] px-3.5 rounded-[11px] bg-white border border-[#E4DFC8] text-[#111113] text-[13px] font-semibold inline-flex items-center gap-1"
+                >
+                  Details
+                </a>
+                @if (activeBk.pickupDeliveryIncluded && activeBk.status !== 'cancelled') {
+                  <a
+                    [routerLink]="['/bookings', activeBk.id, 'track']"
+                    class="min-h-[40px] px-3.5 rounded-[11px] bg-[#F5B800] text-black text-[13px] font-semibold inline-flex items-center gap-1"
+                  >
+                    <mat-icon class="!text-[16px] !w-4 !h-4">two_wheeler</mat-icon>
+                    <span>Track</span>
+                  </a>
+                }
+              </div>
+            </div>
+          </section>
+        }
+
+        <!-- 4b. Backend-Driven Main Service Categories (no hardcoded production categories) -->
         <section class="space-y-2.5">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
@@ -293,50 +350,94 @@ import {ServiceCard} from '../../shared/service-card';
             </a>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <a
-              routerLink="/services/laundry"
-              class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
-            >
-              <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
-                <mat-icon class="!text-[24px] !w-6 !h-6">local_laundry_service</mat-icon>
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="text-[15px] font-bold text-[#111113]">Laundry &amp; Dry Cleaning</p>
-                <p class="text-[12px] text-[#5E5E64] mt-0.5">Wash &amp; fold, wash &amp; iron, pressing, bedding, and dry cleaning.</p>
-              </div>
-              <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
-            </a>
-
-            <a
-              routerLink="/services/home-cleaning"
-              class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
-            >
-              <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
-                <mat-icon class="!text-[24px] !w-6 !h-6">cleaning_services</mat-icon>
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="text-[15px] font-bold text-[#111113]">Home Cleaning</p>
-                <p class="text-[12px] text-[#5E5E64] mt-0.5">Regular, deep, move-in/out, kitchen, bathroom, and office cleaning.</p>
-              </div>
-              <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
-            </a>
-
-            <a
-              routerLink="/services/upholstery"
-              class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
-            >
-              <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
-                <mat-icon class="!text-[24px] !w-6 !h-6">weekend</mat-icon>
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="text-[15px] font-bold text-[#111113]">Sofa &amp; Rug Cleaning</p>
-                <p class="text-[12px] text-[#5E5E64] mt-0.5">Sofas, rugs, carpets, mattresses, curtains, and car upholstery.</p>
-              </div>
-              <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
-            </a>
-          </div>
+          @if (store.catalogueStatus() === 'loading' && store.categories().length === 0) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              @for (item of [1, 2, 3, 4]; track item) {
+                <div class="h-24 rounded-[18px] bg-white border border-[#E6E6DF] animate-pulse"></div>
+              }
+            </div>
+          } @else if (store.catalogueStatus() === 'error' && store.categories().length === 0) {
+            <div class="bg-white border border-[#F5B7B7] rounded-[18px] p-5 flex items-center justify-between gap-3">
+              <p class="text-[13px] text-[#D64545]">
+                {{ store.catalogueError() || 'Could not load service categories right now.' }}
+              </p>
+              <button
+                type="button"
+                (click)="store.ensureCatalogueLoaded(true)"
+                class="min-h-[38px] px-3.5 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold shrink-0"
+              >
+                Retry
+              </button>
+            </div>
+          } @else if (primaryCategories().length > 0) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              @for (cat of primaryCategories(); track cat.id) {
+                <a
+                  [routerLink]="['/categories', cat.id]"
+                  class="group bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[18px] p-4 flex items-center sm:flex-col sm:items-start gap-3 shadow-[0_2px_10px_rgba(17,17,19,0.03)] hover:shadow-[0_6px_18px_rgba(245,184,0,0.08)] transition-all"
+                >
+                  <span class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0 group-hover:bg-[#F5B800] group-hover:text-black transition-colors">
+                    <mat-icon class="!text-[24px] !w-6 !h-6">{{ cat.icon }}</mat-icon>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[15px] font-bold text-[#111113] truncate">{{ cat.name }}</p>
+                    <p class="text-[12px] text-[#5E5E64] mt-0.5 line-clamp-2">{{ cat.shortDescription }}</p>
+                  </div>
+                  <mat-icon class="sm:hidden !text-[20px] !w-5 !h-5 text-[#5E5E64] shrink-0">chevron_right</mat-icon>
+                </a>
+              }
+            </div>
+          } @else {
+            <div class="bg-white border border-[#E6E6DF] rounded-[18px] p-6 text-center space-y-2">
+              <p class="text-[14px] font-semibold text-[#111113]">No service categories available yet</p>
+              <p class="text-[12px] text-[#5E5E64]">Categories will appear here as soon as the catalogue loads.</p>
+            </div>
+          }
         </section>
+
+        @if (store.bookingsStatus() === 'error' && store.bookings().length === 0) {
+          <section class="bg-white border border-[#F5B7B7] rounded-[18px] p-4 flex items-center justify-between gap-3">
+            <p class="text-[13px] text-[#D64545]">
+              {{ store.bookingsError() || 'Could not load recent bookings.' }}
+            </p>
+            <button
+              type="button"
+              (click)="store.refreshBookings()"
+              class="min-h-[38px] px-3.5 rounded-[10px] bg-[#FEF6D8] text-[#8A5E00] text-[12px] font-semibold shrink-0"
+            >
+              Retry
+            </button>
+          </section>
+        } @else if (store.recentBookings().length > 0) {
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[18px] lg:text-[20px] font-bold text-[#111113]">Recent bookings</h2>
+              <a
+                routerLink="/bookings"
+                class="min-h-[36px] px-1.5 inline-flex items-center text-[13px] font-semibold text-[#8A5E00] hover:underline whitespace-nowrap"
+              >
+                See all
+              </a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              @for (bk of store.recentBookings(); track bk.id) {
+                <a
+                  [routerLink]="['/bookings', bk.id]"
+                  class="bg-white border border-[#E6E6DF] hover:border-[#F5B800] rounded-[16px] p-3.5 flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div class="min-w-0">
+                    <p class="text-[12px] text-[#5E5E64] tabular-nums">
+                      {{ bk.reference }} · {{ bookingStatusLabel(bk.status) }}
+                    </p>
+                    <p class="text-[14px] font-bold text-[#111113] truncate mt-0.5">{{ bk.serviceName }}</p>
+                    <p class="text-[12px] text-[#5E5E64] truncate">{{ bk.scheduledDate }}</p>
+                  </div>
+                  <mat-icon class="!text-[20px] !w-5 !h-5 text-[#919198] shrink-0">chevron_right</mat-icon>
+                </a>
+              }
+            </div>
+          </section>
+        }
 
         <!-- 4b. Service Categories (Row 1 always shown; Row 2 auto-collapses after 5s & on scroll up) -->
         <section class="space-y-2.5">
@@ -1042,6 +1143,21 @@ export class HomePage implements OnInit, OnDestroy {
     this.lastManualToggleAt = Date.now();
     this.hasAutoCollapsedOnce.set(true);
     this.showMoreCategories.update((v) => !v);
+  }
+
+  bookingStatusLabel(status: Booking['status']): string {
+    switch (status) {
+      case 'upcoming':
+        return 'Upcoming';
+      case 'active':
+        return 'In progress';
+      case 'awaiting_confirmation':
+        return 'Needs confirmation';
+      case 'completed':
+        return 'Completed';
+      case 'cancelled':
+        return 'Cancelled';
+    }
   }
 
   categoryTintClass(categoryId: string): string {

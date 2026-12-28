@@ -1,5 +1,5 @@
 import {HttpClient, HttpErrorResponse, HttpHeaders, HttpParams} from '@angular/common/http';
-import {computed, inject, Injectable, signal} from '@angular/core';
+import {computed, inject, Injectable, InjectionToken, signal} from '@angular/core';
 import {firstValueFrom, timeout, TimeoutError} from 'rxjs';
 import {createClient, type Session, type SupabaseClient, type User} from '@supabase/supabase-js';
 import {environment} from '../../environments/environment';
@@ -19,6 +19,7 @@ import {
   CreateReviewDto,
   CreateSignedDownloadDto,
   CreateSignedUploadDto,
+  CustomerAddressRow,
   CustomerAuthSessionUser,
   CustomerRegisterDto,
   DELETECustomerAddressesAddressIdResponse,
@@ -165,12 +166,17 @@ export function cleanSupabaseErrorMessage(rawMsg: string, status = 400): string 
     return 'Unable to connect to the authentication server. Please check your internet connection.';
   }
   if (
-    lower.includes('jwt') ||
     lower.includes('token is expired') ||
+    lower.includes('jwt expired') ||
     lower.includes('session expired') ||
-    status === 401
+    lower.includes('refresh_token_not_found') ||
+    lower.includes('refresh_token_already_used') ||
+    lower.includes('session_not_found')
   ) {
     return 'Your session has expired. Please sign in again.';
+  }
+  if (status === 401 && rawMsg.trim()) {
+    return rawMsg.trim();
   }
   if (lower.includes('http failure response for')) {
     if (status === 400) return 'Invalid request. Please check the information entered and try again.';
@@ -284,16 +290,28 @@ export function formatApiErrorMessage(err: unknown, fallback = 'Something went w
   return apiErr.message || fallback;
 }
 
+export interface VokkoClientEnvironment {
+  readonly vokkoApiBaseUrl: string;
+  readonly supabaseUrl: string;
+  readonly supabasePublishableKey: string;
+}
+
+export const VOKKO_ENVIRONMENT = new InjectionToken<VokkoClientEnvironment>('VOKKO_ENVIRONMENT', {
+  providedIn: 'root',
+  factory: () => environment,
+});
+
 @Injectable({providedIn: 'root'})
 export class CustomerApiService {
   private readonly http = inject(HttpClient);
+  private readonly env = inject(VOKKO_ENVIRONMENT);
 
   // Supabase Auth owns session persistence, refresh rotation and recovery callbacks.
   private readonly supabase: SupabaseClient;
   private readonly isSupabaseConfigured = Boolean(
-    environment.supabaseUrl &&
-      environment.supabasePublishableKey &&
-      !environment.supabasePublishableKey.includes('REPLACE_WITH_YOUR_PROJECT_KEY'),
+    this.env.supabaseUrl &&
+      this.env.supabasePublishableKey &&
+      !this.env.supabasePublishableKey.includes('REPLACE_WITH_YOUR_PROJECT_KEY'),
   );
   private readonly _accessToken = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
@@ -316,8 +334,8 @@ export class CustomerApiService {
     }
 
     this.supabase = createClient(
-      environment.supabaseUrl || 'https://missing-project.supabase.co',
-      environment.supabasePublishableKey || 'missing-supabase-publishable-key',
+      this.env.supabaseUrl || 'https://missing-project.supabase.co',
+      this.env.supabasePublishableKey || 'missing-supabase-publishable-key',
       {
         auth: {
           persistSession: true,
@@ -376,8 +394,8 @@ export class CustomerApiService {
     const displayName = String(metadata['display_name'] ?? metadata['displayName'] ?? '').trim();
     const fullName =
       String(metadata['full_name'] ?? metadata['fullName'] ?? '').trim() ||
-      displayName ||
-      [firstName, lastName].filter(Boolean).join(' ');
+      [firstName, lastName].filter(Boolean).join(' ') ||
+      displayName;
     return {
       id: user.id,
       email: user.email ?? '',
@@ -425,6 +443,10 @@ export class CustomerApiService {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     });
+    const publishableKey = (this.env.supabasePublishableKey ?? '').trim();
+    if (publishableKey) {
+      headers = headers.set('apikey', publishableKey);
+    }
     const token = this._accessToken();
     if (withAuth && token) {
       headers = headers.set('Authorization', `Bearer ${token}`);
@@ -443,6 +465,18 @@ export class CustomerApiService {
     return params;
   }
 
+  private effectiveApiBaseUrl(): string {
+    const rawApi = (this.env.vokkoApiBaseUrl ?? '').trim().replace(/\/+$/, '');
+    const rawSupabase = (this.env.supabaseUrl ?? '').trim().replace(/\/+$/, '');
+    // The client calls Supabase Edge Function action routes (/foundation, /location, /marketplace, etc.).
+    // If the runtime environment still injects the legacy Render host while supabaseUrl is configured,
+    // route directly to Supabase Edge Functions instead of hitting the Render HTML page.
+    if (rawSupabase && (!rawApi || /vokko-api-staging\.onrender\.com/i.test(rawApi))) {
+      return `${rawSupabase}/functions/v1`;
+    }
+    return rawApi;
+  }
+
   private async request<T>(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
@@ -459,13 +493,21 @@ export class CustomerApiService {
     const withAuth = options?.auth ?? true;
     const retryOn401 = options?.retryOn401 ?? true;
     const isSafeGet = method === 'GET' || options?.retrySafe === true;
-    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 1 : 0);
+    const retriesLeft = options?.retriesLeft ?? (isSafeGet ? 2 : 0);
     const timeoutMs = options?.timeoutMs ?? (isSafeGet ? 15000 : 30000);
     const params = this.toHttpParams(options?.query);
-    const url = resolveVokkoApiUrl(path);
+    const url = resolveVokkoApiUrl(path, this.effectiveApiBaseUrl());
 
     try {
-      if (withAuth) await this.initializeSession();
+      if (withAuth) {
+        await this.initializeSession();
+        if (this.isSupabaseConfigured) {
+          const {data} = await this.supabase.auth.getSession().catch(() => ({data: {session: null}}));
+          if (data.session?.access_token) {
+            this.applySupabaseSession(data.session);
+          }
+        }
+      }
       const headers = this.buildHeaders(withAuth);
       this.lastError.set(null);
       const req$ = this.http.request<T>(method, url, {
@@ -507,8 +549,11 @@ export class CustomerApiService {
         apiErr.statusCode === 502 ||
         apiErr.statusCode === 503 ||
         apiErr.statusCode === 504;
-      if (isSafeGet && retriesLeft > 0 && isTransient) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+      if (isSafeGet && isOnline && retriesLeft > 0 && isTransient) {
+        const attemptIndex = 2 - retriesLeft;
+        const backoffMs = Math.min(2500, 600 * Math.pow(2, attemptIndex));
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
         return this.request<T>(method, path, {...options, retriesLeft: retriesLeft - 1});
       }
       this.lastError.set(apiErr);
@@ -516,22 +561,70 @@ export class CustomerApiService {
     }
   }
 
+  private isRevokedOrInvalidRefreshError(err: unknown): boolean {
+    if (!err || typeof err !== 'object') return false;
+    const e = err as {status?: number; code?: string; message?: string};
+    const status = typeof e.status === 'number' ? e.status : 0;
+    const msg = `${e.code ?? ''} ${e.message ?? ''}`.toLowerCase();
+    if (status === 400 || status === 401 || status === 403) {
+      return (
+        msg.includes('invalid') ||
+        msg.includes('expired') ||
+        msg.includes('revoked') ||
+        msg.includes('refresh_token') ||
+        msg.includes('refresh token') ||
+        msg.includes('not found') ||
+        msg.includes('already used')
+      );
+    }
+    return (
+      msg.includes('invalid_grant') ||
+      msg.includes('refresh_token_not_found') ||
+      msg.includes('refresh_token_already_used') ||
+      msg.includes('session_not_found')
+    );
+  }
+
   private async tryRefreshSession(): Promise<boolean> {
     if (!this.isSupabaseConfigured || !this._refreshToken()) return false;
     if (this.refreshInFlight) return this.refreshInFlight;
 
+    const failedToken = this._accessToken();
     this.refreshInFlight = (async () => {
       try {
+        // Check if Supabase autoRefreshToken already rotated the session before refreshing manually.
+        const current = await this.supabase.auth.getSession().catch(() => ({data: {session: null}}));
+        if (
+          current.data.session?.access_token &&
+          current.data.session.access_token !== failedToken
+        ) {
+          this.applySupabaseSession(current.data.session);
+          return true;
+        }
+
         const {data, error} = await this.supabase.auth.refreshSession();
-        if (error || !data.session) {
-          await this.supabase.auth.signOut({scope: 'local'}).catch(() => undefined);
-          this.clearSession();
+        if (error) {
+          // Only sign out when the refresh token is genuinely invalid or revoked.
+          // Preserve session on temporary network/offline failures so customers are not logged out.
+          if (this.isRevokedOrInvalidRefreshError(error)) {
+            await this.supabase.auth.signOut({scope: 'local'}).catch(() => undefined);
+            this.clearSession();
+          }
+          return false;
+        }
+        if (!data.session) {
+          if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+            await this.supabase.auth.signOut({scope: 'local'}).catch(() => undefined);
+            this.clearSession();
+          }
           return false;
         }
         this.applySupabaseSession(data.session);
         return true;
-      } catch {
-        this.clearSession();
+      } catch (err: unknown) {
+        if (this.isRevokedOrInvalidRefreshError(err)) {
+          this.clearSession();
+        }
         return false;
       } finally {
         this.refreshInFlight = null;
@@ -547,13 +640,6 @@ export class CustomerApiService {
   // ==========================================================================
   // Supabase Edge Function Action Routing Helpers
   // ==========================================================================
-  private callAuth<T>(action: string, body?: unknown, auth = true): Promise<T> {
-    return this.request<T>('POST', '/auth', {
-      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
-      auth,
-    });
-  }
-
   private callLocation<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/location', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
@@ -706,10 +792,32 @@ export class CustomerApiService {
     return {emailVerified: Boolean(data.user?.email_confirmed_at), userId: data.user?.id ?? ''};
   }
 
-  // Phone OTP remains on the existing verified phone-auth integration until VOKKO
-  // configures Supabase phone sign-in and an SMS provider for the customer project.
-  verifyPhone(dto: VerifyPhoneOtpDto): Promise<POSTCustomerAuthVerifyPhoneResponse> {
-    return this.callAuth<POSTCustomerAuthVerifyPhoneResponse>('verify_phone', dto, false);
+  async resendSignupEmail(email: string): Promise<{sent: boolean; message: string}> {
+    this.assertSupabaseConfigured();
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/login?verified=1` : undefined;
+    const {error} = await this.supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      ...(redirectTo ? {options: {emailRedirectTo: redirectTo}} : {}),
+    });
+    if (error) throw this.toAuthError(error, '/auth/resend');
+    return {
+      sent: true,
+      message: 'Verification email sent. Check your inbox and spam folder.',
+    };
+  }
+
+  async verifyPhone(dto: VerifyPhoneOtpDto): Promise<POSTCustomerAuthVerifyPhoneResponse> {
+    this.assertSupabaseConfigured();
+    const {data, error} = await this.supabase.auth.verifyOtp({
+      phone: dto.phone.trim(),
+      token: dto.token.trim(),
+      type: 'sms',
+    });
+    if (error) throw this.toAuthError(error);
+    if (data.session) this.applySupabaseSession(data.session);
+    return {phoneVerified: Boolean(data.user?.phone_confirmed_at), userId: data.user?.id ?? ''};
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<POSTCustomerAuthForgotPasswordResponse> {
@@ -801,28 +909,254 @@ export class CustomerApiService {
     return data as PATCHCustomerProfileResponse;
   }
 
-  listAddresses(): Promise<GETCustomerAddressesResponse> {
-    return this.callLocation<GETCustomerAddressesResponse>('list_addresses', {});
+  private async resolveActiveSessionUser(): Promise<CustomerAuthSessionUser> {
+    this.assertSupabaseConfigured();
+    await this.initializeSession();
+
+    const {data, error} = await this.supabase.auth.getSession();
+    if (!error && data.session?.user) {
+      this.applySupabaseSession(data.session);
+      return this.mapSupabaseUser(data.session.user);
+    }
+
+    if (this._refreshToken()) {
+      const refreshed = await this.tryRefreshSession();
+      if (refreshed && this.authUser()) {
+        return this.authUser()!;
+      }
+    }
+
+    const userRes = await this.supabase.auth.getUser().catch(() => ({data: {user: null}, error: null}));
+    if (userRes.data.user) {
+      const mapped = this.mapSupabaseUser(userRes.data.user);
+      this.authUser.set(mapped);
+      return mapped;
+    }
+
+    throw new CustomerApiError({
+      success: false,
+      statusCode: 401,
+      errorCode: 'MissingActiveUser',
+      message: 'Please sign in to manage your saved addresses.',
+      path: '/addresses',
+      timestamp: new Date().toISOString(),
+    });
   }
 
-  createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
-    return this.callLocation<POSTCustomerAddressesResponse>('save_address', dto);
+  private normalizeCoordinatePair(
+    lat?: number | null,
+    lng?: number | null,
+  ): {latitude: number | null; longitude: number | null} {
+    const validLat =
+      typeof lat === 'number' && Number.isFinite(lat) && lat >= -90 && lat <= 90;
+    const validLng =
+      typeof lng === 'number' && Number.isFinite(lng) && lng >= -180 && lng <= 180;
+    if (validLat && validLng) {
+      return {
+        latitude: Number(lat.toFixed(7)),
+        longitude: Number(lng.toFixed(7)),
+      };
+    }
+    return {latitude: null, longitude: null};
   }
 
-  updateAddress(
+  private toDatabaseError(
+    error: {message: string; code?: string; details?: string; hint?: string},
+    path = '/addresses',
+  ): CustomerApiError {
+    const message = error.code === '23505'
+      ? 'Only one default address is allowed. Please try saving again.'
+      : error.code === '42501'
+        ? 'Database permission denied for addresses. Verify RLS policies for authenticated users.'
+        : error.message || 'Could not save address to the database.';
+    return new CustomerApiError({
+      success: false,
+      statusCode: error.code === '42501' ? 403 : 400,
+      errorCode: error.code || 'DatabaseError',
+      message,
+      path,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  private normalizeAddressRow(row: Record<string, unknown>): CustomerAddressRow {
+    const id = String(row['id'] ?? '');
+    const lat = row['latitude'] !== null && row['latitude'] !== undefined && row['latitude'] !== ''
+      ? Number(row['latitude'])
+      : null;
+    const lng = row['longitude'] !== null && row['longitude'] !== undefined && row['longitude'] !== ''
+      ? Number(row['longitude'])
+      : null;
+    const addressLine = String(row['address_line'] ?? row['formatted_address'] ?? row['street'] ?? '');
+    return {
+      ...(row as unknown as CustomerAddressRow),
+      id,
+      $id: id,
+      user_id: row['user_id'] ? String(row['user_id']) : undefined,
+      label: row['label'] ? String(row['label']) : 'Home',
+      recipient_name: row['recipient_name'] ? String(row['recipient_name']) : null,
+      recipient_phone: row['recipient_phone'] ? String(row['recipient_phone']) : null,
+      address_line: addressLine,
+      formatted_address: addressLine,
+      street: addressLine,
+      landmark: row['landmark'] ? String(row['landmark']) : null,
+      city: row['city'] ? String(row['city']) : null,
+      state: row['state'] ? String(row['state']) : null,
+      country: row['country'] ? String(row['country']) : 'Nigeria',
+      latitude: lat !== null && Number.isFinite(lat) ? lat : null,
+      longitude: lng !== null && Number.isFinite(lng) ? lng : null,
+      is_default: Boolean(row['is_default']),
+      geocoding_status: (row['geocoding_status'] as CustomerAddressRow['geocoding_status']) ?? 'unverified',
+      geocoded_at: row['geocoded_at'] ? String(row['geocoded_at']) : null,
+    };
+  }
+
+  async listAddresses(): Promise<GETCustomerAddressesResponse> {
+    const user = await this.resolveActiveSessionUser();
+    const {data, error} = await this.supabase
+      .from('addresses')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('is_default', {ascending: false})
+      .order('created_at', {ascending: false});
+
+    if (error) throw this.toDatabaseError(error, '/addresses');
+    return (Array.isArray(data) ? data : []).map((row) =>
+      this.normalizeAddressRow(row as Record<string, unknown>),
+    );
+  }
+
+  async createAddress(dto: CreateAddressDto): Promise<POSTCustomerAddressesResponse> {
+    const user = await this.resolveActiveSessionUser();
+    const coords = this.normalizeCoordinatePair(dto.latitude, dto.longitude);
+    const hasCoords = coords.latitude !== null && coords.longitude !== null;
+    const addressLine = (dto.addressLine ?? dto.formattedAddress ?? dto.street ?? '').trim();
+    if (!addressLine) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 400,
+        errorCode: 'ValidationError',
+        message: 'Address line is required.',
+        path: '/addresses',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const isDefault = Boolean(dto.isDefault);
+    if (isDefault) {
+      const {error: unsetErr} = await this.supabase
+        .from('addresses')
+        .update({is_default: false})
+        .eq('user_id', user.id)
+        .eq('is_default', true);
+      if (unsetErr) throw this.toDatabaseError(unsetErr, '/addresses');
+    }
+
+    const defaultRecipientName =
+      dto.recipientName?.trim() ||
+      user.fullName?.trim() ||
+      [user.firstName, user.lastName].filter(Boolean).join(' ').trim() ||
+      user.displayName?.trim() ||
+      null;
+    const defaultRecipientPhone = dto.recipientPhone?.trim() || user.phone?.trim() || null;
+    const landmark = (dto.landmark ?? dto.deliveryInstructions ?? '').trim() || null;
+    const geocodingStatus = dto.geocodingStatus ?? (hasCoords ? 'verified' : 'unverified');
+
+    const payload = {
+      user_id: user.id,
+      label: (dto.label ?? 'Home').trim() || null,
+      recipient_name: defaultRecipientName,
+      recipient_phone: defaultRecipientPhone,
+      address_line: addressLine,
+      landmark,
+      city: dto.city?.trim() || null,
+      state: dto.state?.trim() || null,
+      country: dto.country?.trim() || 'Nigeria',
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      is_default: isDefault,
+      geocoding_status: geocodingStatus,
+      geocoded_at: geocodingStatus === 'verified' ? new Date().toISOString() : null,
+    };
+
+    const {data, error} = await this.supabase
+      .from('addresses')
+      .insert(payload)
+      .select('*')
+      .single();
+
+    if (error) throw this.toDatabaseError(error, '/addresses');
+    return this.normalizeAddressRow(data as Record<string, unknown>);
+  }
+
+  async updateAddress(
     addressId: string,
     dto: UpdateAddressDto,
   ): Promise<PATCHCustomerAddressesAddressIdResponse> {
-    return this.callLocation<PATCHCustomerAddressesAddressIdResponse>('update_address', {
-      address_id: addressId,
-      ...dto,
-    });
+    const user = await this.resolveActiveSessionUser();
+
+    if (dto.isDefault === true) {
+      const {error: unsetErr} = await this.supabase
+        .from('addresses')
+        .update({is_default: false})
+        .eq('user_id', user.id)
+        .eq('is_default', true)
+        .neq('id', addressId);
+      if (unsetErr) throw this.toDatabaseError(unsetErr, `/addresses/${addressId}`);
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (dto.label !== undefined) patch['label'] = dto.label.trim() || null;
+    if (dto.recipientName !== undefined) patch['recipient_name'] = dto.recipientName.trim() || null;
+    if (dto.recipientPhone !== undefined) patch['recipient_phone'] = dto.recipientPhone.trim() || null;
+    if (dto.addressLine !== undefined || dto.formattedAddress !== undefined || dto.street !== undefined) {
+      const line = (dto.addressLine ?? dto.formattedAddress ?? dto.street ?? '').trim();
+      if (line) patch['address_line'] = line;
+    }
+    if (dto.landmark !== undefined || dto.deliveryInstructions !== undefined) {
+      patch['landmark'] = (dto.landmark ?? dto.deliveryInstructions ?? '').trim() || null;
+    }
+    if (dto.city !== undefined) patch['city'] = dto.city.trim() || null;
+    if (dto.state !== undefined) patch['state'] = dto.state.trim() || null;
+    if (dto.country !== undefined) patch['country'] = dto.country.trim() || 'Nigeria';
+    if (dto.isDefault !== undefined) patch['is_default'] = dto.isDefault;
+
+    if (dto.latitude !== undefined || dto.longitude !== undefined) {
+      const coords = this.normalizeCoordinatePair(dto.latitude, dto.longitude);
+      patch['latitude'] = coords.latitude;
+      patch['longitude'] = coords.longitude;
+      const status =
+        dto.geocodingStatus ??
+        (coords.latitude !== null && coords.longitude !== null ? 'verified' : 'unverified');
+      patch['geocoding_status'] = status;
+      patch['geocoded_at'] = status === 'verified' ? new Date().toISOString() : null;
+    } else if (dto.geocodingStatus !== undefined) {
+      patch['geocoding_status'] = dto.geocodingStatus;
+      patch['geocoded_at'] = dto.geocodingStatus === 'verified' ? new Date().toISOString() : null;
+    }
+
+    const {data, error} = await this.supabase
+      .from('addresses')
+      .update(patch)
+      .eq('id', addressId)
+      .eq('user_id', user.id)
+      .select('*')
+      .single();
+
+    if (error) throw this.toDatabaseError(error, `/addresses/${addressId}`);
+    return this.normalizeAddressRow(data as Record<string, unknown>);
   }
 
-  deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
-    return this.callLocation<DELETECustomerAddressesAddressIdResponse>('delete_address', {
-      address_id: addressId,
-    });
+  async deleteAddress(addressId: string): Promise<DELETECustomerAddressesAddressIdResponse> {
+    const user = await this.resolveActiveSessionUser();
+    const {error} = await this.supabase
+      .from('addresses')
+      .delete()
+      .eq('id', addressId)
+      .eq('user_id', user.id);
+
+    if (error) throw this.toDatabaseError(error, `/addresses/${addressId}`);
+    return {deleted: true, addressId};
   }
 
   getBookingHistory(): Promise<GETCustomerProfileBookingHistoryResponse> {
@@ -1140,11 +1474,36 @@ export class CustomerApiService {
     });
   }
 
-  // Convenience helper to upload a file to signed upload URL if backend bucket accepts direct upload
+  // Convenience helper to upload a file to signed upload URL with MIME/size validation and explicit error propagation
   async uploadFileToBucket(
     bucket: CreateSignedUploadDto['bucket'],
     file: File,
   ): Promise<POSTCustomerStorageSignedUploadResponse> {
+    const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const maxBytes = 5 * 1024 * 1024;
+    if (bucket === 'profile-images') {
+      if (!allowedMimes.has(file.type)) {
+        throw new CustomerApiError({
+          success: false,
+          statusCode: 400,
+          errorCode: 'InvalidFileType',
+          message: 'Please select a JPEG, PNG, or WebP image.',
+          path: '/storage/signed-upload',
+          timestamp: new Date().toISOString(),
+        });
+      }
+      if (file.size > maxBytes) {
+        throw new CustomerApiError({
+          success: false,
+          statusCode: 400,
+          errorCode: 'FileTooLarge',
+          message: 'Profile image must be 5 MB or smaller.',
+          path: '/storage/signed-upload',
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
     const signed = await this.createSignedUpload({
       bucket,
       fileName: file.name,
@@ -1152,11 +1511,29 @@ export class CustomerApiService {
       fileSizeBytes: file.size,
     });
     const uploadTarget = signed.signedUploadUrl || signed.uploadEndpoint;
-    if (uploadTarget) {
-      const formData = new FormData();
-      formData.append('fileId', signed.fileId);
-      formData.append('file', file);
-      await fetch(uploadTarget, {method: 'POST', body: formData}).catch(() => undefined);
+    if (!uploadTarget) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 500,
+        errorCode: 'MissingUploadTarget',
+        message: 'Upload URL was not returned by the server. Please try again.',
+        path: '/storage/signed-upload',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    const formData = new FormData();
+    formData.append('fileId', signed.fileId);
+    formData.append('file', file);
+    const uploadRes = await fetch(uploadTarget, {method: 'POST', body: formData});
+    if (!uploadRes.ok) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: uploadRes.status,
+        errorCode: 'StorageUploadFailed',
+        message: 'Could not upload your image to storage. Please check your connection and try again.',
+        path: '/storage/signed-upload',
+        timestamp: new Date().toISOString(),
+      });
     }
     return signed;
   }

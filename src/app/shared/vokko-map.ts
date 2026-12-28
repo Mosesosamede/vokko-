@@ -1,5 +1,19 @@
-import {ChangeDetectionStrategy, Component, computed, inject, input, output} from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  OnDestroy,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
+import * as L from 'leaflet';
 import {VokkoStore} from '../core/vokko-store';
 
 export interface MapCoordinate {
@@ -12,6 +26,8 @@ export interface MapPin {
   area: string;
   x: number;
   y: number;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface MapProviderMarker {
@@ -23,6 +39,8 @@ export interface MapProviderMarker {
   area: string;
   x: number;
   y: number;
+  latitude?: number;
+  longitude?: number;
   selected?: boolean;
 }
 
@@ -30,7 +48,14 @@ export interface MapRiderMarker {
   name: string;
   x: number;
   y: number;
+  latitude?: number;
+  longitude?: number;
   etaMinutes?: number;
+}
+
+export interface LatLngPoint {
+  latitude: number;
+  longitude: number;
 }
 
 const AREA_COORDS: Record<string, MapCoordinate> = {
@@ -43,6 +68,18 @@ const AREA_COORDS: Record<string, MapCoordinate> = {
   Ikeja: {x: 28, y: 20},
 };
 
+const AREA_LAT_LNG: Record<string, LatLngPoint> = {
+  'Victoria Island': {latitude: 6.4281, longitude: 3.4219},
+  Ikoyi: {latitude: 6.4549, longitude: 3.4346},
+  'Lekki Phase 1': {latitude: 6.4474, longitude: 3.4706},
+  Lekki: {latitude: 6.4698, longitude: 3.5852},
+  Yaba: {latitude: 6.5095, longitude: 3.3711},
+  Surulere: {latitude: 6.4969, longitude: 3.3552},
+  Ikeja: {latitude: 6.6018, longitude: 3.3515},
+};
+
+const DEFAULT_LAGOS_CENTER: LatLngPoint = {latitude: 6.5244, longitude: 3.3792};
+
 export function coordsForArea(area: string): MapCoordinate {
   const direct = AREA_COORDS[area];
   if (direct) return direct;
@@ -52,259 +89,104 @@ export function coordsForArea(area: string): MapCoordinate {
   return match ? AREA_COORDS[match] : {x: 54, y: 58};
 }
 
+function viewportCenterForArea(area: string): LatLngPoint {
+  const direct = AREA_LAT_LNG[area];
+  if (direct) return direct;
+  const match = Object.keys(AREA_LAT_LNG).find((k) =>
+    area.toLowerCase().includes(k.toLowerCase()),
+  );
+  return match ? AREA_LAT_LNG[match] : DEFAULT_LAGOS_CENTER;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 @Component({
   selector: 'app-vokko-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule],
   template: `
     <div
-      class="relative w-full overflow-hidden select-none border border-[#E6E6DF]"
+      class="relative w-full overflow-hidden border border-[#E6E6DF] bg-[#F3F3EE]"
       [class]="containerClass()"
     >
-      <!-- Live Telemetry Badge (makes map feel real & live) -->
-      <div class="absolute top-3 right-3 z-30 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E6E6DF] text-[10px] font-bold text-[#111113] flex items-center gap-1.5 shadow-sm">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>Live GPS Radar Active</span>
-      </div>
+      <div #mapHost class="w-full h-full z-0"></div>
 
-      <!-- Vector Map Canvas (Gokada-inspired Lagos grid + lagoon) -->
-      <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        class="w-full h-full block"
-      >
-        <!-- Base Land -->
-        <rect
-          x="0"
-          y="0"
-          width="100"
-          height="100"
-          [attr.fill]="store.darkMode() ? '#111114' : '#F3F3EE'"
-        />
-
-        <!-- Lagoon / Waterway -->
-        <path
-          d="M -5 54 Q 25 50 48 56 T 105 50 L 105 60 Q 74 64 46 61 T -5 62 Z"
-          [attr.fill]="store.darkMode() ? '#0E1924' : '#DCEBF2'"
-        />
-        <!-- Atlantic Coast Bottom -->
-        <path
-          d="M -5 82 Q 35 76 70 80 T 105 78 L 105 105 L -5 105 Z"
-          [attr.fill]="store.darkMode() ? '#0E1924' : '#DCEBF2'"
-        />
-
-        <!-- Urban Land Parcels / Parks -->
-        <rect
-          x="10"
-          y="10"
-          width="24"
-          height="18"
-          rx="2.5"
-          [attr.fill]="store.darkMode() ? '#1A1A20' : '#EAEAE2'"
-        />
-        <rect
-          x="48"
-          y="36"
-          width="26"
-          height="16"
-          rx="3"
-          [attr.fill]="store.darkMode() ? '#1A1A20' : '#EAEAE2'"
-        />
-        <rect
-          x="46"
-          y="62"
-          width="42"
-          height="14"
-          rx="3"
-          [attr.fill]="store.darkMode() ? '#1A1A20' : '#EAEAE2'"
-        />
-
-        <!-- Secondary Streets -->
-        <g
-          [attr.stroke]="store.darkMode() ? '#23232A' : '#DFDFD6'"
-          stroke-width="0.7"
-          fill="none"
-        >
-          <path d="M 12 0 L 12 84" />
-          <path d="M 24 0 L 24 84" />
-          <path d="M 38 0 L 38 82" />
-          <path d="M 54 0 L 54 80" />
-          <path d="M 70 0 L 70 80" />
-          <path d="M 86 0 L 86 80" />
-          <path d="M 0 14 L 100 14" />
-          <path d="M 0 28 L 100 28" />
-          <path d="M 0 42 L 100 42" />
-          <path d="M 0 68 L 100 68" />
-          <path d="M 0 75 L 100 75" />
-        </g>
-
-        <!-- Primary Expressways & Bridges -->
-        <g
-          [attr.stroke]="store.darkMode() ? '#32323A' : '#FFFFFF'"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          fill="none"
-        >
-          <path d="M 8 22 Q 28 18 42 36 T 58 66 L 88 64" />
-          <path d="M 42 36 L 62 46 L 78 64" />
-          <path d="M 28 20 L 30 46 L 56 66" />
-        </g>
-
-        <!-- Bridge Overlays -->
-        <g
-          [attr.stroke]="store.darkMode() ? '#FACC15' : '#F5B800'"
-          stroke-opacity="0.32"
-          stroke-width="1.2"
-          stroke-dasharray="1.5 1.5"
-          fill="none"
-        >
-          <path d="M 47 55 L 54 63" />
-          <path d="M 65 49 L 74 61" />
-        </g>
-
-        <!-- Active Route Polyline (ONLY rendered when live tracking route is valid) -->
-        @if (routePath(); as pathD) {
-          <path
-            [attr.d]="pathD"
-            fill="none"
-            [attr.stroke]="store.darkMode() ? '#FACC15' : '#F5B800'"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-dasharray="2.4 1.6"
-          />
-        }
-
-        <!-- Subtle Area Labels -->
-        <g
-          class="text-[2.6px] font-semibold"
-          [attr.fill]="store.darkMode() ? '#7A7A85' : '#6E6E75'"
-        >
-          <text x="22" y="16">Ikeja</text>
-          <text x="41" y="33">Yaba</text>
-          <text x="21" y="48">Surulere</text>
-          <text x="61" y="42">Ikoyi</text>
-          <text x="49" y="73">Victoria Island</text>
-          <text x="76" y="72">Lekki</text>
-        </g>
-      </svg>
-
-      <!-- Interactive Area Selectors in Pickup Mode -->
-      @if (mode() === 'pickup') {
-        @for (spot of areaHotspots; track spot.area) {
-          <button
-            type="button"
-            (click)="areaSelected.emit(spot.area)"
-            [attr.aria-label]="'Select area ' + spot.area"
-            class="absolute -translate-x-1/2 -translate-y-1/2 min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold shadow-sm border transition-all active:scale-95"
-            [style.left.%]="spot.x"
-            [style.top.%]="spot.y"
-            [class]="
-              pickupPin().area === spot.area
-                ? 'bg-[#F5B800] text-black border-[#F5B800] z-20 scale-105 font-bold'
-                : 'bg-white/95 text-[#111113] border-[#E4DFC8] hover:border-[#F5B800] z-10'
-            "
-          >
-            {{ spot.short }}
-          </button>
-        }
-      }
-
-      <!-- Pickup / Service Location Pin -->
-      <div
-        class="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-20 flex flex-col items-center"
-        [style.left.%]="pickupPin().x"
-        [style.top.%]="pickupPin().y"
-      >
-        <div class="px-2 py-0.5 rounded-md bg-[#111113] text-[#FACC15] text-[10px] font-bold shadow-sm whitespace-nowrap mb-1 border border-[#F5B800]/30">
-          {{ pickupPin().label }}
-        </div>
-        <div class="w-4 h-4 rounded-full bg-[#F5B800] ring-4 ring-[#F5B800]/25 border-2 border-[#111113] shadow-md"></div>
-      </div>
-
-      <!-- Destination Pin (Tracking Mode when live route or destination known) -->
-      @if (destinationPin(); as dest) {
+      @if (draggable()) {
         <div
-          class="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-20 flex flex-col items-center"
-          [style.left.%]="dest.x"
-          [style.top.%]="dest.y"
+          class="absolute top-2.5 left-2.5 z-[400] px-2.5 py-1 rounded-[10px] bg-white/95 backdrop-blur-sm border border-[#E6E6DF] text-[11px] font-semibold text-[#111113] shadow-sm pointer-events-none inline-flex items-center gap-1.5"
         >
-          <div class="px-2 py-0.5 rounded-md bg-white border border-[#E4DFC8] text-[#111113] text-[10px] font-bold shadow-sm whitespace-nowrap mb-1">
-            {{ dest.label }}
-          </div>
-          <div class="w-3.5 h-3.5 rounded-[4px] bg-[#111113] border-2 border-[#F5B800] shadow-md"></div>
+          <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-[#8A5E00]">touch_app</mat-icon>
+          <span>Tap map or drag pin to refine</span>
         </div>
       }
 
-      <!-- Provider Markers (Discovery Mode) -->
-      @if (mode() === 'discovery') {
-        @for (prov of providers(); track prov.id) {
-          <button
-            type="button"
-            (click)="providerSelected.emit(prov.id)"
-            [attr.aria-label]="'Select ' + prov.name + ' at ' + prov.priceLabel"
-            class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 transition-all active:scale-95"
-            [style.left.%]="prov.x"
-            [style.top.%]="prov.y"
-            [class]="prov.selected ? 'z-30 scale-110' : 'z-20 hover:z-30 hover:scale-105'"
-          >
-            <span
-              class="px-2.5 py-1 rounded-[10px] text-[11px] font-extrabold tabular-nums shadow-md border whitespace-nowrap"
+      @if (showAreaShortcuts()) {
+        <div
+          class="absolute bottom-2.5 left-2.5 right-2.5 z-[400] flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto"
+        >
+          @for (spot of areaHotspots; track spot.area) {
+            <button
+              type="button"
+              (click)="onAreaShortcut(spot.area)"
+              class="px-2.5 py-1 rounded-[8px] text-[11px] font-semibold border shadow-sm whitespace-nowrap shrink-0 transition-colors"
               [class]="
-                prov.selected
-                  ? 'bg-[#F5B800] text-black border-[#111113]'
-                  : 'bg-white text-[#111113] border-[#E4DFC8]'
+                pickupPin().area === spot.area
+                  ? 'bg-[#F5B800] text-black border-[#F5B800] font-bold'
+                  : 'bg-white/95 text-[#111113] border-[#E4DFC8] hover:border-[#F5B800]'
               "
             >
-              {{ prov.priceLabel }}
-            </span>
-            <span
-              class="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-extrabold border-2 border-white shadow"
-              [class]="prov.selected ? 'bg-[#111113] text-[#FACC15]' : 'bg-[#F5B800] text-black'"
-            >
-              {{ prov.initials }}
-            </span>
-          </button>
-        }
-      }
-
-      <!-- Live Rider Pin (ONLY rendered when real/API liveRider coordinates are passed) -->
-      @if (riderPin(); as rider) {
-        <div
-          class="absolute -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none flex flex-col items-center transition-all duration-500"
-          [style.left.%]="rider.x"
-          [style.top.%]="rider.y"
-        >
-          @if (rider.etaMinutes) {
-            <span class="px-2 py-0.5 rounded-md bg-[#F5B800] text-black text-[10px] font-bold shadow mb-1 whitespace-nowrap tabular-nums">
-              {{ rider.etaMinutes }} min
-            </span>
+              {{ spot.short }}
+            </button>
           }
-          <div class="w-9 h-9 rounded-full bg-[#F5B800] text-black border-2 border-[#111113] shadow-lg flex items-center justify-center">
-            <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">two_wheeler</mat-icon>
-          </div>
-          <span class="mt-0.5 px-1.5 py-0.2 rounded bg-white/95 text-[#111113] text-[10px] font-bold shadow-sm border border-[#E6E6DF] whitespace-nowrap">
-            {{ rider.name }}
-          </span>
         </div>
       }
 
-      <!-- Optional Unavailable Live Tracking Overlay Badge (honest fallback) -->
+      @if (tileError()) {
+        <div class="absolute bottom-2.5 left-2.5 right-2.5 z-[410] flex justify-center pointer-events-none">
+          <div class="px-3 py-1.5 rounded-[10px] bg-white/95 border border-[#E4DFC8] text-[11px] font-semibold text-[#5E5E64] shadow-sm inline-flex items-center gap-1.5">
+            <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-[#C78316]">wifi_off</mat-icon>
+            <span>Map tiles could not load offline. Coordinates are still preserved.</span>
+          </div>
+        </div>
+      }
+
       @if (unavailableMessage(); as msg) {
-        <div class="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none z-20">
-          <div class="px-3 py-1.5 rounded-[10px] bg-white/92 backdrop-blur-sm border border-[#E6E6DF] text-[12px] font-semibold text-[#5E5E64] shadow-sm">
+        <div class="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none z-[410]">
+          <div class="px-3 py-1.5 rounded-[10px] bg-white/95 backdrop-blur-sm border border-[#E6E6DF] text-[12px] font-semibold text-[#5E5E64] shadow-sm">
             {{ msg }}
           </div>
         </div>
       }
+
+      <button
+        type="button"
+        (click)="recenter()"
+        aria-label="Center map on selected pin"
+        class="absolute top-2.5 right-2.5 z-[400] w-9 h-9 rounded-[10px] bg-white/95 border border-[#E6E6DF] shadow-sm flex items-center justify-center text-[#111113] hover:border-[#F5B800]"
+      >
+        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">my_location</mat-icon>
+      </button>
     </div>
   `,
 })
-export class VokkoMap {
+export class VokkoMap implements OnDestroy {
   readonly store = inject(VokkoStore);
+  private readonly mapHost = viewChild.required<ElementRef<HTMLDivElement>>('mapHost');
 
   readonly mode = input<'pickup' | 'discovery' | 'tracking'>('pickup');
   readonly pickupPin = input.required<MapPin>();
+  readonly latitude = input<number | null | undefined>(null);
+  readonly longitude = input<number | null | undefined>(null);
+  readonly zoom = input<number>(15);
+  readonly draggable = input<boolean>(false);
+  readonly showAreaShortcuts = input<boolean>(false);
   readonly destinationPin = input<MapPin | null>(null);
   readonly providers = input<MapProviderMarker[]>([]);
   readonly riderPin = input<MapRiderMarker | null>(null);
@@ -314,31 +196,328 @@ export class VokkoMap {
 
   readonly providerSelected = output<string>();
   readonly areaSelected = output<string>();
+  readonly pinMoved = output<LatLngPoint>();
+
+  readonly tileError = signal(false);
+
+  private map: L.Map | null = null;
+  private pickupMarker: L.Marker | null = null;
+  private destMarker: L.Marker | null = null;
+  private riderMarker: L.Marker | null = null;
+  private providerLayer: L.LayerGroup | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private lastUserDragAt = 0;
 
   readonly areaHotspots = [
-    {area: 'Ikeja', short: 'Ikeja', x: 28, y: 22},
-    {area: 'Yaba', short: 'Yaba', x: 42, y: 36},
-    {area: 'Surulere', short: 'Surulere', x: 28, y: 48},
-    {area: 'Ikoyi', short: 'Ikoyi', x: 63, y: 45},
-    {area: 'Victoria Island', short: 'VI', x: 56, y: 66},
-    {area: 'Lekki Phase 1', short: 'Lekki', x: 80, y: 64},
+    {area: 'Ikeja', short: 'Ikeja'},
+    {area: 'Yaba', short: 'Yaba'},
+    {area: 'Surulere', short: 'Surulere'},
+    {area: 'Ikoyi', short: 'Ikoyi'},
+    {area: 'Victoria Island', short: 'VI'},
+    {area: 'Lekki Phase 1', short: 'Lekki'},
   ];
 
-  readonly routePath = computed(() => {
-    if (!this.showLiveRoute()) return null;
-    const rider = this.riderPin();
-    const pickup = this.pickupPin();
-    const dest = this.destinationPin();
-    if (rider && dest) {
-      const cx = (rider.x + dest.x) / 2;
-      const cy = Math.min(rider.y, dest.y) - 8;
-      return `M ${rider.x} ${rider.y} Q ${cx} ${cy} ${dest.x} ${dest.y}`;
+  readonly resolvedCenter = computed<LatLngPoint>(() => {
+    const explicitLat = this.latitude();
+    const explicitLng = this.longitude();
+    if (
+      typeof explicitLat === 'number' &&
+      Number.isFinite(explicitLat) &&
+      typeof explicitLng === 'number' &&
+      Number.isFinite(explicitLng)
+    ) {
+      return {latitude: explicitLat, longitude: explicitLng};
     }
-    if (rider) {
-      const cx = (rider.x + pickup.x) / 2;
-      const cy = Math.min(rider.y, pickup.y) - 6;
-      return `M ${rider.x} ${rider.y} Q ${cx} ${cy} ${pickup.x} ${pickup.y}`;
+    const pin = this.pickupPin();
+    if (
+      typeof pin.latitude === 'number' &&
+      Number.isFinite(pin.latitude) &&
+      typeof pin.longitude === 'number' &&
+      Number.isFinite(pin.longitude)
+    ) {
+      return {latitude: pin.latitude, longitude: pin.longitude};
     }
-    return null;
+    return viewportCenterForArea(pin.area || '');
   });
+
+  constructor() {
+    afterNextRender(() => {
+      this.initMap();
+    });
+
+    effect(() => {
+      const center = this.resolvedCenter();
+      const label = this.pickupPin().label;
+      const isDraggable = this.draggable();
+      const zoomLevel = this.zoom();
+      const providers = this.providers();
+      const dest = this.destinationPin();
+      const rider = this.riderPin();
+
+      if (!this.map) return;
+      this.updatePickupMarker(center, label, isDraggable, zoomLevel);
+      this.updateDestinationMarker(dest);
+      this.updateRiderMarker(rider);
+      this.updateProviderMarkers(providers);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    if (this.map) {
+      this.map.remove();
+      this.map = null;
+    }
+    this.pickupMarker = null;
+    this.destMarker = null;
+    this.riderMarker = null;
+    this.providerLayer = null;
+  }
+
+  recenter(): void {
+    if (!this.map) return;
+    const center = this.resolvedCenter();
+    this.map.setView([center.latitude, center.longitude], Math.max(this.map.getZoom(), this.zoom()), {
+      animate: true,
+    });
+  }
+
+  onAreaShortcut(area: string): void {
+    this.areaSelected.emit(area);
+    const pt = viewportCenterForArea(area);
+    if (this.map) {
+      this.map.setView([pt.latitude, pt.longitude], 14, {animate: true});
+    }
+  }
+
+  private initMap(): void {
+    const el = this.mapHost().nativeElement;
+    if (!el || this.map) return;
+
+    const center = this.resolvedCenter();
+    const map = L.map(el, {
+      center: [center.latitude, center.longitude],
+      zoom: this.zoom(),
+      zoomControl: true,
+      attributionControl: true,
+    });
+
+    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors',
+    });
+
+    tiles.on('tileerror', () => {
+      this.tileError.set(true);
+    });
+    tiles.on('tileload', () => {
+      if (this.tileError()) {
+        this.tileError.set(false);
+      }
+    });
+    tiles.addTo(map);
+
+    map.on('click', (event: L.LeafletMouseEvent) => {
+      if (!this.draggable()) return;
+      const lat = event.latlng.lat;
+      const lng = event.latlng.lng;
+      this.lastUserDragAt = Date.now();
+      this.pickupMarker?.setLatLng([lat, lng]);
+      this.pinMoved.emit({latitude: lat, longitude: lng});
+    });
+
+    this.providerLayer = L.layerGroup().addTo(map);
+    this.map = map;
+
+    this.updatePickupMarker(center, this.pickupPin().label, this.draggable(), this.zoom());
+    this.updateDestinationMarker(this.destinationPin());
+    this.updateRiderMarker(this.riderPin());
+    this.updateProviderMarkers(this.providers());
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.map?.invalidateSize({pan: false});
+      });
+      this.resizeObserver.observe(el);
+    }
+
+    setTimeout(() => this.map?.invalidateSize({pan: false}), 120);
+  }
+
+  private updatePickupMarker(
+    center: LatLngPoint,
+    label: string,
+    isDraggable: boolean,
+    zoomLevel: number,
+  ): void {
+    if (!this.map) return;
+    const safeLabel = escapeHtml(label || 'Selected pin');
+    const icon = L.divIcon({
+      className: 'vokko-leaflet-pin',
+      html: `
+        <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);pointer-events:auto;">
+          <div style="padding:2px 8px;border-radius:6px;background:#111113;color:#FACC15;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:4px;border:1px solid rgba(245,184,0,0.45);box-shadow:0 2px 6px rgba(0,0,0,0.22);">${safeLabel}</div>
+          <div style="width:18px;height:18px;border-radius:9999px;background:#F5B800;border:3px solid #111113;box-shadow:0 0 0 5px rgba(245,184,0,0.28),0 4px 10px rgba(0,0,0,0.28);"></div>
+        </div>
+      `,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+
+    if (!this.pickupMarker) {
+      const marker = L.marker([center.latitude, center.longitude], {
+        icon,
+        draggable: isDraggable,
+      }).addTo(this.map);
+
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        this.lastUserDragAt = Date.now();
+        this.pinMoved.emit({latitude: pos.lat, longitude: pos.lng});
+      });
+
+      this.pickupMarker = marker;
+      return;
+    }
+
+    this.pickupMarker.setIcon(icon);
+    const currentPos = this.pickupMarker.getLatLng();
+    const movedSignificantly =
+      Math.abs(currentPos.lat - center.latitude) > 0.00001 ||
+      Math.abs(currentPos.lng - center.longitude) > 0.00001;
+
+    if (isDraggable) {
+      this.pickupMarker.dragging?.enable();
+    } else {
+      this.pickupMarker.dragging?.disable();
+    }
+
+    if (movedSignificantly) {
+      this.pickupMarker.setLatLng([center.latitude, center.longitude]);
+      if (Date.now() - this.lastUserDragAt > 600) {
+        this.map.setView([center.latitude, center.longitude], Math.max(this.map.getZoom(), zoomLevel), {
+          animate: true,
+        });
+      }
+    }
+  }
+
+  private updateDestinationMarker(dest: MapPin | null): void {
+    if (!this.map) return;
+    if (!dest) {
+      if (this.destMarker) {
+        this.map.removeLayer(this.destMarker);
+        this.destMarker = null;
+      }
+      return;
+    }
+    const point =
+      typeof dest.latitude === 'number' &&
+      Number.isFinite(dest.latitude) &&
+      typeof dest.longitude === 'number' &&
+      Number.isFinite(dest.longitude)
+        ? {latitude: dest.latitude, longitude: dest.longitude}
+        : viewportCenterForArea(dest.area);
+    const safeLabel = escapeHtml(dest.label || 'Destination');
+    const icon = L.divIcon({
+      className: 'vokko-leaflet-dest',
+      html: `
+        <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);">
+          <div style="padding:2px 8px;border-radius:6px;background:#FFFFFF;color:#111113;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:4px;border:1px solid #E4DFC8;box-shadow:0 2px 6px rgba(0,0,0,0.16);">${safeLabel}</div>
+          <div style="width:14px;height:14px;border-radius:4px;background:#111113;border:2px solid #F5B800;box-shadow:0 3px 8px rgba(0,0,0,0.25);"></div>
+        </div>
+      `,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+    if (!this.destMarker) {
+      this.destMarker = L.marker([point.latitude, point.longitude], {icon}).addTo(this.map);
+    } else {
+      this.destMarker.setIcon(icon);
+      this.destMarker.setLatLng([point.latitude, point.longitude]);
+    }
+  }
+
+  private updateRiderMarker(rider: MapRiderMarker | null): void {
+    if (!this.map) return;
+    if (
+      !rider ||
+      typeof rider.latitude !== 'number' ||
+      !Number.isFinite(rider.latitude) ||
+      typeof rider.longitude !== 'number' ||
+      !Number.isFinite(rider.longitude)
+    ) {
+      if (this.riderMarker) {
+        this.map.removeLayer(this.riderMarker);
+        this.riderMarker = null;
+      }
+      return;
+    }
+    const safeName = escapeHtml(rider.name || 'Rider');
+    const etaBadge =
+      typeof rider.etaMinutes === 'number' && Number.isFinite(rider.etaMinutes)
+        ? `<div style="padding:2px 6px;border-radius:6px;background:#F5B800;color:#000;font-size:10px;font-weight:700;margin-bottom:3px;">${Math.round(rider.etaMinutes)} min</div>`
+        : '';
+    const icon = L.divIcon({
+      className: 'vokko-leaflet-rider',
+      html: `
+        <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+          ${etaBadge}
+          <div style="width:32px;height:32px;border-radius:9999px;background:#F5B800;color:#000;border:2px solid #111113;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,0.28);">R</div>
+          <div style="margin-top:2px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,0.95);color:#111113;font-size:10px;font-weight:700;border:1px solid #E6E6DF;">${safeName}</div>
+        </div>
+      `,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+    if (!this.riderMarker) {
+      this.riderMarker = L.marker([rider.latitude, rider.longitude], {icon}).addTo(this.map);
+    } else {
+      this.riderMarker.setIcon(icon);
+      this.riderMarker.setLatLng([rider.latitude, rider.longitude]);
+    }
+  }
+
+  private updateProviderMarkers(providers: MapProviderMarker[]): void {
+    if (!this.providerLayer) return;
+    this.providerLayer.clearLayers();
+    if (this.mode() !== 'discovery' || providers.length === 0) return;
+
+    for (const prov of providers) {
+      const point =
+        typeof prov.latitude === 'number' &&
+        Number.isFinite(prov.latitude) &&
+        typeof prov.longitude === 'number' &&
+        Number.isFinite(prov.longitude)
+          ? {latitude: prov.latitude, longitude: prov.longitude}
+          : viewportCenterForArea(prov.area);
+
+      const safePrice = escapeHtml(prov.priceLabel);
+      const safeInitials = escapeHtml(prov.initials);
+      const badgeBg = prov.selected ? '#F5B800' : '#FFFFFF';
+      const badgeColor = prov.selected ? '#000000' : '#111113';
+      const badgeBorder = prov.selected ? '#111113' : '#E4DFC8';
+      const avatarBg = prov.selected ? '#111113' : '#F5B800';
+      const avatarColor = prov.selected ? '#FACC15' : '#000000';
+
+      const icon = L.divIcon({
+        className: 'vokko-leaflet-provider',
+        html: `
+          <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);cursor:pointer;">
+            <span style="padding:3px 8px;border-radius:9px;background:${badgeBg};color:${badgeColor};border:1px solid ${badgeBorder};font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,0.18);">${safePrice}</span>
+            <span style="margin-top:2px;width:24px;height:24px;border-radius:9999px;background:${avatarBg};color:${avatarColor};border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${safeInitials}</span>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+
+      const marker = L.marker([point.latitude, point.longitude], {icon});
+      marker.on('click', () => {
+        this.providerSelected.emit(prov.id);
+      });
+      marker.addTo(this.providerLayer);
+    }
+  }
 }

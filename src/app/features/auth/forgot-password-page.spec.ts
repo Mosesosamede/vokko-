@@ -1,16 +1,15 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
-import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {ActivatedRoute, provideRouter} from '@angular/router';
-import {describe, it, expect, beforeEach, afterEach} from 'vitest';
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {ForgotPasswordPage} from './forgot-password-page';
-import {environment} from '../../../environments/environment';
+import {CustomerApiService, VOKKO_ENVIRONMENT} from '../../core/customer-api.service';
 
 describe('ForgotPasswordPage', () => {
   let fixture: ComponentFixture<ForgotPasswordPage>;
   let component: ForgotPasswordPage;
-  let httpMock: HttpTestingController;
-  const authUrl = `${environment.vokkoApiBaseUrl}/auth`;
+  let auth: SupabaseClient['auth'];
 
   beforeEach(async () => {
     localStorage.clear();
@@ -18,7 +17,14 @@ describe('ForgotPasswordPage', () => {
       imports: [ForgotPasswordPage],
       providers: [
         provideHttpClient(),
-        provideHttpClientTesting(),
+        {
+          provide: VOKKO_ENVIRONMENT,
+          useValue: {
+            vokkoApiBaseUrl: 'https://example.supabase.co/functions/v1',
+            supabaseUrl: 'https://example.supabase.co',
+            supabasePublishableKey: 'sb_publishable_test_key',
+          },
+        },
         provideRouter([
           {path: 'login', children: []},
           {path: 'forgot-password', children: []},
@@ -36,16 +42,17 @@ describe('ForgotPasswordPage', () => {
       ],
     }).compileComponents();
 
+    const customerApi = TestBed.inject(CustomerApiService);
+    auth = (customerApi as unknown as {supabase: SupabaseClient}).supabase.auth;
     fixture = TestBed.createComponent(ForgotPasswordPage);
     component = fixture.componentInstance;
-    httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   });
 
   afterEach(() => {
-    httpMock.verify();
     localStorage.clear();
     TestBed.resetTestingModule();
+    vi.restoreAllMocks();
   });
 
   it('initializes with email query param prefilled', () => {
@@ -54,24 +61,21 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('submits forgot password and renders check email confirmation upon success', async () => {
-    component.form.controls.email.setValue('user@example.com');
-    const submitPromise = component.submit();
-
-    const req = httpMock.expectOne(authUrl);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
-      action: 'forgot_password',
-      email: 'user@example.com',
-    });
-
-    req.flush({
-      success: true,
+    const recover = vi.spyOn(auth, 'resetPasswordForEmail').mockResolvedValue({
       data: {},
-    });
+      error: null,
+    } as never);
 
-    await submitPromise;
+    component.form.controls.email.setValue('user@example.com');
+    await component.submit();
     fixture.detectChanges();
 
+    expect(recover).toHaveBeenCalledWith(
+      'user@example.com',
+      expect.objectContaining({
+        redirectTo: expect.stringContaining('/reset-password'),
+      }),
+    );
     expect(component.submitted()).toBe(true);
     expect(component.submittedEmail()).toBe('user@example.com');
 
@@ -81,19 +85,13 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('displays user-friendly error message when request fails', async () => {
+    vi.spyOn(auth, 'resetPasswordForEmail').mockResolvedValue({
+      data: null,
+      error: {message: 'A valid email address is required.', status: 400},
+    } as never);
+
     component.form.controls.email.setValue('invalid-email@fail.com');
-    const submitPromise = component.submit();
-
-    const req = httpMock.expectOne(authUrl);
-    req.flush(
-      {
-        success: false,
-        error: {message: 'A valid email address is required.'},
-      },
-      {status: 400, statusText: 'Bad Request'},
-    );
-
-    await submitPromise;
+    await component.submit();
     fixture.detectChanges();
 
     expect(component.submitted()).toBe(false);

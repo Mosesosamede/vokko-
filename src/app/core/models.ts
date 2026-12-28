@@ -151,12 +151,18 @@ export interface SavedAddress {
   street: string;
   area: string;
   city: string;
+  state?: string;
+  country?: string;
   instructions: string;
   isDefault: boolean;
   formattedAddress?: string;
+  recipientName?: string;
+  recipientPhone?: string;
   latitude?: number;
   longitude?: number;
   landmark?: string;
+  geocodingStatus?: 'unverified' | 'pending' | 'verified' | 'failed';
+  geocodedAt?: string | null;
   backendAddressId?: string;
 }
 

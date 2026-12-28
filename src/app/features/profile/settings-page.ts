@@ -15,6 +15,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
       <app-vokko-header title="Settings" backRoute="/profile" />
 
       <main class="max-w-xl mx-auto px-5 py-6 space-y-6">
+        @if (store.isOffline()) {
+          <div class="p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Reconnect to change your password or send a test notification.</span>
+          </div>
+        }
+
         <!-- Appearance -->
         <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
           <h2 class="text-[17px] font-semibold text-[#111113]">Appearance</h2>
@@ -37,7 +44,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
               <span>
                 <span class="block text-[14px] font-medium text-[#111113]">Dark mode</span>
                 <span class="block text-[12px] text-[#5E5E64]">
-                  {{ store.darkMode() ? 'Deep emerald-charcoal theme active' : 'Light canvas theme active' }}
+                  {{ store.darkMode() ? 'Obsidian-black & gold theme active' : 'Light canvas theme active' }}
                 </span>
               </span>
             </span>
@@ -131,14 +138,16 @@ import {VokkoHeader} from '../../shared/vokko-header';
           <form [formGroup]="passwordForm" (ngSubmit)="updatePassword()" class="space-y-3">
             <input
               type="password"
-              formControlName="current"
-              placeholder="Current password"
+              formControlName="next"
+              placeholder="New password (min. 8 characters)"
+              autocomplete="new-password"
               class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
             />
             <input
               type="password"
-              formControlName="next"
-              placeholder="New password (min. 8 characters)"
+              formControlName="confirm"
+              placeholder="Confirm new password"
+              autocomplete="new-password"
               class="w-full h-[48px] px-3.5 rounded-[12px] border border-[#DDDCD4] text-[14px]"
             />
             <button
@@ -220,8 +229,8 @@ export class SettingsPage {
   readonly showDeleteConfirm = signal(false);
 
   readonly passwordForm = new FormGroup({
-    current: new FormControl('', [Validators.required]),
     next: new FormControl('', [Validators.required, Validators.minLength(8)]),
+    confirm: new FormControl('', [Validators.required]),
   });
 
   togglePref(key: 'bookingUpdates' | 'newOffers' | 'paymentReceipts' | 'promotions'): void {
@@ -256,34 +265,41 @@ export class SettingsPage {
     this.passwordError.set(null);
     if (this.passwordForm.invalid) {
       this.passwordForm.markAllAsTouched();
-      this.passwordError.set('Enter your current password and a new password (min. 8 characters).');
+      this.passwordError.set('Enter and confirm a new password (min. 8 characters).');
       return;
     }
     const nextPassword = this.passwordForm.value.next ?? '';
-    if (this.store.customerApi.hasLiveSession()) {
-      this.updatingPassword.set(true);
-      try {
-        const res = await this.store.resetPasswordWithCustomerApi(nextPassword);
-        if (!res.ok) {
-          this.passwordError.set(res.error ?? 'Unable to update password.');
-          return;
-        }
-      } finally {
-        this.updatingPassword.set(false);
-      }
+    const confirmPassword = this.passwordForm.value.confirm ?? '';
+    if (nextPassword !== confirmPassword) {
+      this.passwordError.set('Passwords do not match.');
+      return;
     }
-    this.passwordForm.reset();
-    this.passwordSaved.set(true);
+    if (!this.store.customerApi.hasLiveSession()) {
+      this.passwordError.set('Sign in again before changing your password.');
+      return;
+    }
+    this.updatingPassword.set(true);
+    try {
+      const res = await this.store.resetPasswordWithCustomerApi(nextPassword);
+      if (!res.ok) {
+        this.passwordError.set(res.error ?? 'Unable to update password.');
+        return;
+      }
+      this.passwordForm.reset();
+      this.passwordSaved.set(true);
+    } finally {
+      this.updatingPassword.set(false);
+    }
   }
 
-  logout(): void {
-    this.store.logout();
-    this.router.navigateByUrl('/login');
+  async logout(): Promise<void> {
+    await this.store.logout();
+    await this.router.navigateByUrl('/login');
   }
 
-  confirmDelete(): void {
+  async confirmDelete(): Promise<void> {
     this.showDeleteConfirm.set(false);
-    this.store.logout();
-    this.router.navigateByUrl('/register');
+    await this.store.logout();
+    await this.router.navigateByUrl('/register');
   }
 }

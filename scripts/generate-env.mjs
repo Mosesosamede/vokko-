@@ -55,16 +55,33 @@ const resolvedBaseUrl = normalizeApiBaseUrl(configuredFromProcess || configuredF
 const resolvedSupabaseUrl = normalizeApiBaseUrl(
   process.env['SUPABASE_URL'] || readDotEnvValue('SUPABASE_URL') || DEFAULT_SUPABASE_URL,
 );
+function readExistingPublishableKey() {
+  if (!existsSync(envTsPath)) return '';
+  try {
+    const content = readFileSync(envTsPath, 'utf8');
+    const match = content.match(/supabasePublishableKey\s*:\s*'([^']*)'/);
+    return (match?.[1] ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
 const supabasePublishableKey = (
-  process.env['SUPABASE_PUBLISHABLE_KEY'] || readDotEnvValue('SUPABASE_PUBLISHABLE_KEY')
+  process.env['SUPABASE_PUBLISHABLE_KEY'] ||
+  readDotEnvValue('SUPABASE_PUBLISHABLE_KEY') ||
+  readExistingPublishableKey()
 ).trim();
 
 const nextContent = `// Generated/maintained by scripts/generate-env.mjs. Values are public browser config.
-export const environment = {
+export const environment: {
+  readonly vokkoApiBaseUrl: string;
+  readonly supabaseUrl: string;
+  readonly supabasePublishableKey: string;
+} = {
   vokkoApiBaseUrl: '${resolvedBaseUrl}',
   supabaseUrl: '${resolvedSupabaseUrl}',
   supabasePublishableKey: '${supabasePublishableKey.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}',
-} as const;
+};
 `;
 
 mkdirSync(dirname(envTsPath), {recursive: true});

@@ -70,6 +70,8 @@ const BOOKING_DRAFT_STORAGE_KEY = 'vokko_booking_draft_v1';
 const RECENT_SEARCHES_KEY = 'vokko_recent_searches_v1';
 const THEME_STORAGE_KEY = 'vokko_theme_v1';
 const PROFILE_STORAGE_KEY = 'blimi_customer_profile_v1';
+const ACTIVE_ADDRESS_STORAGE_KEY = 'vokko_active_address_id_v1';
+const ACTIVE_BOOKING_REF_STORAGE_KEY = 'vokko_active_booking_ref_v1';
 // Public-only catalogue cache (never stores auth tokens, wallet balances, payment methods, or PII).
 const PUBLIC_CATALOGUE_CACHE_KEY = 'blimi_public_catalogue_cache_v1';
 const CATALOGUE_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -162,11 +164,23 @@ export class VokkoStore {
   readonly catalogueStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   readonly catalogueError = signal<string | null>(null);
   readonly catalogueUsingCache = signal<boolean>(false);
+  readonly sessionSyncStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly sessionSyncError = signal<string | null>(null);
+  readonly profileStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly profileError = signal<string | null>(null);
+  readonly addressesStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly addressesError = signal<string | null>(null);
+  readonly bookingsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly bookingsError = signal<string | null>(null);
+  readonly notificationsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly notificationsError = signal<string | null>(null);
+  readonly activeBookingReference = signal<string>('');
   readonly isOffline = signal<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine === false : false,
   );
 
   private catalogueLoadPromise: Promise<void> | null = null;
+  private sessionSyncPromise: Promise<void> | null = null;
   private orderSubmitPromise: Promise<ServiceRequest> | null = null;
   private minPriceByProductCache = new Map<string, number>();
 
@@ -212,6 +226,27 @@ export class VokkoStore {
     this.bookings().filter((b) => b.status === 'completed'),
   );
 
+  readonly activeBookings = computed(() =>
+    this.bookings().filter(
+      (b) =>
+        b.status === 'upcoming' ||
+        b.status === 'active' ||
+        b.status === 'awaiting_confirmation',
+    ),
+  );
+
+  readonly primaryActiveBooking = computed<Booking | undefined>(() => {
+    const active = this.activeBookings();
+    const ref = this.activeBookingReference();
+    if (ref) {
+      const matched = active.find((b) => b.reference === ref);
+      if (matched) return matched;
+    }
+    return active[0];
+  });
+
+  readonly recentBookings = computed(() => this.bookings().slice(0, 4));
+
   constructor() {
     this.restoreTheme();
     this.restoreState();
@@ -228,11 +263,18 @@ export class VokkoStore {
     if (typeof window === 'undefined') return;
     window.addEventListener('online', () => {
       this.isOffline.set(false);
-      if (
-        this.customerApi.hasLiveSession() &&
-        (this.catalogueStatus() === 'error' || this.catalogueUsingCache())
-      ) {
-        void this.ensureCatalogueLoaded(true);
+      if (this.customerApi.hasLiveSession()) {
+        const needsSessionRetry =
+          this.sessionSyncStatus() === 'error' ||
+          this.profileStatus() === 'error' ||
+          this.addressesStatus() === 'error' ||
+          this.bookingsStatus() === 'error' ||
+          this.notificationsStatus() === 'error';
+        if (needsSessionRetry) {
+          void this.syncCustomerSessionData();
+        } else if (this.catalogueStatus() === 'error' || this.catalogueUsingCache()) {
+          void this.ensureCatalogueLoaded(true);
+        }
       }
     });
     window.addEventListener('offline', () => {
@@ -338,6 +380,14 @@ export class VokkoStore {
           // Ignore parse errors
         }
       }
+      const rawActiveAddress = localStorage.getItem(ACTIVE_ADDRESS_STORAGE_KEY);
+      if (rawActiveAddress) {
+        this.activeAddressId.set(rawActiveAddress);
+      }
+      const rawActiveBookingRef = localStorage.getItem(ACTIVE_BOOKING_REF_STORAGE_KEY);
+      if (rawActiveBookingRef) {
+        this.activeBookingReference.set(rawActiveBookingRef);
+      }
       if (this.customerApi.hasLiveSession()) {
         this.isAuthenticated.set(true);
         const user = this.customerApi.authUser();
@@ -349,8 +399,8 @@ export class VokkoStore {
             const displayName = user.displayName || curr.displayName || '';
             const fullName =
               user.fullName ||
-              displayName ||
               [firstName, lastName].filter(Boolean).join(' ') ||
+              displayName ||
               curr.fullName ||
               '';
             const phone = user.phone || curr.phone || '';
@@ -385,8 +435,21 @@ export class VokkoStore {
     try {
       localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(this.recentSearches()));
       localStorage.setItem(BOOKING_DRAFT_STORAGE_KEY, JSON.stringify(this.bookingDraft()));
+      if (this.activeAddressId()) {
+        localStorage.setItem(ACTIVE_ADDRESS_STORAGE_KEY, this.activeAddressId());
+      } else {
+        localStorage.removeItem(ACTIVE_ADDRESS_STORAGE_KEY);
+      }
+      if (this.activeBookingReference()) {
+        localStorage.setItem(ACTIVE_BOOKING_REF_STORAGE_KEY, this.activeBookingReference());
+      } else {
+        localStorage.removeItem(ACTIVE_BOOKING_REF_STORAGE_KEY);
+      }
       const prof = this.profile();
-      if (prof.email || prof.fullName || prof.phone || prof.displayName || prof.firstName) {
+      if (
+        this.isAuthenticated() &&
+        (prof.email || prof.fullName || prof.phone || prof.displayName || prof.firstName)
+      ) {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(prof));
       }
     } catch {
@@ -679,8 +742,8 @@ export class VokkoStore {
         const displayName = user.displayName || curr.displayName || '';
         const fullName =
           user.fullName ||
-          displayName ||
           [firstName, lastName].filter(Boolean).join(' ') ||
+          displayName ||
           curr.fullName ||
           '';
         const phone = user.phone || curr.phone || '';
@@ -718,7 +781,7 @@ export class VokkoStore {
       const cleanFirst = dto.first_name.trim();
       const cleanLast = dto.last_name.trim();
       const cleanDisplay = (dto.display_name ?? '').trim();
-      const localFullName = cleanDisplay || [cleanFirst, cleanLast].filter(Boolean).join(' ');
+      const localFullName = [cleanFirst, cleanLast].filter(Boolean).join(' ') || cleanDisplay;
       const cleanPhone = (dto.phone ?? '').trim();
 
       const parts = localFullName.trim().split(/\s+/).filter(Boolean);
@@ -731,14 +794,18 @@ export class VokkoStore {
         ...p,
         firstName: cleanFirst,
         lastName: cleanLast,
-        displayName: cleanDisplay || localFullName,
+        displayName: cleanDisplay || p.displayName || localFullName,
         fullName: localFullName,
         email: dto.email.trim(),
         phone: cleanPhone,
         initials: initials || 'VK',
       }));
-      this.isAuthenticated.set(this.customerApi.hasLiveSession());
-      this.persist();
+      const hasSession = this.customerApi.hasLiveSession();
+      this.isAuthenticated.set(hasSession);
+      if (hasSession) {
+        this.persist();
+        void this.syncCustomerSessionData();
+      }
 
       return {
         ok: true,
@@ -755,9 +822,24 @@ export class VokkoStore {
   ): Promise<{ok: boolean; error?: string}> {
     try {
       await this.customerApi.verifyEmail({email, token});
+      if (this.customerApi.hasLiveSession()) {
+        this.isAuthenticated.set(true);
+        void this.syncCustomerSessionData();
+      }
       return {ok: true};
     } catch (err: unknown) {
       return {ok: false, error: formatApiErrorMessage(err, 'Invalid verification token.')};
+    }
+  }
+
+  async resendVerificationEmailWithCustomerApi(
+    email: string,
+  ): Promise<{ok: boolean; message?: string; error?: string}> {
+    try {
+      const res = await this.customerApi.resendSignupEmail(email);
+      return {ok: true, message: res.message};
+    } catch (err: unknown) {
+      return {ok: false, error: formatApiErrorMessage(err, 'Could not resend verification email.')};
     }
   }
 
@@ -805,11 +887,21 @@ export class VokkoStore {
     const rawLabel = String(row.label ?? 'Other').toLowerCase();
     const label: SavedAddress['label'] =
       rawLabel === 'home' ? 'Home' : rawLabel === 'work' || rawLabel === 'office' ? 'Work' : 'Other';
-    const formatted = String(row.formatted_address ?? row.formattedAddress ?? row.street ?? 'Lagos');
-    const parts = formatted.split(',').map((s) => s.trim()).filter(Boolean);
-    const street = String(row.street ?? parts[0] ?? formatted);
-    const area = String(parts[1] ?? row.city ?? 'Victoria Island');
-    const city = String(row.city ?? parts[parts.length - 1] ?? 'Lagos');
+    const addressLine = String(
+      row.address_line ?? row.formatted_address ?? row.formattedAddress ?? row.street ?? '',
+    );
+    const parts = addressLine.split(',').map((s) => s.trim()).filter(Boolean);
+    const street = String(row.street ?? parts[0] ?? addressLine);
+    const area = String(parts[1] ?? row.city ?? '');
+    const city = String(row.city ?? (parts.length > 2 ? parts[parts.length - 1] : '') ?? '');
+    const parsedLat =
+      row.latitude !== null && row.latitude !== undefined && row.latitude !== ''
+        ? Number(row.latitude)
+        : Number.NaN;
+    const parsedLng =
+      row.longitude !== null && row.longitude !== undefined && row.longitude !== ''
+        ? Number(row.longitude)
+        : Number.NaN;
     return {
       id: row.id || row.$id,
       backendAddressId: row.id || row.$id,
@@ -817,12 +909,20 @@ export class VokkoStore {
       street,
       area,
       city,
-      instructions: String(row.delivery_instructions ?? row.deliveryInstructions ?? row.landmark ?? ''),
+      state: row.state ? String(row.state) : undefined,
+      country: row.country ? String(row.country) : 'Nigeria',
+      instructions: String(
+        row.delivery_instructions ?? row.deliveryInstructions ?? row.landmark ?? '',
+      ),
       isDefault: Boolean(row.is_default ?? row.isDefault),
-      formattedAddress: formatted,
-      latitude: typeof row.latitude === 'number' ? row.latitude : undefined,
-      longitude: typeof row.longitude === 'number' ? row.longitude : undefined,
+      formattedAddress: addressLine,
+      recipientName: row.recipient_name ? String(row.recipient_name) : undefined,
+      recipientPhone: row.recipient_phone ? String(row.recipient_phone) : undefined,
+      latitude: Number.isFinite(parsedLat) ? parsedLat : undefined,
+      longitude: Number.isFinite(parsedLng) ? parsedLng : undefined,
       landmark: typeof row.landmark === 'string' ? row.landmark : undefined,
+      geocodingStatus: row.geocoding_status,
+      geocodedAt: row.geocoded_at ?? null,
     };
   }
 
@@ -1394,6 +1494,218 @@ export class VokkoStore {
 
   async syncCustomerSessionData(): Promise<void> {
     if (!this.customerApi.hasLiveSession()) return;
+    if (this.sessionSyncPromise) return this.sessionSyncPromise;
+
+    this.sessionSyncPromise = this.runSyncCustomerSessionData().finally(() => {
+      this.sessionSyncPromise = null;
+    });
+    return this.sessionSyncPromise;
+  }
+
+  async retrySyncCustomerData(): Promise<void> {
+    await this.syncCustomerSessionData();
+  }
+
+  async refreshProfile(): Promise<void> {
+    if (!this.customerApi.hasLiveSession()) return;
+    this.profileStatus.set('loading');
+    this.profileError.set(null);
+    try {
+      const [meRes, profileRes] = await Promise.allSettled([
+        this.customerApi.me(),
+        this.customerApi.getProfile(),
+      ]);
+      if (profileRes.status === 'fulfilled') {
+        this.applyBackendProfile(profileRes.value, meRes.status === 'fulfilled' ? meRes.value : undefined);
+        this.profileStatus.set('ready');
+      } else {
+        this.profileStatus.set('error');
+        this.profileError.set(formatApiErrorMessage(profileRes.reason, 'Could not load your profile.'));
+      }
+    } catch (err: unknown) {
+      this.profileStatus.set('error');
+      this.profileError.set(formatApiErrorMessage(err, 'Could not load your profile.'));
+    }
+  }
+
+  async refreshAddresses(): Promise<void> {
+    if (!this.customerApi.hasLiveSession()) return;
+    this.addressesStatus.set('loading');
+    this.addressesError.set(null);
+    try {
+      const rows = await this.customerApi.listAddresses();
+      this.applyBackendAddresses(rows);
+      this.addressesStatus.set('ready');
+      this.persist();
+    } catch (err: unknown) {
+      this.addressesStatus.set('error');
+      this.addressesError.set(formatApiErrorMessage(err, 'Could not load saved addresses.'));
+    }
+  }
+
+  async refreshBookings(): Promise<void> {
+    if (!this.customerApi.hasLiveSession()) return;
+    this.bookingsStatus.set('loading');
+    this.bookingsError.set(null);
+    try {
+      const rows = await this.customerApi.listBookings();
+      const fallbackAddr = this.buildFallbackAddress();
+      const liveBookings: Booking[] = rows.map((bk) =>
+        this.mapBackendBookingToModel(bk, fallbackAddr),
+      );
+      this.bookings.set(liveBookings);
+      this.syncActiveBookingReference(liveBookings);
+      this.bookingsStatus.set('ready');
+      this.persist();
+    } catch (err: unknown) {
+      this.bookingsStatus.set('error');
+      this.bookingsError.set(formatApiErrorMessage(err, 'Could not load your bookings.'));
+    }
+  }
+
+  async refreshNotifications(): Promise<void> {
+    if (!this.customerApi.hasLiveSession()) return;
+    this.notificationsStatus.set('loading');
+    this.notificationsError.set(null);
+    try {
+      const rows = await this.customerApi.listNotifications();
+      this.applyBackendNotifications(rows);
+      this.notificationsStatus.set('ready');
+    } catch (err: unknown) {
+      this.notificationsStatus.set('error');
+      this.notificationsError.set(formatApiErrorMessage(err, 'Could not load notifications.'));
+    }
+  }
+
+  private applyBackendProfile(
+    rawProfileValue: unknown,
+    me?: {email?: unknown; phone?: string | null},
+  ): void {
+    const rawProfile = (rawProfileValue ?? {}) as Record<string, unknown>;
+    const p = (
+      rawProfile['data'] && typeof rawProfile['data'] === 'object'
+        ? rawProfile['data']
+        : rawProfile['profile'] && typeof rawProfile['profile'] === 'object'
+          ? rawProfile['profile']
+          : rawProfile
+    ) as GETCustomerProfileResponse;
+
+    const meEmail = me && typeof me.email === 'string' ? me.email : undefined;
+    const current = this.profile();
+    const authUser = this.customerApi.authUser();
+    const firstName = p.first_name || current.firstName || authUser?.firstName || '';
+    const lastName = p.last_name || current.lastName || authUser?.lastName || '';
+    const displayName = p.display_name || current.displayName || authUser?.displayName || '';
+    const fullName = String(
+      p.full_name ||
+        [firstName, lastName].filter(Boolean).join(' ') ||
+        displayName ||
+        current.fullName ||
+        '',
+    ).trim();
+
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    const initials =
+      parts.length >= 2
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+        : fullName.slice(0, 2).toUpperCase() || current.initials || 'VK';
+
+    this.profile.update((curr) => ({
+      ...curr,
+      firstName: firstName || curr.firstName,
+      lastName: lastName || curr.lastName,
+      displayName: displayName || curr.displayName,
+      fullName: fullName || curr.fullName,
+      initials: initials || curr.initials || 'VK',
+      email: p.email || meEmail || curr.email,
+      phone: p.phone || me?.phone || curr.phone,
+      photoUrl: p.profile_url ?? p.avatar_url ?? curr.photoUrl,
+    }));
+  }
+
+  private applyBackendAddresses(rows: CustomerAddressRow[]): void {
+    const mapped = rows.map((row) => this.mapBackendAddress(row));
+    this.addresses.set(mapped);
+    const currentActiveId = this.activeAddressId();
+    const stillValid = currentActiveId
+      ? mapped.find((a) => a.id === currentActiveId)
+      : undefined;
+    const resolved = stillValid ?? mapped.find((a) => a.isDefault) ?? mapped[0];
+    if (resolved) {
+      this.activeAddressId.set(resolved.id);
+      this.bookingDraft.update((d) => ({...d, addressId: d.addressId || resolved.id}));
+    } else {
+      this.activeAddressId.set('');
+    }
+  }
+
+  private applyBackendNotifications(
+    rows: {
+      id: string;
+      category?: string;
+      title?: string;
+      body?: string;
+      message?: string;
+      created_at?: string;
+      is_read?: boolean;
+      read?: boolean;
+      action_url?: string;
+    }[],
+  ): void {
+    const liveNotifs: ActivityNotification[] = rows.map((n) => ({
+      id: n.id,
+      category:
+        n.category === 'offers' || n.category === 'payments' || n.category === 'bookings'
+          ? n.category
+          : 'updates',
+      title: String(n.title ?? 'Update'),
+      description: String(n.body ?? n.message ?? ''),
+      timestamp: n.created_at ? n.created_at.slice(0, 10) : '',
+      read: Boolean(n.is_read ?? n.read),
+      route: n.action_url || '/bookings',
+    }));
+    this.notifications.set(liveNotifs);
+  }
+
+  private buildFallbackAddress(): SavedAddress {
+    return (
+      this.activeAddress() ?? {
+        id: 'addr-order',
+        label: 'Other',
+        street: 'Service location',
+        area: '',
+        city: '',
+        instructions: '',
+        isDefault: false,
+      }
+    );
+  }
+
+  private syncActiveBookingReference(list: Booking[]): void {
+    const active = list.find(
+      (b) =>
+        b.status === 'upcoming' ||
+        b.status === 'active' ||
+        b.status === 'awaiting_confirmation',
+    );
+    const currentRef = this.activeBookingReference();
+    if (currentRef && list.some((b) => b.reference === currentRef)) {
+      return;
+    }
+    this.activeBookingReference.set(active?.reference ?? '');
+  }
+
+  private async runSyncCustomerSessionData(): Promise<void> {
+    this.sessionSyncStatus.set('loading');
+    this.sessionSyncError.set(null);
+    this.profileStatus.set('loading');
+    this.profileError.set(null);
+    this.addressesStatus.set('loading');
+    this.addressesError.set(null);
+    this.bookingsStatus.set('loading');
+    this.bookingsError.set(null);
+    this.notificationsStatus.set('loading');
+    this.notificationsError.set(null);
     this.catalogueStatus.set('loading');
     this.catalogueError.set(null);
 
@@ -1422,53 +1734,11 @@ export class VokkoStore {
     ]);
 
     if (profileRes.status === 'fulfilled') {
-      const rawProfile = profileRes.value as Record<string, unknown>;
-      const p = (
-        rawProfile['data'] && typeof rawProfile['data'] === 'object'
-          ? rawProfile['data']
-          : rawProfile['profile'] && typeof rawProfile['profile'] === 'object'
-            ? rawProfile['profile']
-            : rawProfile
-      ) as GETCustomerProfileResponse;
-
-      const meEmail =
-        meRes.status === 'fulfilled' && typeof meRes.value.email === 'string'
-          ? meRes.value.email
-          : undefined;
-
-      const current = this.profile();
-      const firstName = p.first_name || current.firstName || '';
-      const lastName = p.last_name || current.lastName || '';
-      const displayName = p.display_name || current.displayName || '';
-      const fullName =
-        String(
-          displayName ||
-            p.full_name ||
-            [firstName, lastName].filter(Boolean).join(' ') ||
-            current.fullName ||
-            '',
-        ).trim();
-
-      const parts = fullName.split(/\s+/).filter(Boolean);
-      const initials =
-        parts.length >= 2
-          ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-          : fullName.slice(0, 2).toUpperCase() || current.initials || 'VK';
-
-      this.profile.update((curr) => ({
-        ...curr,
-        firstName: firstName || curr.firstName,
-        lastName: lastName || curr.lastName,
-        displayName: displayName || curr.displayName,
-        fullName: fullName || curr.fullName,
-        initials: initials || curr.initials || 'VK',
-        email: p.email || meEmail || curr.email,
-        phone:
-          p.phone ||
-          (meRes.status === 'fulfilled' ? meRes.value.phone ?? curr.phone : curr.phone) ||
-          curr.phone,
-        photoUrl: p.profile_url ?? p.avatar_url ?? curr.photoUrl,
-      }));
+      this.applyBackendProfile(
+        profileRes.value,
+        meRes.status === 'fulfilled' ? meRes.value : undefined,
+      );
+      this.profileStatus.set('ready');
       this.persist();
     } else if (meRes.status === 'fulfilled') {
       const me = meRes.value;
@@ -1481,18 +1751,25 @@ export class VokkoStore {
         }));
         this.persist();
       }
+      this.profileStatus.set('error');
+      this.profileError.set(
+        formatApiErrorMessage(profileRes.reason, 'Could not refresh your profile.'),
+      );
+    } else {
+      this.profileStatus.set('error');
+      this.profileError.set(
+        formatApiErrorMessage(profileRes.reason, 'Could not load your profile.'),
+      );
     }
 
     if (addressesRes.status === 'fulfilled') {
-      const mapped = addressesRes.value.map((row) => this.mapBackendAddress(row));
-      this.addresses.set(mapped);
-      const def = mapped.find((a) => a.isDefault) ?? mapped[0];
-      if (def) {
-        this.activeAddressId.set(def.id);
-        this.bookingDraft.update((d) => ({...d, addressId: d.addressId || def.id}));
-      } else {
-        this.activeAddressId.set('');
-      }
+      this.applyBackendAddresses(addressesRes.value);
+      this.addressesStatus.set('ready');
+    } else {
+      this.addressesStatus.set('error');
+      this.addressesError.set(
+        formatApiErrorMessage(addressesRes.reason, 'Could not load saved addresses.'),
+      );
     }
 
     const mappedCategories =
@@ -1608,25 +1885,26 @@ export class VokkoStore {
         this.mapBackendBookingToModel(bk, fallbackAddr),
       );
       this.bookings.set(liveBookings);
+      this.syncActiveBookingReference(liveBookings);
+      this.bookingsStatus.set('ready');
+    } else {
+      this.bookingsStatus.set('error');
+      this.bookingsError.set(
+        formatApiErrorMessage(bookingsRes.reason, 'Could not load your bookings.'),
+      );
     }
 
     // Also hydrate wallet balance/transactions/refunds from backend
     void this.syncWalletFromBackend();
 
     if (notificationsRes.status === 'fulfilled') {
-      const liveNotifs: ActivityNotification[] = notificationsRes.value.map((n) => ({
-        id: n.id,
-        category:
-          n.category === 'offers' || n.category === 'payments' || n.category === 'bookings'
-            ? n.category
-            : 'updates',
-        title: String(n.title ?? 'Update'),
-        description: String(n.body ?? n.message ?? ''),
-        timestamp: n.created_at ? n.created_at.slice(0, 10) : '',
-        read: Boolean(n.is_read ?? n.read),
-        route: n.action_url || '/bookings',
-      }));
-      this.notifications.set(liveNotifs);
+      this.applyBackendNotifications(notificationsRes.value);
+      this.notificationsStatus.set('ready');
+    } else {
+      this.notificationsStatus.set('error');
+      this.notificationsError.set(
+        formatApiErrorMessage(notificationsRes.reason, 'Could not load notifications.'),
+      );
     }
 
     if (reviewsRes.status === 'fulfilled') {
@@ -1650,6 +1928,26 @@ export class VokkoStore {
         serviceId: firstSvc.id,
         budgetAmount: firstSvc.startingPrice ?? d.budgetAmount,
       }));
+    }
+
+    const failedCritical =
+      profileRes.status === 'rejected' &&
+      addressesRes.status === 'rejected' &&
+      bookingsRes.status === 'rejected' &&
+      categoriesRes.status === 'rejected';
+    if (failedCritical) {
+      this.sessionSyncStatus.set('error');
+      this.sessionSyncError.set(
+        this.isOffline()
+          ? 'You appear to be offline. Reconnect and tap retry to refresh your account.'
+          : formatApiErrorMessage(
+              profileRes.reason ?? addressesRes.reason ?? bookingsRes.reason,
+              'We could not reach the server right now. Please try again.',
+            ),
+      );
+    } else {
+      this.sessionSyncStatus.set('ready');
+      this.sessionSyncError.set(null);
     }
 
     this.liveApiSynced.set(true);
@@ -1723,15 +2021,16 @@ export class VokkoStore {
     this.persist();
   }
 
-  logout(): void {
+  async logout(): Promise<void> {
     if (this.customerApi.hasLiveSession()) {
-      void this.customerApi.logout().catch(() => undefined);
+      await this.customerApi.logout().catch(() => undefined);
     }
     this.liveApiSynced.set(false);
     this.isAuthenticated.set(false);
     this.profile.set(createEmptyProfile());
     this.addresses.set([]);
     this.activeAddressId.set('');
+    this.activeBookingReference.set('');
     this.categories.set([]);
     this.subcategories.set([]);
     this.services.set([]);
@@ -1754,11 +2053,23 @@ export class VokkoStore {
     this.catalogueStatus.set('idle');
     this.catalogueError.set(null);
     this.catalogueUsingCache.set(false);
+    this.sessionSyncStatus.set('idle');
+    this.sessionSyncError.set(null);
+    this.profileStatus.set('idle');
+    this.profileError.set(null);
+    this.addressesStatus.set('idle');
+    this.addressesError.set(null);
+    this.bookingsStatus.set('idle');
+    this.bookingsError.set(null);
+    this.notificationsStatus.set('idle');
+    this.notificationsError.set(null);
     this.bookingDraft.set(createEmptyDraft());
     if (typeof localStorage !== 'undefined') {
       try {
         localStorage.removeItem(BOOKING_DRAFT_STORAGE_KEY);
         localStorage.removeItem(PROFILE_STORAGE_KEY);
+        localStorage.removeItem(ACTIVE_ADDRESS_STORAGE_KEY);
+        localStorage.removeItem(ACTIVE_BOOKING_REF_STORAGE_KEY);
       } catch {
         // Ignore storage errors
       }
@@ -1806,54 +2117,39 @@ export class VokkoStore {
   async addAddressWithCustomerApi(
     addr: Omit<SavedAddress, 'id'>,
   ): Promise<{ok: boolean; address: SavedAddress; error?: string}> {
-    const formattedAddress =
-      addr.formattedAddress ?? `${addr.street}, ${addr.area}, ${addr.city}`;
-    if (!this.customerApi.hasLiveSession()) {
-      return {
-        ok: false,
-        address: {...addr, id: 'unsaved'},
-        error: 'Your session is unavailable. Sign in again before saving this address.',
-      };
-    }
-
-    let latitude = addr.latitude;
-    let longitude = addr.longitude;
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      try {
-        const results = await this.customerApi.searchLocations({
-          q: formattedAddress,
-          limit: 1,
-          countryCodes: 'ng',
-        });
-        const match = results[0];
-        if (match && Number.isFinite(match.latitude) && Number.isFinite(match.longitude)) {
-          latitude = match.latitude;
-          longitude = match.longitude;
-        }
-      } catch {
-        // The user can retry address lookup without losing the entered address.
-      }
-    }
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      return {
-        ok: false,
-        address: {...addr, id: 'unsaved'},
-        error: 'We could not locate this address. Search for it or use GPS so its exact coordinates can be saved.',
-      };
-    }
+    const addressLine = (
+      addr.formattedAddress?.trim() ||
+      [addr.street, addr.area].filter(Boolean).join(', ') ||
+      addr.street
+    ).trim();
+    const prof = this.profile();
+    const recipientName =
+      addr.recipientName?.trim() ||
+      prof.fullName?.trim() ||
+      [prof.firstName, prof.lastName].filter(Boolean).join(' ').trim() ||
+      prof.displayName?.trim() ||
+      undefined;
+    const recipientPhone = addr.recipientPhone?.trim() || prof.phone?.trim() || undefined;
+    const hasCoords =
+      typeof addr.latitude === 'number' &&
+      Number.isFinite(addr.latitude) &&
+      typeof addr.longitude === 'number' &&
+      Number.isFinite(addr.longitude);
 
     const dto: CreateAddressDto = {
       label: addr.label,
-      formattedAddress,
+      recipientName,
+      recipientPhone,
+      addressLine,
+      formattedAddress: addressLine,
       street: addr.street,
-      city: addr.city,
-      state: 'Lagos State',
-      country: 'Nigeria',
-      latitude: latitude as number,
-      longitude: longitude as number,
-      landmark: addr.landmark,
-      deliveryInstructions: addr.instructions || undefined,
-      locationVerificationStatus: 'geocoded',
+      city: addr.city || undefined,
+      state: addr.state || undefined,
+      country: addr.country || 'Nigeria',
+      latitude: hasCoords ? addr.latitude : null,
+      longitude: hasCoords ? addr.longitude : null,
+      landmark: (addr.landmark ?? addr.instructions ?? '').trim() || undefined,
+      geocodingStatus: hasCoords ? 'verified' : 'unverified',
       isDefault: addr.isDefault,
     };
     try {
@@ -1863,7 +2159,11 @@ export class VokkoStore {
         ...(mapped.isDefault ? list.map((a) => ({...a, isDefault: false})) : list),
         mapped,
       ]);
-      if (mapped.isDefault) this.activeAddressId.set(mapped.id);
+      if (mapped.isDefault || !this.activeAddressId()) {
+        this.activeAddressId.set(mapped.id);
+      }
+      this.addressesStatus.set('ready');
+      this.addressesError.set(null);
       this.persist();
       return {ok: true, address: mapped};
     } catch (err: unknown) {
@@ -1887,23 +2187,39 @@ export class VokkoStore {
   async updateAddressWithCustomerApi(
     updated: SavedAddress,
   ): Promise<{ok: boolean; error?: string}> {
-    if (!this.customerApi.hasLiveSession() || !updated.backendAddressId) {
+    const targetId = updated.backendAddressId || updated.id;
+    if (!targetId) {
       return {ok: false, error: 'This address is not linked to your account. Refresh your saved addresses and try again.'};
     }
+    const addressLine = (
+      updated.formattedAddress?.trim() ||
+      [updated.street, updated.area].filter(Boolean).join(', ') ||
+      updated.street
+    ).trim();
+    const hasCoords =
+      typeof updated.latitude === 'number' &&
+      Number.isFinite(updated.latitude) &&
+      typeof updated.longitude === 'number' &&
+      Number.isFinite(updated.longitude);
     const dto: UpdateAddressDto = {
       label: updated.label,
-      formattedAddress:
-        updated.formattedAddress ?? `${updated.street}, ${updated.area}, ${updated.city}`,
+      recipientName: updated.recipientName?.trim() || undefined,
+      recipientPhone: updated.recipientPhone?.trim() || undefined,
+      addressLine,
+      formattedAddress: addressLine,
       street: updated.street,
-      city: updated.city,
-      latitude: updated.latitude,
-      longitude: updated.longitude,
-      deliveryInstructions: updated.instructions || undefined,
+      city: updated.city || undefined,
+      state: updated.state || undefined,
+      country: updated.country || 'Nigeria',
+      latitude: hasCoords ? updated.latitude : null,
+      longitude: hasCoords ? updated.longitude : null,
+      landmark: (updated.landmark ?? updated.instructions ?? '').trim() || undefined,
+      geocodingStatus: hasCoords ? 'verified' : 'unverified',
       isDefault: updated.isDefault,
     };
     try {
-      await this.customerApi.updateAddress(updated.backendAddressId, dto);
-      this.updateAddress(updated);
+      const saved = await this.customerApi.updateAddress(targetId, dto);
+      this.updateAddress(this.mapBackendAddress(saved));
       return {ok: true};
     } catch (err: unknown) {
       return {ok: false, error: formatApiErrorMessage(err)};
@@ -1912,11 +2228,12 @@ export class VokkoStore {
 
   async deleteAddress(addressId: string): Promise<{ok: boolean; error?: string}> {
     const existing = this.addresses().find((a) => a.id === addressId);
-    if (!existing?.backendAddressId || !this.customerApi.hasLiveSession()) {
+    const targetId = existing?.backendAddressId || addressId;
+    if (!targetId) {
       return {ok: false, error: 'This address is not linked to your account. Refresh and try again.'};
     }
     try {
-      await this.customerApi.deleteAddress(existing.backendAddressId);
+      await this.customerApi.deleteAddress(targetId);
       this.addresses.update((list) => list.filter((a) => a.id !== addressId));
       if (this.activeAddressId() === addressId) {
         const fallback = this.addresses().find((a) => a.isDefault) ?? this.addresses()[0];
@@ -1931,11 +2248,12 @@ export class VokkoStore {
 
   async setDefaultAddress(addressId: string): Promise<{ok: boolean; error?: string}> {
     const target = this.addresses().find((a) => a.id === addressId);
-    if (!target?.backendAddressId || !this.customerApi.hasLiveSession()) {
+    const targetId = target?.backendAddressId || addressId;
+    if (!targetId) {
       return {ok: false, error: 'This address is not linked to your account. Refresh and try again.'};
     }
     try {
-      await this.customerApi.updateAddress(target.backendAddressId, {isDefault: true});
+      await this.customerApi.updateAddress(targetId, {isDefault: true});
       this.addresses.update((list) =>
         list.map((a) => ({...a, isDefault: a.id === addressId})),
       );
@@ -3814,8 +4132,8 @@ export class VokkoStore {
       const displayName = next.displayName?.trim() || '';
       const fullName =
         next.fullName?.trim() ||
-        displayName ||
         [firstName, lastName].filter(Boolean).join(' ') ||
+        displayName ||
         '';
       next.fullName = fullName;
       const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -3831,17 +4149,22 @@ export class VokkoStore {
   async updateProfileWithCustomerApi(
     patch: Partial<CustomerProfile>,
   ): Promise<{ok: boolean; error?: string}> {
-    this.updateProfile(patch);
     if (!this.customerApi.hasLiveSession()) {
-      return {ok: true};
+      return {ok: false, error: 'Your session is unavailable. Please sign in again.'};
     }
     const current = this.profile();
     const firstName = (patch.firstName ?? current.firstName ?? '').trim();
     const lastName = (patch.lastName ?? current.lastName ?? '').trim();
     const displayName = (patch.displayName ?? current.displayName ?? '').trim();
-    const fullName = (patch.fullName ?? current.fullName ?? displayName ?? [firstName, lastName].filter(Boolean).join(' ')).trim();
+    const fullName = (
+      patch.fullName ??
+      current.fullName ??
+      ([firstName, lastName].filter(Boolean).join(' ') || displayName)
+    ).trim();
     const phone = (patch.phone ?? current.phone ?? '').trim();
     const email = (patch.email ?? current.email ?? '').trim();
+    const safePhotoUrl =
+      patch.photoUrl && patch.photoUrl.startsWith('https://') ? patch.photoUrl : undefined;
 
     const dto: UpdateCustomerProfileDto = {
       first_name: firstName || undefined,
@@ -3849,11 +4172,20 @@ export class VokkoStore {
       display_name: displayName || fullName || undefined,
       phone: phone || undefined,
       email: email || undefined,
-      profile_url:
-        patch.photoUrl && patch.photoUrl.startsWith('http') ? patch.photoUrl : undefined,
+      profile_url: safePhotoUrl,
     };
     try {
       await this.customerApi.updateProfile(dto);
+      this.updateProfile({
+        ...patch,
+        firstName,
+        lastName,
+        displayName,
+        fullName,
+        phone,
+        email,
+        photoUrl: safePhotoUrl ?? patch.photoUrl ?? current.photoUrl,
+      });
       return {ok: true};
     } catch (err: unknown) {
       return {ok: false, error: formatApiErrorMessage(err, 'Unable to update profile.')};

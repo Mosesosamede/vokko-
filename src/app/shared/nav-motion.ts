@@ -1,7 +1,14 @@
 import {Injectable} from '@angular/core';
 import {animate} from 'motion';
 
-export type NavTabKey = 'home' | 'bookings' | 'activity' | 'wallet' | 'profile';
+export type NavTabKey =
+  | 'home'
+  | 'services'
+  | 'bookings'
+  | 'notifications'
+  | 'activity'
+  | 'wallet'
+  | 'profile';
 
 export type NavSurface = 'bottom' | 'top';
 
@@ -54,6 +61,13 @@ export class NavMotion {
             {duration: 0.46, ease: 'easeOut'},
           );
           break;
+        case 'services':
+          animate(
+            iconWrap,
+            {scale: [0.78, 1.22, 0.95, 1]},
+            {duration: 0.44, ease: 'easeOut'},
+          );
+          break;
         case 'bookings':
           animate(
             iconWrap,
@@ -61,6 +75,7 @@ export class NavMotion {
             {duration: 0.46, ease: 'easeOut'},
           );
           break;
+        case 'notifications':
         case 'activity':
           animate(
             iconWrap,

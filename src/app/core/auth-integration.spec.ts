@@ -2,15 +2,7 @@ import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Session, SupabaseClient, User} from '@supabase/supabase-js';
-import {CustomerApiService, cleanSupabaseErrorMessage} from './customer-api.service';
-
-vi.mock('../../environments/environment', () => ({
-  environment: {
-    vokkoApiBaseUrl: 'https://example.supabase.co/functions/v1',
-    supabaseUrl: 'https://example.supabase.co',
-    supabasePublishableKey: 'sb_publishable_test_key',
-  },
-}));
+import {CustomerApiService, VOKKO_ENVIRONMENT, cleanSupabaseErrorMessage} from './customer-api.service';
 
 describe('Supabase customer authentication', () => {
   let customerApi: CustomerApiService;
@@ -28,6 +20,7 @@ describe('Supabase customer authentication', () => {
     user_metadata: {
       first_name: 'Ada',
       last_name: 'Okafor',
+      display_name: 'adaobi',
       phone: '+2348012345678',
     },
   } as unknown as User;
@@ -42,7 +35,19 @@ describe('Supabase customer authentication', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({providers: [provideHttpClient()]});
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        {
+          provide: VOKKO_ENVIRONMENT,
+          useValue: {
+            vokkoApiBaseUrl: 'https://example.supabase.co/functions/v1',
+            supabaseUrl: 'https://example.supabase.co',
+            supabasePublishableKey: 'sb_publishable_test_key',
+          },
+        },
+      ],
+    });
     customerApi = TestBed.inject(CustomerApiService);
     auth = (customerApi as unknown as {supabase: SupabaseClient}).supabase.auth;
   });
@@ -71,7 +76,7 @@ describe('Supabase customer authentication', () => {
     expect(customerApi.hasLiveSession()).toBe(true);
   });
 
-  it('registers with first/last name and optional phone in Supabase user metadata', async () => {
+  it('registers with first/last name, display_name and optional phone in Supabase user metadata', async () => {
     const signUp = vi.spyOn(auth, 'signUp').mockResolvedValue({
       data: {user, session: null},
       error: null,
@@ -82,6 +87,7 @@ describe('Supabase customer authentication', () => {
       password: 'StrongPassword123',
       first_name: 'Ada',
       last_name: 'Okafor',
+      display_name: 'adaobi',
       phone: '+2348012345678',
     });
 
@@ -92,6 +98,7 @@ describe('Supabase customer authentication', () => {
         data: {
           first_name: 'Ada',
           last_name: 'Okafor',
+          display_name: 'adaobi',
           phone: '+2348012345678',
         },
       }),
@@ -174,5 +181,138 @@ describe('Supabase customer authentication', () => {
     expect(cleanSupabaseErrorMessage('Email not confirmed', 400)).toBe(
       'Your email address has not been confirmed yet. Please verify your email or check your inbox.',
     );
+  });
+
+  it('routes Edge Function requests to supabaseUrl/functions/v1 when vokkoApiBaseUrl is the legacy Render host', () => {
+    const legacyApi = (customerApi as unknown as {
+      env: {vokkoApiBaseUrl: string; supabaseUrl: string; supabasePublishableKey: string};
+      effectiveApiBaseUrl: () => string;
+      buildHeaders: (withAuth: boolean) => {get: (name: string) => string | null};
+    });
+    const orig = legacyApi.env.vokkoApiBaseUrl;
+    try {
+      (legacyApi as unknown as {env: {vokkoApiBaseUrl: string}}).env = {
+        ...legacyApi.env,
+        vokkoApiBaseUrl: 'https://vokko-api-staging.onrender.com',
+      };
+      expect(legacyApi.effectiveApiBaseUrl()).toBe('https://example.supabase.co/functions/v1');
+      expect(legacyApi.buildHeaders(false).get('apikey')).toBe('sb_publishable_test_key');
+    } finally {
+      (legacyApi as unknown as {env: {vokkoApiBaseUrl: string}}).env = {
+        ...legacyApi.env,
+        vokkoApiBaseUrl: orig,
+      };
+    }
+  });
+
+  it('verifies phone OTP directly with Supabase Auth verifyOtp without calling /auth', async () => {
+    const verifyOtp = vi.spyOn(auth, 'verifyOtp').mockResolvedValue({
+      data: {
+        user: {...user, phone_confirmed_at: '2026-12-27T10:00:00.000Z'},
+        session,
+      },
+      error: null,
+    } as never);
+
+    const result = await customerApi.verifyPhone({
+      phone: '+2348012345678',
+      token: '654321',
+    });
+
+    expect(verifyOtp).toHaveBeenCalledWith({
+      phone: '+2348012345678',
+      token: '654321',
+      type: 'sms',
+    });
+    expect(result.phoneVerified).toBe(true);
+    expect(result.userId).toBe('customer-123');
+  });
+
+  it('preserves real 401 server messages instead of always reporting an expired session', () => {
+    expect(cleanSupabaseErrorMessage('Invalid API key for this endpoint', 401)).toBe(
+      'Invalid API key for this endpoint',
+    );
+    expect(cleanSupabaseErrorMessage('JWT expired', 401)).toBe(
+      'Your session has expired. Please sign in again.',
+    );
+  });
+
+  it('inserts directly into public.addresses matching the schema and unsets previous default first', async () => {
+    const supabase = (customerApi as unknown as {supabase: SupabaseClient}).supabase;
+    vi.spyOn(auth, 'getSession').mockResolvedValue({
+      data: {session},
+      error: null,
+    } as never);
+
+    const updateEqCalls: [string, unknown][] = [];
+    const insertPayloads: Record<string, unknown>[] = [];
+
+    const fromSpy = vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
+      expect(table).toBe('addresses');
+      return {
+        update: () => ({
+          eq: (col: string, val: unknown) => {
+            updateEqCalls.push([col, val]);
+            return {
+              eq: (col2: string, val2: unknown) => {
+                updateEqCalls.push([col2, val2]);
+                return Promise.resolve({data: null, error: null});
+              },
+            };
+          },
+        }),
+        insert: (payload: Record<string, unknown>) => {
+          insertPayloads.push(payload);
+          return {
+            select: () => ({
+              single: () =>
+                Promise.resolve({
+                  data: {id: 'addr-uuid-1', ...payload},
+                  error: null,
+                }),
+            }),
+          };
+        },
+      } as never;
+    });
+
+    const created = await customerApi.createAddress({
+      label: 'Home',
+      addressLine: '12 Adeola Odeku St, Victoria Island',
+      formattedAddress: '12 Adeola Odeku St, Victoria Island',
+      landmark: 'Near Zenith Bank',
+      city: 'Lagos',
+      state: 'Lagos State',
+      country: 'Nigeria',
+      latitude: 6.428147329,
+      longitude: 3.421958141,
+      isDefault: true,
+    });
+
+    expect(fromSpy).toHaveBeenCalledWith('addresses');
+    expect(updateEqCalls).toEqual([
+      ['user_id', 'customer-123'],
+      ['is_default', true],
+    ]);
+    expect(insertPayloads).toHaveLength(1);
+    expect(insertPayloads[0]).toMatchObject({
+      user_id: 'customer-123',
+      label: 'Home',
+      recipient_name: 'Ada Okafor',
+      recipient_phone: '+2348012345678',
+      address_line: '12 Adeola Odeku St, Victoria Island',
+      landmark: 'Near Zenith Bank',
+      city: 'Lagos',
+      state: 'Lagos State',
+      country: 'Nigeria',
+      latitude: 6.4281473,
+      longitude: 3.4219581,
+      is_default: true,
+      geocoding_status: 'verified',
+    });
+    expect(typeof insertPayloads[0]['geocoded_at']).toBe('string');
+    expect(created.id).toBe('addr-uuid-1');
+    expect(created.recipient_name).toBe('Ada Okafor');
+    expect(created.recipient_phone).toBe('+2348012345678');
   });
 });

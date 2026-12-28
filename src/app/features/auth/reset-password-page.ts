@@ -44,14 +44,45 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
           <div class="w-10"></div>
         </div>
 
-        @if (!completed()) {
+        @if (store.isOffline()) {
+          <div class="mb-4 p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+            <span>You are offline. Reconnect to update your password.</span>
+          </div>
+        }
+
+        @if (checkingSession()) {
+          <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-6 text-center space-y-2 mt-4">
+            <mat-icon class="!text-[28px] !w-7 !h-7 text-[#8A5E00] animate-spin">sync</mat-icon>
+            <p class="text-[14px] font-semibold text-[#111113]">Checking reset link...</p>
+          </div>
+        } @else if (!recoveryReady() && !completed()) {
+          <div class="space-y-4 pt-2">
+            <div class="w-12 h-12 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[#D64545] flex items-center justify-center">
+              <mat-icon class="!text-[26px] !w-[26px] !h-[26px]">link_off</mat-icon>
+            </div>
+            <div class="space-y-2">
+              <h1 class="text-[24px] font-bold text-[#111113]">Reset link expired</h1>
+              <p class="text-[14px] text-[#5E5E64] leading-relaxed">
+                {{ errorMessage() || 'This password reset link is missing or has expired. Request a fresh link to continue.' }}
+              </p>
+            </div>
+            <a
+              routerLink="/forgot-password"
+              class="w-full h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-bold transition-colors flex items-center justify-center gap-2"
+            >
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">lock_reset</mat-icon>
+              <span>Request a new reset link</span>
+            </a>
+          </div>
+        } @else if (!completed()) {
           <div class="space-y-2 mb-6">
             <div class="w-12 h-12 rounded-[14px] bg-[#FEF6D8] border border-[#FDE68A] text-[#8A5E00] flex items-center justify-center mb-4">
               <mat-icon class="!text-[26px] !w-[26px] !h-[26px]">vpn_key</mat-icon>
             </div>
             <h1 class="text-[26px] font-bold text-[#111113]">Create new password</h1>
             <p class="text-[14px] text-[#5E5E64] leading-relaxed">
-              Your new password must be at least 6 characters long and different from your previous password.
+              Your new password must be at least 8 characters long and different from your previous password.
             </p>
           </div>
 
@@ -65,7 +96,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   id="reset-pass"
                   [type]="showPassword() ? 'text' : 'password'"
                   formControlName="newPassword"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   autocomplete="new-password"
                   class="w-full h-[52px] pl-3.5 pr-12 rounded-[12px] bg-white border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113] placeholder:text-[#919198]"
                 />
@@ -81,7 +112,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                 </button>
               </div>
               @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
-                <p class="text-[12px] text-[#D64545] mt-1.5">Password must be at least 6 characters.</p>
+                <p class="text-[12px] text-[#D64545] mt-1.5">Password must be at least 8 characters.</p>
               }
             </div>
 
@@ -167,7 +198,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 
       <p class="text-center text-[14px] text-[#5E5E64] mt-8">
         Need assistance?
-        <a routerLink="/support" class="font-semibold text-[#8A5E00] hover:underline ml-1">
+        <a routerLink="/profile/support" class="font-semibold text-[#8A5E00] hover:underline ml-1">
           Contact support
         </a>
       </p>
@@ -175,10 +206,12 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
   `,
 })
 export class ResetPasswordPage implements OnInit {
-  private readonly store = inject(VokkoStore);
+  readonly store = inject(VokkoStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly checkingSession = signal(true);
+  readonly recoveryReady = signal(false);
   readonly showPassword = signal(false);
   readonly showConfirmPassword = signal(false);
   readonly submitting = signal(false);
@@ -187,30 +220,39 @@ export class ResetPasswordPage implements OnInit {
 
   readonly form = new FormGroup(
     {
-      newPassword: new FormControl('', [Validators.required, Validators.minLength(6)]),
+      newPassword: new FormControl('', [Validators.required, Validators.minLength(8)]),
       confirmPassword: new FormControl('', [Validators.required]),
     },
     {validators: [passwordMatchValidator]},
   );
 
   async ngOnInit(): Promise<void> {
-    await this.store.customerApi.initializeSession();
-    if (this.store.customerApi.hasLiveSession() || typeof window === 'undefined') return;
-
-    // Supabase recovery links use access_token + refresh_token in the URL hash.
-    // PKCE links are exchanged automatically by the Supabase client on initialization.
-    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const accessToken =
-      this.route.snapshot.queryParamMap.get('access_token') || hashParams.get('access_token');
-    const refreshToken =
-      this.route.snapshot.queryParamMap.get('refresh_token') || hashParams.get('refresh_token');
-
-    if (accessToken && refreshToken) {
-      try {
-        await this.store.customerApi.setSessionFromTokens(accessToken, refreshToken);
-      } catch {
-        this.errorMessage.set('This password reset link is invalid or has expired. Request a new one.');
+    try {
+      await this.store.customerApi.initializeSession();
+      if (this.store.customerApi.hasLiveSession()) {
+        this.recoveryReady.set(true);
+        return;
       }
+      if (typeof window === 'undefined') {
+        return;
+      }
+
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const accessToken =
+        this.route.snapshot.queryParamMap.get('access_token') || hashParams.get('access_token');
+      const refreshToken =
+        this.route.snapshot.queryParamMap.get('refresh_token') || hashParams.get('refresh_token');
+
+      if (accessToken && refreshToken) {
+        try {
+          await this.store.customerApi.setSessionFromTokens(accessToken, refreshToken);
+          this.recoveryReady.set(true);
+        } catch {
+          this.errorMessage.set('This password reset link is invalid or has expired. Request a new one.');
+        }
+      }
+    } finally {
+      this.checkingSession.set(false);
     }
   }
 

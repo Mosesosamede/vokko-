@@ -3,9 +3,10 @@ import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter, Router} from '@angular/router';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
+import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import {BookingFlowPage} from './booking-flow-page';
 import {VokkoStore} from '../../core/vokko-store';
-import {CustomerApiService} from '../../core/customer-api.service';
+import {CustomerApiService, VOKKO_ENVIRONMENT} from '../../core/customer-api.service';
 import {GETCustomerCategoriesResponse, GETCustomerProductsResponse} from '../../core/customer-api.models';
 
 const MOCK_CATEGORIES: GETCustomerCategoriesResponse = [
@@ -121,7 +122,12 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   let api: CustomerApiService;
   let router: Router;
 
+  async function flushMicrotasks(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
   async function flushInitialCatalogueRequests(): Promise<void> {
+    await flushMicrotasks();
     const catReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
     catReq.flush(MOCK_CATEGORIES);
 
@@ -138,27 +144,49 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [BookingFlowPage],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: VOKKO_ENVIRONMENT,
+          useValue: {
+            vokkoApiBaseUrl: 'https://fkgnsdevzelldfnphelr.supabase.co/functions/v1',
+            supabaseUrl: 'https://fkgnsdevzelldfnphelr.supabase.co',
+            supabasePublishableKey: 'sb_publishable_test_key',
+          },
+        },
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
     api = TestBed.inject(CustomerApiService);
     store = TestBed.inject(VokkoStore);
     router = TestBed.inject(Router);
+    await api.initializeSession();
 
-    api.setSession({
-      accessToken: 'test-token',
-      refreshToken: 'test-refresh',
-      expiresAt: '2030-01-01T00:00:00.000Z',
+    const auth = (api as unknown as {supabase: SupabaseClient}).supabase.auth;
+    const mockSession = {
+      access_token: 'test-token',
+      refresh_token: 'test-refresh',
+      expires_at: Math.floor(new Date('2030-01-01T00:00:00.000Z').getTime() / 1000),
+      token_type: 'bearer',
       user: {
         id: 'user-1',
         email: 'customer@blimi.test',
-        role: 'customer',
-        accountStatus: 'active',
-        emailVerified: true,
-        phoneVerified: true,
+        app_metadata: {role: 'customer', account_status: 'active'},
+        user_metadata: {},
       },
-    });
+    } as unknown as Session;
+    vi.spyOn(auth, 'getSession').mockResolvedValue({
+      data: {session: mockSession},
+      error: null,
+    } as never);
+    vi.spyOn(auth, 'setSession').mockResolvedValue({
+      data: {user: mockSession.user, session: mockSession},
+      error: null,
+    } as never);
+    await api.setSessionFromTokens('test-token', 'test-refresh');
     store.isAuthenticated.set(true);
     store.addAddress({
       label: 'Home',
@@ -174,6 +202,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   afterEach(() => {
     localStorage.clear();
     httpMock.verify();
+    vi.restoreAllMocks();
   });
 
   it('displays active subcategories, opens popup modal per subcategory, preserves multi-subcategory selections, and removes at zero', async () => {
@@ -301,6 +330,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
 
     // Wait past debounce threshold -> fires single debounced query to /marketplace
     await new Promise((r) => setTimeout(r, 320));
+    await flushMicrotasks();
     const searchReq = httpMock.expectOne(
       (req) =>
         req.url === url('/marketplace') &&
@@ -317,6 +347,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(host.textContent).toContain('No matching items found');
 
     await new Promise((r) => setTimeout(r, 320));
+    await flushMicrotasks();
     const emptySearchReq = httpMock.expectOne(
       (req) =>
         req.url === url('/marketplace') &&
@@ -359,6 +390,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
 
     // First failed POST attempt preserves customer selections intact
     const pFail = component.findProviders();
+    await flushMicrotasks();
     const failedPost = httpMock.expectOne((req) => req.url === url('/orders') && req.body?.action === 'create_order');
     failedPost.flush({message: 'Server busy'}, {status: 503, statusText: 'Service Unavailable'});
     await pFail;
@@ -370,6 +402,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const p1 = component.findProviders();
     const p2 = component.findProviders();
+    await flushMicrotasks();
 
     const orderPost = httpMock.expectOne((req) => req.url === url('/orders') && req.body?.action === 'create_order');
     expect(orderPost.request.method).toBe('POST');
@@ -392,7 +425,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
       category: {id: 'cat-laundry', name: 'Laundry & Dry Cleaning', slug: 'laundry-dry-cleaning'},
     });
 
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMicrotasks();
     const matchGet = httpMock.expectOne((req) => req.url === url('/orders') && req.body?.action === 'get_order_matches' && req.body?.id === 'ord-123');
     matchGet.flush([]);
 
@@ -403,6 +436,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   it('caches only public catalogue data, recovers via retry on error, and keeps non-itemized cleaning budget flow intact', async () => {
     const fixture = TestBed.createComponent(BookingFlowPage);
     fixture.detectChanges();
+    await flushMicrotasks();
 
     const catReq1 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
     catReq1.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
@@ -410,12 +444,20 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     prodReq1.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
     httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services').flush([]);
 
-    // Safe GET requests automatically retry once after 600ms on transient 503 errors
+    // Safe GET requests automatically retry twice with exponential backoff (600ms, 1200ms) on transient 503 errors
     await new Promise((r) => setTimeout(r, 650));
+    await flushMicrotasks();
     const catReq2 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
     catReq2.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
     const prodReq2 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
     prodReq2.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+
+    await new Promise((r) => setTimeout(r, 1250));
+    await flushMicrotasks();
+    const catReq3 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
+    catReq3.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
+    const prodReq3 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
+    prodReq3.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
 
     await new Promise((r) => setTimeout(r, 0));
     expect(store.catalogueStatus()).toBe('error');

@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -14,6 +14,7 @@ import {VokkoStore} from '../../core/vokko-store';
 type SignupField =
   | 'firstName'
   | 'lastName'
+  | 'displayName'
   | 'email'
   | 'phone'
   | 'password'
@@ -22,6 +23,7 @@ type SignupField =
 const FIELD_ORDER: SignupField[] = [
   'firstName',
   'lastName',
+  'displayName',
   'email',
   'phone',
   'password',
@@ -31,6 +33,7 @@ const FIELD_ORDER: SignupField[] = [
 const FIELD_INPUT_IDS: Record<SignupField, string> = {
   firstName: 'reg-first-name',
   lastName: 'reg-last-name',
+  displayName: 'reg-display-name',
   email: 'reg-email',
   phone: 'reg-phone',
   password: 'reg-pass',
@@ -76,6 +79,13 @@ function optionalMinLength(min: number) {
           <p class="text-[14px] text-[#5E5E64] mt-1">
             Book trusted home, laundry, and office care professionals.
           </p>
+
+          @if (store.isOffline()) {
+            <div class="mt-4 p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] text-[#8A5E00] text-[13px] flex items-center gap-2">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">wifi_off</mat-icon>
+              <span>You are offline. Reconnect to create your account.</span>
+            </div>
+          }
 
           <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 space-y-2.5">
             <!-- First name -->
@@ -161,6 +171,53 @@ function optionalMinLength(min: number) {
                   <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('lastName') }}</span>
                 } @else {
                   <span class="text-[14px] text-[#919198] truncate">Last name</span>
+                }
+                <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
+              </button>
+            }
+
+            <!-- Display name (Username) -->
+            @if (activeField() === 'displayName') {
+              <div class="rounded-[14px] bg-white border border-[#F5B800] p-3.5 shadow-sm transition-all duration-200">
+                <label for="reg-display-name" class="block text-[12px] font-semibold text-[#111113] mb-1.5">
+                  Display name / Username
+                </label>
+                <div class="flex items-center gap-2">
+                  <div class="relative flex-1">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[#919198] font-semibold text-[14px]">&#64;</span>
+                    <input
+                      id="reg-display-name"
+                      type="text"
+                      formControlName="displayName"
+                      placeholder="username"
+                      autocomplete="username"
+                      (keydown.enter)="onEnter($event, 'displayName')"
+                      class="w-full h-[46px] pl-7 pr-3 rounded-[10px] bg-[#FAFAF7] border border-[#DDDCD4] focus:border-[#F5B800] focus:outline-none text-[14px] text-[#111113]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    (click)="advanceField('displayName')"
+                    aria-label="Next field"
+                    class="h-[46px] w-[46px] shrink-0 rounded-[10px] bg-[#F5B800] hover:bg-[#E0A800] text-black flex items-center justify-center transition-colors"
+                  >
+                    <mat-icon class="!text-[20px] !w-5 !h-5">arrow_forward</mat-icon>
+                  </button>
+                </div>
+                @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
+                  <p class="text-[12px] text-[#D64545] mt-1.5">Please enter a username (at least 2 characters).</p>
+                }
+              </div>
+            } @else {
+              <button
+                type="button"
+                (click)="openField('displayName')"
+                [class]="collapsedClass('displayName')"
+              >
+                @if (hasValue('displayName')) {
+                  <span class="text-[14px] font-medium text-[#111113] truncate">{{ closedValue('displayName') }}</span>
+                } @else {
+                  <span class="text-[14px] text-[#919198] truncate">Display name / Username</span>
                 }
                 <mat-icon class="!text-[16px] !w-4 !h-4 text-[#919198] shrink-0">edit</mat-icon>
               </button>
@@ -424,6 +481,16 @@ function optionalMinLength(min: number) {
               />
             </div>
 
+            @if (resendSuccess()) {
+              <div
+                role="status"
+                class="p-3 rounded-[12px] bg-[#FEF9E2] border border-[#FDE68A] text-[#16834A] text-[13px] flex items-center gap-2"
+              >
+                <mat-icon class="!text-[17px] !w-[17px] !h-[17px] shrink-0">check_circle</mat-icon>
+                <span>{{ resendSuccess() }}</span>
+              </div>
+            }
+
             @if (errorMessage()) {
               <div class="p-3 rounded-[12px] bg-[#FDECEC] text-[#D64545] text-[13px]">
                 {{ errorMessage() }}
@@ -441,6 +508,24 @@ function optionalMinLength(min: number) {
 
             <button
               type="button"
+              (click)="resendVerificationEmail()"
+              [disabled]="resending() || resendCooldown() > 0"
+              class="w-full h-[46px] rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[13px] font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+            >
+              <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">refresh</mat-icon>
+              <span>
+                {{
+                  resending()
+                    ? 'Sending...'
+                    : resendCooldown() > 0
+                      ? 'Resend email in ' + resendCooldown() + 's'
+                      : 'Resend verification email'
+                }}
+              </span>
+            </button>
+
+            <button
+              type="button"
               (click)="continueToLogin()"
               class="w-full h-[46px] rounded-[12px] border border-[#E6E6DF] text-[#5E5E64] text-[13px] font-semibold"
             >
@@ -453,20 +538,26 @@ function optionalMinLength(min: number) {
   `,
 })
 export class RegisterPage {
-  private readonly store = inject(VokkoStore);
+  readonly store = inject(VokkoStore);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   readonly showPass = signal(false);
   readonly mismatchError = signal(false);
   readonly submitting = signal(false);
   readonly verifying = signal(false);
+  readonly resending = signal(false);
+  readonly resendCooldown = signal(0);
+  readonly resendSuccess = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly pendingVerificationEmail = signal<string | null>(null);
   readonly activeField = signal<SignupField>('firstName');
   private pendingPassword = '';
+  private cooldownTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly form = new FormGroup({
     firstName: new FormControl('', [Validators.required, Validators.minLength(2)]),
     lastName: new FormControl('', [Validators.required, Validators.minLength(2)]),
+    displayName: new FormControl('', [Validators.required, Validators.minLength(2)]),
     email: new FormControl('', [Validators.required, Validators.email]),
     phone: new FormControl('', [optionalMinLength(7)]),
     password: new FormControl('', [Validators.required, Validators.minLength(8)]),
@@ -477,6 +568,14 @@ export class RegisterPage {
   readonly otpForm = new FormGroup({
     token: new FormControl('', [Validators.required]),
   });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.cooldownTimer) {
+        clearInterval(this.cooldownTimer);
+      }
+    });
+  }
 
   openField(field: SignupField): void {
     const prev = this.activeField();
@@ -509,6 +608,10 @@ export class RegisterPage {
 
   closedValue(field: SignupField): string {
     const val = (this.form.controls[field].value ?? '').trim();
+    if (field === 'displayName') {
+      const cleaned = val.replace(/^@+/, '');
+      return cleaned ? `@${cleaned}` : val;
+    }
     if (field === 'password' || field === 'confirmPassword') {
       return '•'.repeat(Math.min(Math.max(val.length, 6), 16));
     }
@@ -544,7 +647,7 @@ export class RegisterPage {
       }
       return;
     }
-    const {firstName, lastName, email, phone, password, confirmPassword} =
+    const {firstName, lastName, displayName, email, phone, password, confirmPassword} =
       this.form.getRawValue();
     if (password !== confirmPassword) {
       this.mismatchError.set(true);
@@ -555,6 +658,7 @@ export class RegisterPage {
 
     const cleanFirstName = (firstName ?? '').trim();
     const cleanLastName = (lastName ?? '').trim();
+    const cleanDisplayName = (displayName ?? '').trim().replace(/^@+/, '');
     const cleanEmail = (email ?? '').trim();
     const cleanPhone = (phone ?? '').trim();
     const cleanPassword = password ?? '';
@@ -566,6 +670,7 @@ export class RegisterPage {
         password: cleanPassword,
         first_name: cleanFirstName,
         last_name: cleanLastName,
+        display_name: cleanDisplayName,
         phone: cleanPhone || undefined,
       });
 
@@ -577,6 +682,7 @@ export class RegisterPage {
       if (res.emailVerificationRequired) {
         this.pendingPassword = cleanPassword;
         this.pendingVerificationEmail.set(cleanEmail);
+        this.startResendCooldown(30);
         return;
       }
 
@@ -627,6 +733,44 @@ export class RegisterPage {
     } finally {
       this.verifying.set(false);
     }
+  }
+
+  async resendVerificationEmail(): Promise<void> {
+    const email = this.pendingVerificationEmail();
+    if (!email || this.resending() || this.resendCooldown() > 0) return;
+    this.errorMessage.set(null);
+    this.resendSuccess.set(null);
+    this.resending.set(true);
+    try {
+      const res = await this.store.resendVerificationEmailWithCustomerApi(email);
+      if (!res.ok) {
+        this.errorMessage.set(res.error ?? 'Could not resend verification email.');
+        return;
+      }
+      this.resendSuccess.set(res.message ?? 'Verification email sent.');
+      this.startResendCooldown(45);
+    } finally {
+      this.resending.set(false);
+    }
+  }
+
+  private startResendCooldown(seconds: number): void {
+    this.resendCooldown.set(seconds);
+    if (this.cooldownTimer) {
+      clearInterval(this.cooldownTimer);
+    }
+    this.cooldownTimer = setInterval(() => {
+      const next = this.resendCooldown() - 1;
+      if (next <= 0) {
+        this.resendCooldown.set(0);
+        if (this.cooldownTimer) {
+          clearInterval(this.cooldownTimer);
+          this.cooldownTimer = null;
+        }
+      } else {
+        this.resendCooldown.set(next);
+      }
+    }, 1000);
   }
 
   continueToLogin(): void {

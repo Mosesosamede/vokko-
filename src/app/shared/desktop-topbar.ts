@@ -56,6 +56,26 @@ import {NavMotion, NavTabKey} from './nav-motion';
             <span>Home</span>
           </a>
 
+          <!-- Services -->
+          <a
+            routerLink="/categories"
+            routerLinkActive="text-[#8A5E00]"
+            #rlaTopServices="routerLinkActive"
+            data-nav-tab="services"
+            (click)="animateTab('services', $event)"
+            class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+            [class]="
+              rlaTopServices.isActive
+                ? 'bg-[#FEF6D8] text-[#8A5E00]'
+                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
+            "
+          >
+            <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
+              <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">grid_view</mat-icon>
+            </span>
+            <span>Services</span>
+          </a>
+
           <!-- Bookings -->
           <a
             routerLink="/bookings"
@@ -76,49 +96,29 @@ import {NavMotion, NavTabKey} from './nav-motion';
             <span>Bookings</span>
           </a>
 
-          <!-- Activity -->
+          <!-- Notifications -->
           <a
             routerLink="/activity"
             routerLinkActive="text-[#8A5E00]"
-            #rlaTopActivity="routerLinkActive"
-            data-nav-tab="activity"
-            (click)="animateTab('activity', $event)"
+            #rlaTopNotifications="routerLinkActive"
+            data-nav-tab="notifications"
+            (click)="animateTab('notifications', $event)"
             class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
             [class]="
-              rlaTopActivity.isActive
+              rlaTopNotifications.isActive
                 ? 'bg-[#FEF6D8] text-[#8A5E00]'
                 : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
             "
           >
             <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
-              <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">bolt</mat-icon>
+              <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">notifications_none</mat-icon>
             </span>
-            <span>Activity</span>
+            <span>Notifications</span>
             @if (store.unreadNotificationCount() > 0) {
               <span class="ig-badge min-w-[18px] h-[18px] px-1 rounded-full bg-[#F5B800] text-black text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
                 {{ store.unreadNotificationCount() }}
               </span>
             }
-          </a>
-
-          <!-- Payments -->
-          <a
-            routerLink="/wallet"
-            routerLinkActive="text-[#8A5E00]"
-            #rlaTopWallet="routerLinkActive"
-            data-nav-tab="wallet"
-            (click)="animateTab('wallet', $event)"
-            class="ig-nav-item group relative px-3.5 py-2 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
-            [class]="
-              rlaTopWallet.isActive
-                ? 'bg-[#FEF6D8] text-[#8A5E00]'
-                : 'text-[#5E5E64] hover:text-[#111113] hover:bg-[#FAFAF7]'
-            "
-          >
-            <span class="ig-icon-wrap inline-flex items-center justify-center group-hover:scale-110">
-              <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">account_balance_wallet</mat-icon>
-            </span>
-            <span>Payments</span>
           </a>
 
           <!-- Profile -->
@@ -216,9 +216,9 @@ export class DesktopTopbar {
 
   private currentTabForUrl(url: string): NavTabKey | null {
     if (url === '/' || url.startsWith('/?')) return 'home';
+    if (url.startsWith('/categories') || url.startsWith('/services')) return 'services';
     if (url.startsWith('/bookings')) return 'bookings';
-    if (url.startsWith('/activity')) return 'activity';
-    if (url.startsWith('/wallet') || url.startsWith('/payments')) return 'wallet';
+    if (url.startsWith('/activity')) return 'notifications';
     if (url.startsWith('/profile')) return 'profile';
     return null;
   }

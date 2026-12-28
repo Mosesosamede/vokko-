@@ -228,19 +228,28 @@ export interface GETCustomerAuthMeResponse {
 // Customer Profile & Addresses (/api/v1/customer/profile, /addresses, /locations)
 // ============================================================================
 export interface CustomerAddressRow extends AppwriteRow {
-  label?: string;
+  user_id?: string;
+  label?: string | null;
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
+  address_line?: string;
   formatted_address?: string;
   formattedAddress?: string;
   street?: string;
-  city?: string;
-  state?: string;
+  city?: string | null;
+  state?: string | null;
   country?: string;
   postal_code?: string;
-  latitude?: number;
-  longitude?: number;
-  landmark?: string;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  landmark?: string | null;
   delivery_instructions?: string;
   deliveryInstructions?: string;
+  state_id?: string | null;
+  lga_id?: string | null;
+  community_id?: string | null;
+  geocoding_status?: 'unverified' | 'pending' | 'verified' | 'failed';
+  geocoded_at?: string | null;
   location_verification_status?: LocationVerificationStatus;
   is_default?: boolean;
   isDefault?: boolean;
@@ -275,18 +284,22 @@ export type PATCHCustomerProfileResponse = AppwriteRow;
 export type GETCustomerAddressesResponse = CustomerAddressRow[];
 
 export interface CreateAddressDto {
-  label: string;
+  label?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  addressLine?: string;
   formattedAddress: string;
   street?: string;
   city?: string;
   state?: string;
   country?: string;
   postalCode?: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number | null;
+  longitude?: number | null;
   landmark?: string;
   deliveryInstructions?: string;
   locationVerificationStatus?: LocationVerificationStatus;
+  geocodingStatus?: 'unverified' | 'pending' | 'verified' | 'failed';
   isDefault?: boolean;
 }
 
@@ -294,17 +307,21 @@ export type POSTCustomerAddressesResponse = CustomerAddressRow;
 
 export interface UpdateAddressDto {
   label?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  addressLine?: string;
   formattedAddress?: string;
   street?: string;
   city?: string;
   state?: string;
   country?: string;
   postalCode?: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | null;
+  longitude?: number | null;
   landmark?: string;
   deliveryInstructions?: string;
   locationVerificationStatus?: LocationVerificationStatus;
+  geocodingStatus?: 'unverified' | 'pending' | 'verified' | 'failed';
   isDefault?: boolean;
 }
 
