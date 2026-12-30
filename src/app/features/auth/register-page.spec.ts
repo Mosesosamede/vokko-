@@ -75,6 +75,13 @@ describe('RegisterPage', () => {
       },
     } as unknown as User;
 
+    const supabase = (customerApi as unknown as {supabase: SupabaseClient}).supabase;
+    const profileInsert = vi.fn().mockResolvedValue({data: null, error: null});
+    vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
+      expect(table).toBe('profiles');
+      return {insert: profileInsert} as never;
+    });
+
     const signUp = vi.spyOn(auth, 'signUp').mockResolvedValue({
       data: {user: mockUser, session: null},
       error: null,
@@ -97,6 +104,17 @@ describe('RegisterPage', () => {
         }),
       }),
     );
+    expect(profileInsert).toHaveBeenCalledWith({
+      id: 'user-1',
+      email: 'ada@example.com',
+      first_name: 'Ada',
+      last_name: 'Obi',
+      display_name: 'adaobi',
+      phone: '+2348012345678',
+      profile_url: null,
+      role: 'customer',
+      is_active: true,
+    });
     expect(component.pendingVerificationEmail()).toBe('ada@example.com');
     expect(store.isAuthenticated()).toBe(false);
     expect(localStorage.getItem('vokko_profile_v2')).toBeNull();
@@ -115,6 +133,13 @@ describe('RegisterPage', () => {
     });
     expect(component.form.valid).toBe(true);
 
+    const supabase = (customerApi as unknown as {supabase: SupabaseClient}).supabase;
+    const profileInsert = vi.fn().mockResolvedValue({data: null, error: null});
+    vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
+      expect(table).toBe('profiles');
+      return {insert: profileInsert} as never;
+    });
+
     const signUp = vi.spyOn(auth, 'signUp').mockResolvedValue({
       data: {
         user: {id: 'user-2', email: 'ada@example.com', app_metadata: {}, user_metadata: {}} as unknown as User,
@@ -128,6 +153,14 @@ describe('RegisterPage', () => {
     const payload = signUp.mock.calls[0]?.[0] as {options?: {data?: Record<string, unknown>}};
     expect(payload.options?.data?.['display_name']).toBe('adaobi');
     expect(payload.options?.data?.['phone']).toBeUndefined();
+    expect(profileInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'user-2',
+        phone: null,
+        role: 'customer',
+        is_active: true,
+      }),
+    );
   });
 
   it('focuses and blocks submission when displayName is missing', async () => {

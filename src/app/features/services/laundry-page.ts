@@ -157,8 +157,31 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
           </button>
         </div>
 
-        <!-- Laundry 5 Service Options (2-column grid) -->
-        @if (topMode() === 'laundry') {
+        <!-- Catalogue loading / error states -->
+        @if (store.catalogueStatus() === 'loading' && store.categories().length === 0) {
+          <div class="grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading laundry catalogue">
+            @for (n of [1, 2, 3, 4]; track n) {
+              <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 animate-pulse space-y-2 h-[108px]">
+                <div class="w-9 h-9 bg-[#E6E6DF] rounded-[10px]"></div>
+                <div class="h-3.5 w-2/3 bg-[#E6E6DF] rounded"></div>
+              </div>
+            }
+          </div>
+        } @else if (store.catalogueStatus() === 'error' && store.categories().length === 0) {
+          <div class="bg-[#FDECEC] border border-[#F5B7B7] rounded-[16px] p-4 space-y-2.5">
+            <p class="text-[13px] font-semibold text-[#D64545]">
+              {{ store.catalogueError() || 'Unable to load laundry categories right now.' }}
+            </p>
+            <button
+              type="button"
+              (click)="retryLoad()"
+              class="min-h-[40px] px-4 rounded-[10px] bg-white border border-[#F5B7B7] text-[#D64545] text-[12px] font-semibold inline-flex items-center gap-1.5"
+            >
+              <mat-icon class="!text-[16px] !w-4 !h-4">refresh</mat-icon>
+              <span>Try again</span>
+            </button>
+          </div>
+        } @else if (topMode() === 'laundry') {
           <section class="space-y-2.5">
             <h2 class="text-[16px] font-bold text-[#111113]">Select laundry service</h2>
             <div class="grid grid-cols-2 gap-3">
@@ -196,30 +219,78 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
               }
             </div>
           </section>
-        }
+        } @else {
+          <!-- Dry Cleaning database-driven subcategories -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-[16px] font-bold text-[#111113]">Dry Cleaning categories</h2>
+                <p class="text-[12px] text-[#5E5E64]">
+                  Choose a category from the live catalogue to add garments and quantities.
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="openDryCleaningGenderModal()"
+                class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] hover:border-[#F5B800] text-[12px] font-semibold text-[#8A5E00] whitespace-nowrap shrink-0"
+              >
+                Browse all
+              </button>
+            </div>
 
-        <!-- Dry Cleaning entry card -->
-        @if (topMode() === 'dry_cleaning') {
-          <section class="space-y-2.5">
-            <h2 class="text-[16px] font-bold text-[#111113]">Dry Cleaning service</h2>
-            <button
-              type="button"
-              (click)="openDryCleaningGenderModal()"
-              class="w-full text-left rounded-[18px] p-4 sm:p-5 bg-white border border-[#E6E6DF] hover:border-[#F5B800] hover:bg-[#FEF6D8]/35 transition-all flex items-center justify-between gap-3"
-            >
-              <div class="flex items-center gap-3.5 min-w-0">
-                <span class="w-11 h-11 rounded-[12px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center shrink-0">
-                  <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">dry_cleaning</mat-icon>
-                </span>
-                <div class="min-w-0">
-                  <p class="text-[15px] font-bold text-[#111113]">Select dry cleaning items</p>
-                  <p class="text-[12px] sm:text-[13px] text-[#5E5E64] mt-0.5">
-                    Choose Women, Men, or Both, then pick items and quantities on the request page.
-                  </p>
+            @if (dryCleaningSubcategories().length > 0) {
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" data-testid="dry-cleaning-subcategories">
+                @for (sub of dryCleaningSubcategories(); track sub.id) {
+                  <button
+                    type="button"
+                    [attr.data-subcategory-id]="sub.id"
+                    (click)="openDryCleaningSubcategory(sub.id)"
+                    class="text-left rounded-[16px] p-3.5 bg-white border border-[#E6E6DF] hover:border-[#F5B800] hover:bg-[#FEF6D8]/35 transition-all flex flex-col justify-between gap-2 min-h-[104px]"
+                  >
+                    <div class="flex items-start justify-between gap-2">
+                      <span class="w-10 h-10 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] flex items-center justify-center overflow-hidden shrink-0">
+                        @if (sub.image) {
+                          <img [src]="sub.image" [alt]="sub.name" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+                        } @else {
+                          <mat-icon class="!text-[20px] !w-5 !h-5">checkroom</mat-icon>
+                        }
+                      </span>
+                      <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#919198]">chevron_right</mat-icon>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-[13px] font-bold text-[#111113] leading-snug line-clamp-2">{{ sub.name }}</p>
+                      <p class="text-[11px] text-[#5E5E64] tabular-nums mt-0.5">
+                        {{ subcategoryItemCount(sub.id) }} {{ subcategoryItemCount(sub.id) === 1 ? 'item' : 'items' }}
+                      </p>
+                    </div>
+                  </button>
+                }
+              </div>
+            } @else {
+              <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 text-center space-y-2.5">
+                <mat-icon class="!text-[28px] !w-7 !h-7 text-[#8A5E00]">dry_cleaning</mat-icon>
+                <p class="text-[14px] font-bold text-[#111113]">No dry-cleaning subcategories returned yet</p>
+                <p class="text-[12px] text-[#5E5E64] max-w-sm mx-auto">
+                  You can still browse any available dry-cleaning items or refresh to reload the catalogue.
+                </p>
+                <div class="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    (click)="openDryCleaningGenderModal()"
+                    class="min-h-[40px] px-4 rounded-[11px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[12px] font-bold"
+                  >
+                    Select dry cleaning items
+                  </button>
+                  <button
+                    type="button"
+                    (click)="retryLoad()"
+                    class="min-h-[40px] px-4 rounded-[11px] bg-white border border-[#E6E6DF] text-[12px] font-semibold text-[#111113]"
+                  >
+                    Refresh
+                  </button>
                 </div>
               </div>
-              <mat-icon class="!text-[20px] !w-5 !h-5 text-[#8A5E00] shrink-0">arrow_forward</mat-icon>
-            </button>
+            }
           </section>
         }
       </main>
@@ -327,6 +398,7 @@ export class LaundryPage implements OnInit {
 
   readonly topMode = signal<LaundryTopMode>('laundry');
   readonly activeLaundryService = signal<LaundryServiceOption | null>(null);
+  readonly selectedDryCleaningSubcategoryId = signal<string | null>(null);
   readonly genderModalOpen = signal(false);
 
   readonly targetCategoryId = computed(() => {
@@ -345,6 +417,16 @@ export class LaundryPage implements OnInit {
     return laundryCat?.id ?? '';
   });
 
+  readonly dryCleaningSubcategories = computed(() => {
+    const catId = this.targetCategoryId();
+    if (!catId) return [];
+    return this.store.subcategories().filter((s) => s.categoryId === catId);
+  });
+
+  subcategoryItemCount(subcategoryId: string): number {
+    return this.store.services().filter((s) => s.subcategoryId === subcategoryId).length;
+  }
+
   ngOnInit(): void {
     void this.store.ensureCatalogueLoaded();
   }
@@ -358,18 +440,27 @@ export class LaundryPage implements OnInit {
     this.topMode.set(mode);
     if (mode === 'dry_cleaning') {
       this.activeLaundryService.set(null);
-      this.genderModalOpen.set(true);
+      this.selectedDryCleaningSubcategoryId.set(null);
     }
   }
 
   openDryCleaningGenderModal(): void {
     this.topMode.set('dry_cleaning');
     this.activeLaundryService.set(null);
+    this.selectedDryCleaningSubcategoryId.set(null);
+    this.genderModalOpen.set(true);
+  }
+
+  openDryCleaningSubcategory(subcategoryId: string): void {
+    this.topMode.set('dry_cleaning');
+    this.activeLaundryService.set(null);
+    this.selectedDryCleaningSubcategoryId.set(subcategoryId);
     this.genderModalOpen.set(true);
   }
 
   chooseLaundryService(svc: LaundryServiceOption): void {
     this.activeLaundryService.set(svc);
+    this.selectedDryCleaningSubcategoryId.set(null);
     if (svc.skipGender) {
       this.genderModalOpen.set(false);
       void this.navigateToBooking(svc.slug, svc.label, 'shared');
@@ -388,13 +479,19 @@ export class LaundryPage implements OnInit {
       this.topMode() === 'dry_cleaning'
         ? 'Dry Cleaning'
         : (this.activeLaundryService()?.label ?? 'Laundry');
-    void this.navigateToBooking(serviceOption, serviceLabel, choice);
+    void this.navigateToBooking(
+      serviceOption,
+      serviceLabel,
+      choice,
+      this.selectedDryCleaningSubcategoryId() ?? undefined,
+    );
   }
 
   private navigateToBooking(
     serviceOption: string,
     serviceLabel: string,
     gender: GenderChoice | 'shared',
+    subcategoryId?: string,
   ): Promise<boolean> {
     const queryParams: Record<string, string> = {
       mode: this.topMode(),
@@ -405,6 +502,9 @@ export class LaundryPage implements OnInit {
     const catId = this.targetCategoryId();
     if (catId) {
       queryParams['categoryId'] = catId;
+    }
+    if (subcategoryId) {
+      queryParams['subcategoryId'] = subcategoryId;
     }
     return this.router.navigate(['/book'], {queryParams});
   }

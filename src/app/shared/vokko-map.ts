@@ -217,25 +217,34 @@ export class VokkoMap implements OnDestroy {
     {area: 'Lekki Phase 1', short: 'Lekki'},
   ];
 
+  private hasFiniteCoords(lat?: number | null, lng?: number | null): boolean {
+    return (
+      typeof lat === 'number' &&
+      Number.isFinite(lat) &&
+      typeof lng === 'number' &&
+      Number.isFinite(lng)
+    );
+  }
+
   readonly resolvedCenter = computed<LatLngPoint>(() => {
     const explicitLat = this.latitude();
     const explicitLng = this.longitude();
-    if (
-      typeof explicitLat === 'number' &&
-      Number.isFinite(explicitLat) &&
-      typeof explicitLng === 'number' &&
-      Number.isFinite(explicitLng)
-    ) {
-      return {latitude: explicitLat, longitude: explicitLng};
+    if (this.hasFiniteCoords(explicitLat, explicitLng)) {
+      return {latitude: Number(explicitLat), longitude: Number(explicitLng)};
     }
     const pin = this.pickupPin();
-    if (
-      typeof pin.latitude === 'number' &&
-      Number.isFinite(pin.latitude) &&
-      typeof pin.longitude === 'number' &&
-      Number.isFinite(pin.longitude)
-    ) {
-      return {latitude: pin.latitude, longitude: pin.longitude};
+    if (this.hasFiniteCoords(pin.latitude, pin.longitude)) {
+      return {latitude: Number(pin.latitude), longitude: Number(pin.longitude)};
+    }
+    if (this.mode() === 'tracking') {
+      const rider = this.riderPin();
+      if (rider && this.hasFiniteCoords(rider.latitude, rider.longitude)) {
+        return {latitude: Number(rider.latitude), longitude: Number(rider.longitude)};
+      }
+      const dest = this.destinationPin();
+      if (dest && this.hasFiniteCoords(dest.latitude, dest.longitude)) {
+        return {latitude: Number(dest.latitude), longitude: Number(dest.longitude)};
+      }
     }
     return viewportCenterForArea(pin.area || '');
   });
@@ -247,18 +256,32 @@ export class VokkoMap implements OnDestroy {
 
     effect(() => {
       const center = this.resolvedCenter();
-      const label = this.pickupPin().label;
+      const pin = this.pickupPin();
       const isDraggable = this.draggable();
       const zoomLevel = this.zoom();
       const providers = this.providers();
       const dest = this.destinationPin();
       const rider = this.riderPin();
+      const mode = this.mode();
 
       if (!this.map) return;
-      this.updatePickupMarker(center, label, isDraggable, zoomLevel);
+      const hasPickupCoords =
+        this.hasFiniteCoords(this.latitude(), this.longitude()) ||
+        this.hasFiniteCoords(pin.latitude, pin.longitude);
+      if (mode === 'tracking' && !hasPickupCoords) {
+        if (this.pickupMarker) {
+          this.map.removeLayer(this.pickupMarker);
+          this.pickupMarker = null;
+        }
+      } else {
+        this.updatePickupMarker(center, pin.label, isDraggable, zoomLevel);
+      }
       this.updateDestinationMarker(dest);
       this.updateRiderMarker(rider);
       this.updateProviderMarkers(providers);
+      if (mode === 'tracking') {
+        this.fitTrackingBounds(false);
+      }
     });
   }
 
@@ -277,10 +300,30 @@ export class VokkoMap implements OnDestroy {
 
   recenter(): void {
     if (!this.map) return;
+    if (this.mode() === 'tracking' && this.fitTrackingBounds(true)) {
+      return;
+    }
     const center = this.resolvedCenter();
     this.map.setView([center.latitude, center.longitude], Math.max(this.map.getZoom(), this.zoom()), {
       animate: true,
     });
+  }
+
+  private fitTrackingBounds(animate: boolean): boolean {
+    if (!this.map) return false;
+    const pts: L.LatLngExpression[] = [];
+    if (this.pickupMarker) pts.push(this.pickupMarker.getLatLng());
+    if (this.destMarker) pts.push(this.destMarker.getLatLng());
+    if (this.riderMarker) pts.push(this.riderMarker.getLatLng());
+    if (pts.length >= 2) {
+      this.map.fitBounds(L.latLngBounds(pts), {padding: [40, 40], maxZoom: 16, animate});
+      return true;
+    }
+    if (pts.length === 1) {
+      this.map.setView(pts[0], Math.max(this.map.getZoom(), this.zoom()), {animate});
+      return true;
+    }
+    return false;
   }
 
   onAreaShortcut(area: string): void {
@@ -330,10 +373,19 @@ export class VokkoMap implements OnDestroy {
     this.providerLayer = L.layerGroup().addTo(map);
     this.map = map;
 
-    this.updatePickupMarker(center, this.pickupPin().label, this.draggable(), this.zoom());
+    const pin = this.pickupPin();
+    const hasPickupCoords =
+      this.hasFiniteCoords(this.latitude(), this.longitude()) ||
+      this.hasFiniteCoords(pin.latitude, pin.longitude);
+    if (this.mode() !== 'tracking' || hasPickupCoords) {
+      this.updatePickupMarker(center, pin.label, this.draggable(), this.zoom());
+    }
     this.updateDestinationMarker(this.destinationPin());
     this.updateRiderMarker(this.riderPin());
     this.updateProviderMarkers(this.providers());
+    if (this.mode() === 'tracking') {
+      this.fitTrackingBounds(false);
+    }
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -405,20 +457,19 @@ export class VokkoMap implements OnDestroy {
 
   private updateDestinationMarker(dest: MapPin | null): void {
     if (!this.map) return;
-    if (!dest) {
+    const hasExplicitDest = Boolean(
+      dest && this.hasFiniteCoords(dest.latitude, dest.longitude),
+    );
+    if (!dest || (this.mode() === 'tracking' && !hasExplicitDest)) {
       if (this.destMarker) {
         this.map.removeLayer(this.destMarker);
         this.destMarker = null;
       }
       return;
     }
-    const point =
-      typeof dest.latitude === 'number' &&
-      Number.isFinite(dest.latitude) &&
-      typeof dest.longitude === 'number' &&
-      Number.isFinite(dest.longitude)
-        ? {latitude: dest.latitude, longitude: dest.longitude}
-        : viewportCenterForArea(dest.area);
+    const point = hasExplicitDest
+      ? {latitude: Number(dest.latitude), longitude: Number(dest.longitude)}
+      : viewportCenterForArea(dest.area);
     const safeLabel = escapeHtml(dest.label || 'Destination');
     const icon = L.divIcon({
       className: 'vokko-leaflet-dest',

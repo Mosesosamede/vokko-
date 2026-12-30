@@ -1,6 +1,6 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, OnInit, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
-import {RouterLink} from '@angular/router';
+import {ActivatedRoute, RouterLink} from '@angular/router';
 import {LogisticsTrackingService} from '../../core/logistics-tracking.service';
 import {Booking, BookingStatus} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
@@ -19,15 +19,34 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
 
       <header class="bg-white border-b border-[#E6E6DF] sticky top-0 lg:top-16 z-30">
         <div class="max-w-5xl mx-auto px-5 lg:px-8 pt-4 pb-3 space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <h1 class="text-[24px] font-bold text-[#111113]">Bookings</h1>
-            <a
-              routerLink="/book"
-              class="lg:hidden min-h-[40px] px-3.5 rounded-[10px] bg-[#F5B800] text-black text-[13px] font-semibold inline-flex items-center gap-1"
-            >
-              <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
-              <span>New request</span>
-            </a>
+            <div class="flex items-center gap-2">
+              @if (store.customerApi.hasLiveSession()) {
+                <button
+                  type="button"
+                  (click)="refreshHistory()"
+                  [disabled]="store.bookingsStatus() === 'loading'"
+                  aria-label="Refresh booking history"
+                  class="min-h-[40px] px-3 rounded-[10px] bg-[#FAFAF7] border border-[#E6E6DF] text-[#111113] text-[13px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                >
+                  <mat-icon
+                    class="!text-[16px] !w-4 !h-4"
+                    [class.animate-spin]="store.bookingsStatus() === 'loading'"
+                  >
+                    refresh
+                  </mat-icon>
+                  <span class="hidden sm:inline">Refresh</span>
+                </button>
+              }
+              <a
+                routerLink="/book"
+                class="lg:hidden min-h-[40px] px-3.5 rounded-[10px] bg-[#F5B800] text-black text-[13px] font-semibold inline-flex items-center gap-1"
+              >
+                <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
+                <span>New request</span>
+              </a>
+            </div>
           </div>
 
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -57,12 +76,36 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
           </div>
         }
 
+        @if (callbackBanner(); as banner) {
+          <div
+            class="p-3.5 rounded-[14px] border text-[13px] flex items-center justify-between gap-3"
+            [class]="
+              banner.kind === 'success'
+                ? 'bg-[#E8F8EE] border-[#B6E6C6] text-[#16834A]'
+                : banner.kind === 'error' || banner.kind === 'failed'
+                  ? 'bg-[#FDECEC] border-[#F5B7B7] text-[#D64545]'
+                  : 'bg-[#FFF5DF] border-[#EED9A5] text-[#6E4900]'
+            "
+          >
+            <span class="font-semibold">{{ banner.message }}</span>
+            @if (banner.kind === 'pending' || banner.kind === 'error') {
+              <button
+                type="button"
+                (click)="verifyCallbackRef(callbackRef())"
+                class="px-3 py-1.5 rounded-[8px] bg-white text-[#111113] text-[12px] font-bold shrink-0"
+              >
+                Verify again
+              </button>
+            }
+          </div>
+        }
+
         @if (store.bookingsStatus() === 'error') {
           <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[#D64545] text-[13px] flex items-center justify-between gap-2">
             <span>{{ store.bookingsError() || 'Could not refresh your bookings right now.' }}</span>
             <button
               type="button"
-              (click)="store.refreshBookings()"
+              (click)="refreshHistory()"
               class="px-3 py-1.5 rounded-[8px] bg-white text-[#D64545] text-[12px] font-semibold shrink-0"
             >
               Retry
@@ -96,7 +139,12 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
                       {{ req.serviceName }}
                     </p>
                     <p class="text-[13px] text-[#5E5E64] tabular-nums">
-                      Budget {{ store.formatNgn(req.budgetAmount) }} · {{ req.scheduledDate }}
+                      @if (req.scheduledDate) {
+                        <span>{{ req.scheduledDate }}</span>
+                      }
+                      @if (req.scheduledSlot) {
+                        <span> · {{ req.scheduledSlot }}</span>
+                      }
                     </p>
                   </div>
                   <span class="min-h-[38px] px-3.5 rounded-[11px] bg-[#F5B800] text-black text-[13px] font-semibold inline-flex items-center gap-1 shrink-0 shadow-[0_2px_8px_rgba(245,184,0,0.2)]">
@@ -138,26 +186,43 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
                             {{ bk.serviceName }}
                           </h3>
                           <p class="text-[13px] text-[#5E5E64] truncate mt-0.5">
-                            {{ store.getProvider(bk.providerId)?.name }}
+                            {{ providerBranchLabel(bk) }}
                             @if (logisticsSummary(bk); as logLabel) {
                               <span class="text-[#8A5E00] font-medium"> · {{ logLabel }}</span>
                             }
                           </p>
                         </div>
                       </div>
-                      <p class="text-[16px] font-bold text-[#111113] tabular-nums shrink-0">
-                        {{ store.formatNgn(store.getBookingTotal(bk)) }}
-                      </p>
+                      <div class="text-right shrink-0">
+                        <p class="text-[16px] font-bold text-[#111113] tabular-nums">
+                          @if (store.getBookingTotal(bk) > 0) {
+                            {{ store.formatNgn(store.getBookingTotal(bk)) }}
+                          } @else {
+                            <span class="text-[13px] font-semibold text-[#5E5E64]">Pending</span>
+                          }
+                        </p>
+                        <p
+                          class="text-[11px] font-semibold capitalize mt-0.5"
+                          [class]="paymentColorClass(bk.paymentStatus)"
+                        >
+                          {{ paymentLabel(bk.paymentStatus) }}
+                        </p>
+                      </div>
                     </div>
 
                     <div class="pt-2.5 border-t border-[#E6E6DF] flex items-center justify-between gap-2 text-[13px]">
-                      <span class="text-[#5E5E64] tabular-nums inline-flex items-center gap-1.5">
-                        <mat-icon class="!text-[16px] !w-4 !h-4">calendar_today</mat-icon>
-                        {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
+                      <span class="text-[#5E5E64] tabular-nums inline-flex items-center gap-1.5 min-w-0 truncate">
+                        <mat-icon class="!text-[16px] !w-4 !h-4 shrink-0">calendar_today</mat-icon>
+                        <span class="truncate">
+                          {{ bk.scheduledDate || bk.createdAt || 'Unscheduled' }}
+                          @if (bk.scheduledSlot) {
+                            <span> · {{ bk.scheduledSlot }}</span>
+                          }
+                        </span>
                       </span>
 
                       <span
-                        class="font-semibold inline-flex items-center gap-1"
+                        class="font-semibold inline-flex items-center gap-1 shrink-0"
                         [class]="statusColorClass(bk.status)"
                       >
                         <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">{{ statusIcon(bk.status) }}</mat-icon>
@@ -166,8 +231,15 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
                     </div>
                   </a>
 
-                  @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
-                    <div class="flex items-center justify-end gap-2 pt-1">
+                  <div class="flex items-center justify-between gap-2 pt-1">
+                    <a
+                      [routerLink]="['/bookings', bk.id]"
+                      class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#111113] inline-flex items-center gap-1"
+                    >
+                      <span>View details</span>
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">chevron_right</mat-icon>
+                    </a>
+                    @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
                       <a
                         [routerLink]="['/bookings', bk.id, 'track']"
                         class="min-h-[38px] px-3.5 rounded-[11px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[12px] font-semibold inline-flex items-center gap-1.5"
@@ -175,8 +247,8 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
                         <mat-icon class="!text-[16px] !w-4 !h-4">two_wheeler</mat-icon>
                         <span>Track rider</span>
                       </a>
-                    </div>
-                  }
+                    }
+                  </div>
                 </article>
               }
             </div>
@@ -202,10 +274,16 @@ type BookingTab = 'all' | 'upcoming' | 'active' | 'completed' | 'cancelled';
     </div>
   `,
 })
-export class BookingsPage {
+export class BookingsPage implements OnInit {
   readonly store = inject(VokkoStore);
   private readonly logistics = inject(LogisticsTrackingService);
+  private readonly route = inject(ActivatedRoute);
   readonly activeTab = signal<BookingTab>('all');
+  readonly callbackRef = signal('');
+  readonly callbackBanner = signal<{
+    kind: 'verifying' | 'success' | 'pending' | 'failed' | 'cancelled' | 'error';
+    message: string;
+  } | null>(null);
 
   readonly tabs: {key: BookingTab; label: string}[] = [
     {key: 'all', label: 'All'},
@@ -214,6 +292,73 @@ export class BookingsPage {
     {key: 'completed', label: 'Completed'},
     {key: 'cancelled', label: 'Cancelled'},
   ];
+
+  ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const ref = (
+      qp.get('reference') ??
+      qp.get('ref') ??
+      qp.get('trxref') ??
+      qp.get('payment_reference') ??
+      ''
+    ).trim();
+    if (ref) {
+      this.callbackRef.set(ref);
+      void this.verifyCallbackRef(ref);
+    } else if (this.store.customerApi.hasLiveSession()) {
+      void this.store.refreshBookings();
+    }
+  }
+
+  refreshHistory(): void {
+    void this.store.refreshBookings();
+  }
+
+  async verifyCallbackRef(ref: string): Promise<void> {
+    if (!ref.trim()) return;
+    this.callbackBanner.set({
+      kind: 'verifying',
+      message: `Verifying payment ${ref} with the server...`,
+    });
+    const res = await this.store.verifyPaymentReference(ref);
+    if (!res.ok || !res.data) {
+      this.callbackBanner.set({
+        kind: 'error',
+        message: res.error ?? 'Could not verify your payment right now.',
+      });
+      return;
+    }
+    const d = res.data;
+    const pState = d.paymentState ?? d.payment?.payment_state;
+    const rawStatus = String(d.status ?? d.payment?.status ?? '').toLowerCase();
+    if (pState === 'payment_successful' || d.alreadyVerified === true || d.verified === true) {
+      this.callbackBanner.set({
+        kind: 'success',
+        message: `Payment ${ref} confirmed by server.`,
+      });
+      void this.store.refreshBookings();
+      void this.store.syncPaymentsFromBackend();
+      return;
+    }
+    if (rawStatus === 'cancelled' || rawStatus === 'canceled') {
+      this.callbackBanner.set({
+        kind: 'cancelled',
+        message: `Payment ${ref} was cancelled.`,
+      });
+      return;
+    }
+    if (pState === 'payment_failed' || rawStatus === 'failed') {
+      this.callbackBanner.set({
+        kind: 'failed',
+        message: `Payment ${ref} failed. Open your booking to retry payment.`,
+      });
+      return;
+    }
+    this.callbackBanner.set({
+      kind: 'pending',
+      message: `Payment ${ref} is still pending verification. Tap Verify again shortly.`,
+    });
+  }
 
   readonly filteredBookings = computed(() => {
     const tab = this.activeTab();
@@ -224,6 +369,43 @@ export class BookingsPage {
     }
     return list.filter((b) => b.status === tab);
   });
+
+  providerBranchLabel(bk: Booking): string {
+    const prov = this.store.getProvider(bk.providerId);
+    const providerName = prov?.name ?? 'Provider';
+    const branch = bk.branchName || prov?.facilityAddress.area;
+    return branch ? `${providerName} · ${branch}` : providerName;
+  }
+
+  paymentLabel(status: Booking['paymentStatus']): string {
+    switch (status) {
+      case 'paid':
+        return 'Paid';
+      case 'reserved':
+        return 'Reserved';
+      case 'pending':
+        return 'Payment pending';
+      case 'failed':
+        return 'Payment failed';
+      case 'refunded':
+        return 'Refunded';
+    }
+  }
+
+  paymentColorClass(status: Booking['paymentStatus']): string {
+    switch (status) {
+      case 'paid':
+        return 'text-[#16834A]';
+      case 'reserved':
+        return 'text-[#2877C7]';
+      case 'failed':
+        return 'text-[#D64545]';
+      case 'refunded':
+        return 'text-[#5E5E64]';
+      default:
+        return 'text-[#C78316]';
+    }
+  }
 
   logisticsSummary(booking: Booking): string | null {
     if (!booking.pickupDeliveryIncluded) return null;

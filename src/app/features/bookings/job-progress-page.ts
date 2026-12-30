@@ -1,194 +1,309 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
-import {ActivatedRoute, Router, RouterLink} from '@angular/router';
+import {ActivatedRoute, RouterLink} from '@angular/router';
+import {Subscription} from 'rxjs';
+import {formatApiErrorMessage} from '../../core/customer-api.service';
+import {LogisticsTrackingService} from '../../core/logistics-tracking.service';
 import {VokkoStore} from '../../core/vokko-store';
-import {LogisticsTrackingSection} from '../../shared/logistics-tracking-section';
-import {ProviderCallModal} from '../../shared/provider-call-modal';
 import {VokkoHeader} from '../../shared/vokko-header';
 
 @Component({
   selector: 'app-job-progress-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, RouterLink, VokkoHeader, ProviderCallModal, LogisticsTrackingSection],
+  imports: [MatIconModule, RouterLink, VokkoHeader],
   template: `
-    <div class="min-h-screen bg-[#FAFAF7] pb-16">
+    <div class="min-h-screen bg-[#FAFAF7] pb-20">
       <app-vokko-header
-        title="Live job progress"
+        title="Service progress"
         [subtitle]="booking()?.reference ?? ''"
         [backRoute]="'/bookings/' + bookingId()"
       />
 
       @if (booking(); as bk) {
-        <main class="max-w-2xl mx-auto px-5 py-6 space-y-5">
-          @if (provider(); as prov) {
-            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div
-                  class="w-11 h-11 rounded-[12px] border border-[#E6E6DF] flex items-center justify-center font-bold text-[14px] text-[#8A5E00] shrink-0"
-                  [style.background-color]="prov.brandTint"
-                >
-                  {{ prov.initials }}
-                </div>
-                <div class="min-w-0">
-                  <p class="text-[15px] font-semibold text-[#111113] truncate">{{ prov.name }}</p>
-                  <p class="text-[12px] text-[#5E5E64] tabular-nums">{{ prov.phone }}</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <a
-                  [routerLink]="['/bookings', bk.id, 'chat']"
-                  class="h-10 px-3 rounded-[11px] bg-[#FEF6D8] text-[#8A5E00] text-[13px] font-semibold inline-flex items-center gap-1.5"
-                >
-                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">chat</mat-icon>
-                  <span>Chat</span>
-                </a>
-                <button
-                  type="button"
-                  (click)="showCallModal.set(true)"
-                  class="h-10 px-3 rounded-[11px] bg-white border border-[#E4DFC8] text-[#111113] text-[13px] font-semibold inline-flex items-center gap-1.5"
-                >
-                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#8A5E00]">call</mat-icon>
-                  <span>Call</span>
-                </button>
-              </div>
-            </section>
-          }
-
-          <!-- Show live location area update ONLY when live location sharing is enabled -->
-          @if (bk.liveLocationEnabled && bk.liveLocationNote) {
-            <section class="bg-white border border-[#FDE68A] rounded-[20px] p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2 text-[#8A5E00]">
-                  <mat-icon class="!text-[20px] !w-5 !h-5">near_me</mat-icon>
-                  <span class="text-[14px] font-bold">Live arrival update</span>
-                </div>
-                <span class="text-[12px] font-semibold text-[#5E5E64]">Sharing active</span>
-              </div>
-
-              <div class="rounded-[14px] bg-[#FEF6D8] p-4 flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-[#F5B800] text-black flex items-center justify-center shrink-0">
-                  <mat-icon>directions_car</mat-icon>
-                </div>
-                <p class="text-[14px] font-medium text-[#111113]">
-                  {{ bk.liveLocationNote }}
+        <main class="max-w-xl mx-auto px-5 py-6 space-y-5">
+          <!-- Status & Refresh Card -->
+          <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="text-[12px] font-semibold text-[#5E5E64]">
+                  {{ provider()?.name ?? 'Provider' }}
+                </p>
+                <h2 class="text-[19px] font-bold text-[#111113] mt-0.5">
+                  {{ bk.serviceName }}
+                </h2>
+                <p class="text-[12px] text-[#5E5E64] mt-1 tabular-nums">
+                  {{ bk.scheduledDate }} · {{ bk.scheduledSlot }}
                 </p>
               </div>
-            </section>
-          }
-
-          @if (provider(); as prov) {
-            <app-logistics-tracking-section [booking]="bk" [provider]="prov" />
-          }
-
-          <!-- 6-step timeline -->
-          <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-5">
-            <div>
-              <h2 class="text-[18px] font-bold text-[#111113]">{{ bk.serviceName }}</h2>
-              <p class="text-[13px] text-[#5E5E64] mt-0.5">
-                {{ provider()?.name }} · {{ bk.address.area }}
-              </p>
+              <span
+                class="px-3 py-1 rounded-[10px] text-[12px] font-bold capitalize shrink-0"
+                [class]="
+                  bk.status === 'completed'
+                    ? 'bg-[#EAF7EE] text-[#16834A]'
+                    : bk.status === 'cancelled'
+                      ? 'bg-[#FDECEC] text-[#D64545]'
+                      : 'bg-[#FEF6D8] text-[#8A5E00]'
+                "
+              >
+                {{ (bk.backendStatus || bk.status).replaceAll('_', ' ') }}
+              </span>
             </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E6DF]">
+              <p class="text-[12px] text-[#5E5E64]">
+                Progress updates automatically from your provider and logistics dispatch.
+              </p>
+              <button
+                type="button"
+                [disabled]="refreshing()"
+                (click)="refreshStatus()"
+                class="min-h-[38px] px-3.5 rounded-[10px] bg-[#FAFAF7] border border-[#E6E6DF] hover:border-[#F5B800] text-[12px] font-bold text-[#111113] inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <mat-icon
+                  class="!text-[16px] !w-4 !h-4"
+                  [class]="refreshing() ? 'animate-spin' : ''"
+                >
+                  refresh
+                </mat-icon>
+                <span>{{ refreshing() ? 'Refreshing...' : 'Refresh status' }}</span>
+              </button>
+            </div>
+
+            @if (refreshError()) {
+              <p role="alert" class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-2.5">
+                {{ refreshError() }}
+              </p>
+            }
+          </section>
+
+          <!-- Authoritative Service Milestones -->
+          <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-4">
+            <h3 class="text-[16px] font-semibold text-[#111113]">Service milestones</h3>
 
             <div class="space-y-4">
               @for (step of bk.progressSteps; track step.key; let isLast = $last) {
-                <div class="flex gap-3.5">
+                <div class="flex items-start gap-3.5">
                   <div class="flex flex-col items-center">
-                    <div
-                      class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    <span
+                      class="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
                       [class]="
                         step.completed
                           ? 'bg-[#F5B800] text-black'
-                          : 'bg-[#FAFAF7] border border-[#E6E6DF] text-[#919198]'
+                          : 'bg-[#FAFAF7] border border-[#DDDCD4] text-[#919198]'
                       "
                     >
-                      <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">
+                      <mat-icon class="!text-[16px] !w-4 !h-4">
                         {{ step.completed ? 'check' : 'schedule' }}
                       </mat-icon>
-                    </div>
+                    </span>
                     @if (!isLast) {
-                      <div
-                        class="w-0.5 flex-1 my-1 min-h-[20px]"
+                      <span
+                        class="w-0.5 h-7 mt-1"
                         [class]="step.completed ? 'bg-[#F5B800]' : 'bg-[#E6E6DF]'"
-                      ></div>
+                      ></span>
                     }
                   </div>
-
-                  <div class="pb-3 flex-1">
-                    <p
-                      class="text-[15px] font-semibold"
-                      [class]="step.completed ? 'text-[#111113]' : 'text-[#919198]'"
-                    >
-                      {{ step.label }}
-                    </p>
-                    <p class="text-[12px] text-[#5E5E64] tabular-nums mt-0.5">
-                      {{ step.timestamp ?? 'Awaiting update' }}
-                    </p>
+                  <div class="flex-1 flex items-start justify-between gap-3 pb-1">
+                    <div>
+                      <p
+                        class="text-[14px]"
+                        [class]="step.completed ? 'font-semibold text-[#111113]' : 'text-[#5E5E64]'"
+                      >
+                        {{ step.label }}
+                      </p>
+                    </div>
+                    <span class="text-[12px] text-[#5E5E64] tabular-nums shrink-0">
+                      {{ step.timestamp ?? (step.completed ? 'Completed' : 'Pending') }}
+                    </span>
                   </div>
                 </div>
               }
             </div>
           </section>
 
-          @if (hasMoreSteps()) {
-            <button
-              type="button"
-              (click)="advanceStep()"
-              class="w-full h-[48px] rounded-[14px] bg-[#FEF6D8] hover:bg-[#FDE68A]/60 text-[#8A5E00] text-[14px] font-semibold transition-colors"
-            >
-              Update to next job milestone
-            </button>
-          } @else if (bk.status === 'awaiting_confirmation') {
-            <a
-              [routerLink]="['/bookings', bk.id, 'complete']"
-              class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center"
-            >
-              Review & confirm completion
-            </a>
+          <!-- Backend Status History Log (when provided by API) -->
+          @if (historyEntries().length > 0) {
+            <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
+              <h3 class="text-[15px] font-semibold text-[#111113]">Activity log</h3>
+              <div class="space-y-2.5">
+                @for (item of historyEntries(); track $index) {
+                  <div class="flex items-start justify-between gap-3 text-[13px] pt-2 first:pt-0 border-t first:border-t-0 border-[#E6E6DF]">
+                    <div>
+                      <p class="font-medium text-[#111113] capitalize">{{ item.label }}</p>
+                      @if (item.note) {
+                        <p class="text-[12px] text-[#5E5E64]">{{ item.note }}</p>
+                      }
+                    </div>
+                    @if (item.timeLabel) {
+                      <span class="text-[11px] text-[#5E5E64] tabular-nums shrink-0">
+                        {{ item.timeLabel }}
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+            </section>
           }
-        </main>
 
-        @if (showCallModal() && provider(); as prov) {
-          <app-provider-call-modal
-            [provider]="prov"
-            [serviceName]="bk.serviceName"
-            [bookingRef]="bk.reference"
-            (closed)="showCallModal.set(false)"
-          />
-        }
+          <!-- Next Customer Actions (strictly read/confirm actions) -->
+          <div class="space-y-2.5">
+            @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
+              <a
+                [routerLink]="['/bookings', bk.id, 'track']"
+                class="w-full h-[50px] rounded-[14px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">two_wheeler</mat-icon>
+                <span>Track pickup &amp; return delivery</span>
+              </a>
+            }
+
+            @if (canConfirmDelivery()) {
+              <a
+                [routerLink]="['/bookings', bk.id, 'complete']"
+                class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
+              >
+                <mat-icon class="!text-[20px] !w-5 !h-5">task_alt</mat-icon>
+                <span>Confirm delivery &amp; complete</span>
+              </a>
+            } @else if (bk.status === 'completed') {
+              <a
+                [routerLink]="['/bookings', bk.id, 'complete']"
+                class="w-full h-[50px] rounded-[14px] bg-white border border-[#E6E6DF] text-[#111113] text-[14px] font-semibold flex items-center justify-center gap-2"
+              >
+                <mat-icon class="!text-[19px] !w-[19px] !h-[19px]">receipt_long</mat-icon>
+                <span>View completed summary</span>
+              </a>
+              @if (!bk.reviewed && !store.getReviewForBooking(bk)) {
+                <a
+                  [routerLink]="['/bookings', bk.id, 'review']"
+                  class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
+                >
+                  <mat-icon class="!text-[20px] !w-5 !h-5">star</mat-icon>
+                  <span>Rate your experience</span>
+                </a>
+              }
+            }
+          </div>
+        </main>
+      } @else {
+        <main class="max-w-xl mx-auto px-5 py-10 text-center space-y-3">
+          <p class="text-[15px] font-semibold text-[#111113]">Booking not found</p>
+          <a
+            routerLink="/bookings"
+            class="inline-flex h-[44px] px-5 rounded-[12px] bg-[#F5B800] text-black text-[14px] font-semibold items-center"
+          >
+            Back to bookings
+          </a>
+        </main>
       }
     </div>
   `,
 })
-export class JobProgressPage {
+export class JobProgressPage implements OnInit, OnDestroy {
   readonly store = inject(VokkoStore);
+  private readonly logistics = inject(LogisticsTrackingService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private routeSub: Subscription | null = null;
 
   readonly bookingId = signal(this.route.snapshot.paramMap.get('bookingId') ?? '');
-  readonly showCallModal = signal(false);
-
   readonly booking = computed(() => this.store.getBooking(this.bookingId()));
   readonly provider = computed(() => {
     const bk = this.booking();
     return bk ? this.store.getProvider(bk.providerId) : undefined;
   });
 
-  readonly hasMoreSteps = computed(() => {
+  readonly refreshing = signal(false);
+  readonly refreshError = signal<string | null>(null);
+
+  readonly canConfirmDelivery = computed(() => {
     const bk = this.booking();
-    return bk ? bk.progressSteps.some((s) => !s.completed) : false;
+    if (!bk || bk.status === 'cancelled' || bk.status === 'completed') return false;
+    const raw = (bk.backendStatus ?? '').toLowerCase();
+    return (
+      bk.status === 'awaiting_confirmation' ||
+      raw === 'service_completed' ||
+      raw === 'ready_for_return' ||
+      raw === 'return_in_progress' ||
+      raw === 'return_dispatched' ||
+      raw === 'awaiting_delivery_confirmation' ||
+      raw === 'awaiting_customer_confirmation'
+    );
   });
 
-  constructor() {
-    this.route.paramMap.subscribe((p) => {
-      this.bookingId.set(p.get('bookingId') ?? '');
+  readonly historyEntries = computed(() => {
+    const rows = this.booking()?.backendHistory ?? [];
+    return rows.map((row) => {
+      const label = String(
+        row['label'] ??
+          row['title'] ??
+          row['to_status'] ??
+          row['status'] ??
+          row['event'] ??
+          'Status update',
+      ).replaceAll('_', ' ');
+      const note =
+        typeof row['note'] === 'string'
+          ? row['note']
+          : typeof row['reason'] === 'string'
+            ? row['reason']
+            : typeof row['description'] === 'string'
+              ? row['description']
+              : undefined;
+      const rawTime = row['created_at'] ?? row['timestamp'] ?? row['updated_at'];
+      let timeLabel: string | undefined;
+      if (typeof rawTime === 'string' && rawTime.trim()) {
+        const ms = Date.parse(rawTime);
+        timeLabel = Number.isFinite(ms)
+          ? new Date(ms).toLocaleString([], {
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : rawTime;
+      }
+      return {label, note, timeLabel};
     });
+  });
+
+  ngOnInit(): void {
+    this.routeSub = this.route.paramMap.subscribe((params) => {
+      const nextId = params.get('bookingId') ?? '';
+      if (nextId && nextId !== this.bookingId()) {
+        this.bookingId.set(nextId);
+        void this.refreshStatus();
+      }
+    });
+    void this.refreshStatus();
   }
 
-  advanceStep(): void {
-    this.store.advanceBookingProgress(this.bookingId());
-    const updated = this.booking();
-    if (updated?.status === 'awaiting_confirmation') {
-      this.router.navigate(['/bookings', updated.id, 'complete']);
+  ngOnDestroy(): void {
+    this.routeSub?.unsubscribe();
+    this.routeSub = null;
+  }
+
+  async refreshStatus(): Promise<void> {
+    const id = this.booking()?.backendBookingId ?? this.bookingId();
+    if (!id || !this.store.customerApi.hasLiveSession()) return;
+    this.refreshing.set(true);
+    this.refreshError.set(null);
+    try {
+      await Promise.all([
+        this.store.refreshBookingFromBackend(id),
+        this.logistics.syncFromBackend(id),
+      ]);
+    } catch (err: unknown) {
+      this.refreshError.set(formatApiErrorMessage(err, 'Unable to refresh booking progress.'));
+    } finally {
+      this.refreshing.set(false);
     }
   }
 }

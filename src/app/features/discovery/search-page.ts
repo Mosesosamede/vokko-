@@ -77,6 +77,23 @@ import {ServiceCard} from '../../shared/service-card';
       </header>
 
       <main class="max-w-5xl mx-auto px-5 py-6 space-y-7">
+        @if (store.catalogueStatus() === 'error' && store.services().length === 0) {
+          <div class="bg-[#FDECEC] border border-[#F5B7B7] rounded-[14px] p-4 flex items-center justify-between gap-3">
+            <p class="text-[13px] font-semibold text-[#D64545]">
+              {{ store.catalogueError() || 'Unable to load the catalogue right now.' }}
+            </p>
+            <button
+              type="button"
+              (click)="retryLoad()"
+              class="min-h-[38px] px-3.5 rounded-[10px] bg-white border border-[#F5B7B7] text-[#D64545] text-[12px] font-semibold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        } @else if (store.catalogueStatus() === 'loading' && store.services().length === 0) {
+          <p class="text-[13px] text-[#5E5E64]">Loading catalogue...</p>
+        }
+
         @if (!query().trim()) {
           @if (store.recentSearches().length > 0) {
             <section class="space-y-3">
@@ -237,9 +254,14 @@ export class SearchPage {
   });
 
   constructor() {
+    void this.store.ensureCatalogueLoaded();
     this.searchControl.valueChanges.subscribe((val) => {
       this.query.set(val ?? '');
     });
+  }
+
+  retryLoad(): void {
+    void this.store.ensureCatalogueLoaded(true);
   }
 
   applyTerm(term: string): void {

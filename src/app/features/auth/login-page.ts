@@ -174,11 +174,35 @@ export class LoginPage implements OnInit {
         this.errorMessage.set(res.error ?? 'Invalid email or password.');
         return;
       }
+      const returnUrl = this.getSafeReturnUrl();
+      if (returnUrl) {
+        await this.router.navigateByUrl(returnUrl);
+        return;
+      }
       const nextRoute = this.store.addresses().length > 0 ? '/' : '/location-setup';
       await this.router.navigateByUrl(nextRoute);
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private getSafeReturnUrl(): string | null {
+    const raw = (this.route.snapshot.queryParamMap.get('returnUrl') ?? '').trim();
+    if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+      return null;
+    }
+    const basePath = raw.split('?')[0].split('#')[0];
+    if (
+      basePath === '/login' ||
+      basePath === '/register' ||
+      basePath === '/forgot-password' ||
+      basePath === '/reset-password' ||
+      basePath === '/onboarding' ||
+      basePath === '/splash'
+    ) {
+      return null;
+    }
+    return raw;
   }
 
   goBack(): void {

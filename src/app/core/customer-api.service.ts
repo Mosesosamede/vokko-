@@ -32,9 +32,6 @@ import {
   GETCustomerBookingsBookingIdResponse,
   GETCustomerBookingsResponse,
   GETCustomerCategoriesResponse,
-  GETCustomerLocationsMapConfigResponse,
-  GETCustomerLocationsReverseResponse,
-  GETCustomerLocationsSearchResponse,
   GETCustomerNotificationsResponse,
   GETCustomerOrdersOrderIdMatchesResponse,
   GETCustomerOrdersOrderIdResponse,
@@ -317,6 +314,8 @@ export class CustomerApiService {
   private readonly _refreshToken = signal<string | null>(null);
   readonly expiresAt = signal<string | null>(null);
   readonly authUser = signal<CustomerAuthSessionUser | null>(null);
+  readonly sessionStatus = signal<'restoring' | 'authenticated' | 'unauthenticated'>('restoring');
+  readonly authInitialized = computed(() => this.sessionStatus() !== 'restoring');
   readonly lastError = signal<ApiErrorResponse | null>(null);
   readonly hasLiveSession = computed(() => Boolean(this._accessToken()));
 
@@ -347,21 +346,30 @@ export class CustomerApiService {
     );
 
     if (this.isSupabaseConfigured) {
-      this.supabase.auth.onAuthStateChange((_event, session) => {
-        this.applySupabaseSession(session);
+      this.supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          this.applySupabaseSession(null, true);
+          return;
+        }
+        this.applySupabaseSession(session, event !== 'INITIAL_SESSION' || Boolean(session));
       });
     }
 
     this.sessionReady = this.isSupabaseConfigured
       ? this.supabase.auth
           .getSession()
-          .then(({data}) => this.applySupabaseSession(data.session))
-          .catch(() => this.applySupabaseSession(null))
-      : Promise.resolve();
+          .then(({data}) => this.applySupabaseSession(data.session, true))
+          .catch(() => this.applySupabaseSession(null, true))
+      : Promise.resolve().then(() => {
+          this.sessionStatus.set('unauthenticated');
+        });
   }
 
   async initializeSession(): Promise<void> {
     await this.sessionReady;
+    if (this.sessionStatus() === 'restoring') {
+      this.sessionStatus.set(this.hasLiveSession() ? 'authenticated' : 'unauthenticated');
+    }
   }
 
   private assertSupabaseConfigured(): void {
@@ -376,13 +384,18 @@ export class CustomerApiService {
     });
   }
 
-  private applySupabaseSession(session: Session | null): void {
+  private applySupabaseSession(session: Session | null, markInitialized = false): void {
     this._accessToken.set(session?.access_token ?? null);
     this._refreshToken.set(session?.refresh_token ?? null);
     this.expiresAt.set(
       session?.expires_at ? new Date(session.expires_at * 1000).toISOString() : null,
     );
     this.authUser.set(session?.user ? this.mapSupabaseUser(session.user) : null);
+    if (session?.access_token) {
+      this.sessionStatus.set('authenticated');
+    } else if (markInitialized || this.sessionStatus() !== 'restoring') {
+      this.sessionStatus.set('unauthenticated');
+    }
     this.lastError.set(null);
   }
 
@@ -468,7 +481,7 @@ export class CustomerApiService {
   private effectiveApiBaseUrl(): string {
     const rawApi = (this.env.vokkoApiBaseUrl ?? '').trim().replace(/\/+$/, '');
     const rawSupabase = (this.env.supabaseUrl ?? '').trim().replace(/\/+$/, '');
-    // The client calls Supabase Edge Function action routes (/foundation, /location, /marketplace, etc.).
+    // The client calls Supabase Edge Function action routes (/foundation, /marketplace, /orders, /payments).
     // If the runtime environment still injects the legacy Render host while supabaseUrl is configured,
     // route directly to Supabase Edge Functions instead of hitting the Render HTML page.
     if (rawSupabase && (!rawApi || /vokko-api-staging\.onrender\.com/i.test(rawApi))) {
@@ -640,13 +653,6 @@ export class CustomerApiService {
   // ==========================================================================
   // Supabase Edge Function Action Routing Helpers
   // ==========================================================================
-  private callLocation<T>(action: string, body?: unknown): Promise<T> {
-    return this.request<T>('POST', '/location', {
-      body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
-      retrySafe: ['get_current_location', 'list_addresses', 'geocode_address'].includes(action),
-    });
-  }
-
   private callFoundation<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/foundation', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
@@ -671,7 +677,18 @@ export class CustomerApiService {
   private callPayments<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/payments', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
-      retrySafe: ['get_wallet', 'list_wallet_transactions', 'list_wallet_refunds', 'list_notifications', 'list_reviews', 'list_banks', 'list_payments', 'track_booking'].includes(action),
+      retrySafe: [
+        'get_wallet',
+        'list_wallet_transactions',
+        'list_wallet_refunds',
+        'list_notifications',
+        'list_reviews',
+        'list_banks',
+        'list_payments',
+        'verify_payment',
+        'track_booking',
+        'request_logistics_quotes',
+      ].includes(action),
     });
   }
 
@@ -689,12 +706,18 @@ export class CustomerApiService {
   // ==========================================================================
   async register(dto: CustomerRegisterDto): Promise<POSTCustomerAuthRegisterResponse> {
     this.assertSupabaseConfigured();
+    const cleanFirstName = dto.first_name.trim();
+    const cleanLastName = dto.last_name.trim();
+    const cleanDisplayName = (dto.display_name ?? '').trim().replace(/^@+/, '');
+    const cleanPhone = dto.phone?.trim() || null;
+    const cleanProfileUrl = dto.profile_url?.trim() || null;
+
     const metadata: Record<string, unknown> = {
-      first_name: dto.first_name.trim(),
-      last_name: dto.last_name.trim(),
+      first_name: cleanFirstName,
+      last_name: cleanLastName,
     };
-    if (dto.display_name?.trim()) metadata['display_name'] = dto.display_name.trim();
-    if (dto.phone?.trim()) metadata['phone'] = dto.phone.trim();
+    if (cleanDisplayName) metadata['display_name'] = cleanDisplayName;
+    if (cleanPhone) metadata['phone'] = cleanPhone;
 
     const redirectTo =
       typeof window !== 'undefined' ? `${window.location.origin}/login?verified=1` : undefined;
@@ -717,7 +740,59 @@ export class CustomerApiService {
         timestamp: new Date().toISOString(),
       });
     }
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new CustomerApiError({
+        success: false,
+        statusCode: 400,
+        errorCode: 'UserAlreadyExists',
+        message: 'An account with this email already exists. Please log in instead.',
+        path: '/auth/signup',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     if (data.session) this.applySupabaseSession(data.session);
+
+    // Condition public.profiles write to RLS:
+    // - Anon role (no session yet while waiting for email verification) ONLY has INSERT permission,
+    //   so do NOT chain .select() or call .upsert()/.update() here.
+    // - Authenticated role (when session is returned immediately) also has SELECT/UPDATE/INSERT.
+    const profilePayload = {
+      id: data.user.id,
+      email: (data.user.email ?? dto.email).trim(),
+      first_name: cleanFirstName,
+      last_name: cleanLastName,
+      display_name: cleanDisplayName || null,
+      phone: cleanPhone,
+      profile_url: cleanProfileUrl,
+      role: 'customer',
+      is_active: true,
+    };
+
+    const {error: profileErr} = await this.supabase
+      .from('profiles')
+      .insert(profilePayload);
+
+    if (profileErr) {
+      if (profileErr.code === '23505') {
+        if (data.session) {
+          const {error: syncErr} = await this.supabase
+            .from('profiles')
+            .update({
+              first_name: cleanFirstName,
+              last_name: cleanLastName,
+              display_name: cleanDisplayName || null,
+              phone: cleanPhone,
+              profile_url: cleanProfileUrl,
+            })
+            .eq('id', data.user.id);
+          if (syncErr) throw this.toDatabaseError(syncErr, '/profiles', 'profile');
+        }
+      } else {
+        throw this.toDatabaseError(profileErr, '/profiles', 'profile');
+      }
+    }
+
     return {
       userId: data.user.id,
       email: data.user.email ?? dto.email.trim(),
@@ -883,33 +958,164 @@ export class CustomerApiService {
     };
   }
 
-  // Customer Profile, Addresses & Locations (/foundation, /location)
+  // Customer Profile (public.profiles) & Addresses (public.addresses)
   // ==========================================================================
+  private normalizeProfileRow(row: Record<string, unknown>): GETCustomerProfileResponse {
+    const id = String(row['id'] ?? '');
+    const firstName = row['first_name'] ? String(row['first_name']) : undefined;
+    const lastName = row['last_name'] ? String(row['last_name']) : undefined;
+    const displayName = row['display_name'] ? String(row['display_name']) : undefined;
+    const fullName =
+      (row['full_name'] ? String(row['full_name']) : '') ||
+      [firstName, lastName].filter(Boolean).join(' ') ||
+      displayName ||
+      undefined;
+    const profileUrl = row['profile_url']
+      ? String(row['profile_url'])
+      : row['avatar_url']
+        ? String(row['avatar_url'])
+        : null;
+
+    return {
+      ...(row as unknown as GETCustomerProfileResponse),
+      id,
+      $id: id,
+      first_name: firstName,
+      last_name: lastName,
+      display_name: displayName,
+      full_name: fullName,
+      email: row['email'] ? String(row['email']) : undefined,
+      phone: row['phone'] ? String(row['phone']) : undefined,
+      profile_url: profileUrl,
+      avatar_url: profileUrl,
+      role: row['role'] ?? 'customer',
+      is_active: row['is_active'] !== undefined ? Boolean(row['is_active']) : true,
+      default_address: null,
+    };
+  }
+
   async getProfile(): Promise<GETCustomerProfileResponse> {
-    const raw = await this.callFoundation<unknown>('me', {});
-    const resObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    const data =
-      resObj['data'] && typeof resObj['data'] === 'object'
-        ? (resObj['data'] as Record<string, unknown>)
-        : resObj['profile'] && typeof resObj['profile'] === 'object'
-          ? (resObj['profile'] as Record<string, unknown>)
-          : resObj;
-    return data as GETCustomerProfileResponse;
+    const user = await this.resolveActiveSessionUser(
+      '/profiles',
+      'Please sign in to view your profile.',
+    );
+
+    const {data, error} = await this.supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error) throw this.toDatabaseError(error, '/profiles', 'profile');
+    if (data) {
+      return this.normalizeProfileRow(data as Record<string, unknown>);
+    }
+
+    // Authenticated users have INSERT + SELECT privileges on public.profiles.
+    // Seed the row if it wasn't created during signup (e.g. older account).
+    const emailStr = typeof user.email === 'string' ? user.email.trim() : '';
+    const fallbackDisplay =
+      user.displayName?.trim() ||
+      [user.firstName, user.lastName].filter(Boolean).join(' ').trim() ||
+      (emailStr ? emailStr.split('@')[0] : 'customer');
+    const seedPayload = {
+      id: user.id,
+      email: emailStr,
+      first_name: user.firstName?.trim() || 'Customer',
+      last_name: user.lastName?.trim() || '',
+      display_name: fallbackDisplay,
+      phone: user.phone?.trim() || null,
+      profile_url: null,
+      role: 'customer',
+      is_active: true,
+    };
+
+    const {data: inserted, error: insertErr} = await this.supabase
+      .from('profiles')
+      .insert(seedPayload)
+      .select('*')
+      .single();
+
+    if (insertErr) {
+      if (insertErr.code === '23505') {
+        const retry = await this.supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
+        if (retry.error) throw this.toDatabaseError(retry.error, '/profiles', 'profile');
+        return this.normalizeProfileRow(retry.data as Record<string, unknown>);
+      }
+      throw this.toDatabaseError(insertErr, '/profiles', 'profile');
+    }
+
+    return this.normalizeProfileRow(inserted as Record<string, unknown>);
   }
 
   async updateProfile(dto: UpdateCustomerProfileDto): Promise<PATCHCustomerProfileResponse> {
-    const raw = await this.callFoundation<unknown>('update_profile', dto);
-    const resObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    const data =
-      resObj['data'] && typeof resObj['data'] === 'object'
-        ? (resObj['data'] as Record<string, unknown>)
-        : resObj['profile'] && typeof resObj['profile'] === 'object'
-          ? (resObj['profile'] as Record<string, unknown>)
-          : resObj;
-    return data as PATCHCustomerProfileResponse;
+    const user = await this.resolveActiveSessionUser(
+      '/profiles',
+      'Please sign in to update your profile.',
+    );
+
+    const patch: Record<string, unknown> = {};
+    if (dto.first_name !== undefined) patch['first_name'] = dto.first_name.trim() || null;
+    if (dto.last_name !== undefined) patch['last_name'] = dto.last_name.trim() || null;
+    if (dto.display_name !== undefined) {
+      patch['display_name'] = dto.display_name.trim().replace(/^@+/, '') || null;
+    }
+    if (dto.phone !== undefined) patch['phone'] = dto.phone.trim() || null;
+    if (dto.email !== undefined) patch['email'] = dto.email.trim() || null;
+    if (dto.profile_url !== undefined) patch['profile_url'] = dto.profile_url.trim() || null;
+
+    if (Object.keys(patch).length === 0) {
+      return this.getProfile();
+    }
+
+    const {data, error} = await this.supabase
+      .from('profiles')
+      .update(patch)
+      .eq('id', user.id)
+      .select('*')
+      .maybeSingle();
+
+    if (error) throw this.toDatabaseError(error, '/profiles', 'profile');
+    if (data) {
+      return this.normalizeProfileRow(data as Record<string, unknown>);
+    }
+
+    const emailStr =
+      (patch['email'] as string | null | undefined) ??
+      (typeof user.email === 'string' ? user.email.trim() : '');
+    const insertPayload = {
+      id: user.id,
+      email: emailStr,
+      first_name:
+        (patch['first_name'] as string | null | undefined) ?? (user.firstName?.trim() || 'Customer'),
+      last_name: (patch['last_name'] as string | null | undefined) ?? (user.lastName?.trim() || ''),
+      display_name:
+        (patch['display_name'] as string | null | undefined) ??
+        (user.displayName?.trim() || (emailStr ? emailStr.split('@')[0] : 'customer')),
+      phone: (patch['phone'] as string | null | undefined) ?? (user.phone?.trim() || null),
+      profile_url: (patch['profile_url'] as string | null | undefined) ?? null,
+      role: 'customer',
+      is_active: true,
+    };
+
+    const {data: inserted, error: insertErr} = await this.supabase
+      .from('profiles')
+      .insert(insertPayload)
+      .select('*')
+      .single();
+
+    if (insertErr) throw this.toDatabaseError(insertErr, '/profiles', 'profile');
+    return this.normalizeProfileRow(inserted as Record<string, unknown>);
   }
 
-  private async resolveActiveSessionUser(): Promise<CustomerAuthSessionUser> {
+  private async resolveActiveSessionUser(
+    path = '/addresses',
+    missingMessage = 'Please sign in to manage your saved addresses.',
+  ): Promise<CustomerAuthSessionUser> {
     this.assertSupabaseConfigured();
     await this.initializeSession();
 
@@ -937,8 +1143,8 @@ export class CustomerApiService {
       success: false,
       statusCode: 401,
       errorCode: 'MissingActiveUser',
-      message: 'Please sign in to manage your saved addresses.',
-      path: '/addresses',
+      message: missingMessage,
+      path,
       timestamp: new Date().toISOString(),
     });
   }
@@ -952,9 +1158,10 @@ export class CustomerApiService {
     const validLng =
       typeof lng === 'number' && Number.isFinite(lng) && lng >= -180 && lng <= 180;
     if (validLat && validLng) {
+      // Preserve exact coordinate values without rounding or altering precision.
       return {
-        latitude: Number(lat.toFixed(7)),
-        longitude: Number(lng.toFixed(7)),
+        latitude: lat,
+        longitude: lng,
       };
     }
     return {latitude: null, longitude: null};
@@ -963,12 +1170,20 @@ export class CustomerApiService {
   private toDatabaseError(
     error: {message: string; code?: string; details?: string; hint?: string},
     path = '/addresses',
+    resource: 'address' | 'profile' = 'address',
   ): CustomerApiError {
-    const message = error.code === '23505'
-      ? 'Only one default address is allowed. Please try saving again.'
-      : error.code === '42501'
-        ? 'Database permission denied for addresses. Verify RLS policies for authenticated users.'
-        : error.message || 'Could not save address to the database.';
+    const message =
+      resource === 'profile'
+        ? error.code === '23505'
+          ? 'A profile already exists for this account or username.'
+          : error.code === '42501'
+            ? 'Database permission denied for profiles. Verify RLS policies for anon insert and authenticated access.'
+            : error.message || 'Could not save profile to the database.'
+        : error.code === '23505'
+          ? 'Only one default address is allowed. Please try saving again.'
+          : error.code === '42501'
+            ? 'Database permission denied for addresses. Verify RLS policies for authenticated users.'
+            : error.message || 'Could not save address to the database.';
     return new CustomerApiError({
       success: false,
       statusCode: error.code === '42501' ? 403 : 400,
@@ -1161,22 +1376,6 @@ export class CustomerApiService {
 
   getBookingHistory(): Promise<GETCustomerProfileBookingHistoryResponse> {
     return this.callFoundation<GETCustomerProfileBookingHistoryResponse>('booking_history', {});
-  }
-
-  searchLocations(query: {
-    q: string;
-    limit?: number;
-    countryCodes?: string;
-  }): Promise<GETCustomerLocationsSearchResponse> {
-    return this.callLocation<GETCustomerLocationsSearchResponse>('geocode_address', {address: query.q});
-  }
-
-  reverseGeocode(lat: number, lon: number): Promise<GETCustomerLocationsReverseResponse> {
-    return this.callLocation<GETCustomerLocationsReverseResponse>('geocode_address', {latitude: lat, longitude: lon});
-  }
-
-  getMapConfig(): Promise<GETCustomerLocationsMapConfigResponse> {
-    return this.callLocation<GETCustomerLocationsMapConfigResponse>('map_config', {});
   }
 
   // ==========================================================================

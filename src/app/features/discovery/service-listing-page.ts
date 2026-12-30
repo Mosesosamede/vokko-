@@ -80,15 +80,48 @@ import {VokkoHeader} from '../../shared/vokko-header';
           <h2 class="text-[18px] font-bold text-[#111113]">
             Available services ({{ filteredServices().length }})
           </h2>
-          @if (filteredServices().length > 0) {
+          @if (store.catalogueStatus() === 'loading' && filteredServices().length === 0) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true">
+              @for (n of [1, 2, 3]; track n) {
+                <div class="bg-white border border-[#E6E6DF] rounded-[20px] p-4 animate-pulse space-y-3 h-[240px]">
+                  <div class="h-32 bg-[#E6E6DF] rounded-[12px]"></div>
+                  <div class="h-4 w-2/3 bg-[#E6E6DF] rounded"></div>
+                  <div class="h-3 w-1/2 bg-[#E6E6DF] rounded"></div>
+                </div>
+              }
+            </div>
+          } @else if (store.catalogueStatus() === 'error' && filteredServices().length === 0) {
+            <div class="bg-[#FDECEC] border border-[#F5B7B7] rounded-[16px] p-5 text-center space-y-2.5">
+              <p class="text-[14px] font-semibold text-[#D64545]">
+                {{ store.catalogueError() || 'Unable to load services right now.' }}
+              </p>
+              <button
+                type="button"
+                (click)="retryLoad()"
+                class="min-h-[40px] px-4 rounded-[10px] bg-white border border-[#F5B7B7] text-[#D64545] text-[12px] font-semibold inline-flex items-center gap-1.5"
+              >
+                <mat-icon class="!text-[16px] !w-4 !h-4">refresh</mat-icon>
+                <span>Try again</span>
+              </button>
+            </div>
+          } @else if (filteredServices().length > 0) {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               @for (service of filteredServices(); track service.id) {
                 <app-service-card [service]="service" (book)="bookService($event)" />
               }
             </div>
           } @else {
-            <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-6 text-center">
-              <p class="text-[14px] text-[#5E5E64]">No services match your search in this category.</p>
+            <div class="bg-white border border-[#E6E6DF] rounded-[16px] p-6 text-center space-y-2">
+              <p class="text-[14px] text-[#5E5E64]">
+                {{ category() ? 'No services match your search in this category.' : 'This service category could not be found.' }}
+              </p>
+              <button
+                type="button"
+                (click)="retryLoad()"
+                class="min-h-[38px] px-4 rounded-[10px] bg-white border border-[#E6E6DF] text-[12px] font-semibold text-[#111113]"
+              >
+                Refresh catalogue
+              </button>
             </div>
           }
         </section>
@@ -122,7 +155,7 @@ export class ServiceListingPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly categoryId = signal(this.route.snapshot.paramMap.get('categoryId') ?? 'home-cleaning');
+  readonly categoryId = signal(this.route.snapshot.paramMap.get('categoryId') ?? '');
   readonly searchControl = new FormControl('');
   readonly query = signal('');
   readonly verifiedOnly = signal(false);
@@ -160,10 +193,15 @@ export class ServiceListingPage {
   });
 
   constructor() {
+    void this.store.ensureCatalogueLoaded();
     this.route.paramMap.subscribe((params) => {
-      this.categoryId.set(params.get('categoryId') ?? 'home-cleaning');
+      this.categoryId.set(params.get('categoryId') ?? '');
     });
     this.searchControl.valueChanges.subscribe((v) => this.query.set(v ?? ''));
+  }
+
+  retryLoad(): void {
+    void this.store.ensureCatalogueLoaded(true);
   }
 
   bookService(service: ServiceItem): void {

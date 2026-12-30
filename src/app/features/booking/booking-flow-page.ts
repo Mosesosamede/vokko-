@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
-import {ActivatedRoute, Router} from '@angular/router';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {animate} from 'motion';
 import {computeSelectedItemQuantity, OrderSummaryLineItem} from '../../core/catalogue-variations';
 import {ServiceOperation} from '../../core/customer-api.models';
@@ -24,7 +24,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
 @Component({
   selector: 'app-booking-flow-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatIconModule, VokkoMap, CategoryItemSelector],
+  imports: [ReactiveFormsModule, MatIconModule, RouterLink, VokkoMap, CategoryItemSelector],
   template: `
     <div class="min-h-screen bg-[#FAFAF7] pb-28">
       <!-- Compact Top Bar + Animated Step Progress -->
@@ -145,8 +145,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       {{ collapsedStep1Summary() }}
                     </p>
                   } @else if (selectedService(); as svc) {
-                    <p class="text-[14px] font-bold text-[#111113] truncate tabular-nums">
-                      {{ svc.name }} · From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
+                    <p class="text-[14px] font-bold text-[#111113] truncate">
+                      {{ svc.name }}
                     </p>
                   }
                 }
@@ -226,6 +226,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     [usingCache]="store.catalogueUsingCache()"
                     [isOffline]="store.isOffline()"
                     [preselectedServiceId]="draft().serviceId"
+                    [initialSubcategoryId]="initialSubcategoryId()"
                     [searchProducts]="searchCategoryProducts"
                     [genderChoice]="genderChoice()"
                     [activeGenderTab]="activeGenderTab()"
@@ -236,6 +237,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     (itemQuantityChange)="onItemQuantityChange($event)"
                     (variationQuantityChange)="onVariationQuantityChange($event)"
                     (operationChange)="onItemOperationChange($event)"
+                    (notesChange)="onItemNotesChange($event)"
                     (removeItem)="onRemoveDraftItem($event)"
                     (removeEntry)="onRemoveDraftEntry($event)"
                     (clearCategory)="onClearCategoryItems()"
@@ -257,8 +259,8 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                       >
                         <div class="min-w-0">
                           <p class="text-[14px] font-bold text-[#111113] truncate">{{ svc.name }}</p>
-                          <p class="text-[12px] text-[#5E5E64] tabular-nums">
-                            From {{ store.formatNgn(svc.startingPrice ?? 10000) }}
+                          <p class="text-[12px] text-[#5E5E64]">
+                            {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Priced on match
                           </p>
                         </div>
                         <mat-icon
@@ -342,16 +344,15 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
             <div class="vokko-accordion" [class.is-open]="activeStep() === 2">
               <div class="vokko-accordion-inner">
                 <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 space-y-3 border-t border-[#E6E6DF]/80">
-                  <div class="flex items-center justify-between gap-2">
-                    <p class="text-[12px] text-[#5E5E64]">Choose Home, Work, or another address</p>
-                    <button
-                      type="button"
-                      (click)="showAddAddress.set(!showAddAddress())"
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <p class="text-[12px] text-[#5E5E64]">Choose a saved address with pinned GPS coordinates</p>
+                    <a
+                      routerLink="/profile/addresses"
                       class="min-h-[34px] px-2.5 rounded-[9px] text-[12px] font-semibold text-[#8A5E00] hover:bg-[#FEF6D8] inline-flex items-center gap-1"
                     >
-                      <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
-                      <span>{{ showAddAddress() ? 'Cancel' : 'New address' }}</span>
-                    </button>
+                      <mat-icon class="!text-[16px] !w-4 !h-4">add_location_alt</mat-icon>
+                      <span>Manage addresses</span>
+                    </a>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -375,6 +376,11 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                               {{ addr.label }} · {{ addr.area }}
                             </p>
                             <p class="text-[12px] text-[#5E5E64] truncate">{{ addr.street }}</p>
+                            @if (hasExactCoords(addr)) {
+                              <p class="text-[11px] text-[#1A7F4B] font-medium mt-0.5">GPS pin verified</p>
+                            } @else {
+                              <p class="text-[11px] text-[#C78316] font-semibold mt-0.5">Needs GPS pin</p>
+                            }
                           </div>
                         </div>
                         <mat-icon
@@ -385,52 +391,58 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                         </mat-icon>
                       </button>
                     } @empty {
-                      <div class="sm:col-span-2 p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] text-[13px] text-[#5E5E64]">
-                        No saved addresses yet. Tap "New address" above or pick a pin on the map.
+                      <div class="sm:col-span-2 p-3.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] text-[13px] text-[#5E5E64] flex items-center justify-between gap-3 flex-wrap">
+                        <span>No saved addresses yet. Add a pinned address to continue.</span>
+                        <a
+                          routerLink="/location-setup"
+                          class="text-[12px] font-semibold text-[#8A5E00] hover:underline"
+                        >
+                          Set location
+                        </a>
                       </div>
                     }
                   </div>
 
-                  @if (showAddAddress()) {
-                    <form [formGroup]="addressForm" (ngSubmit)="saveNewAddress()" class="pt-3 border-t border-[#E6E6DF] space-y-2.5">
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label for="new-street" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
-                            Street address
-                          </label>
-                          <input
-                            id="new-street"
-                            type="text"
-                            formControlName="street"
-                            placeholder="e.g. 18 Admiralty Way"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label for="new-area" class="block text-[12px] font-semibold text-[#5E5E64] mb-1">
-                            Area
-                          </label>
-                          <select
-                            id="new-area"
-                            formControlName="area"
-                            class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[14px] text-[#111113] focus:border-[#F5B800] focus:outline-none"
-                          >
-                            <option value="Victoria Island">Victoria Island</option>
-                            <option value="Ikoyi">Ikoyi</option>
-                            <option value="Lekki Phase 1">Lekki Phase 1</option>
-                            <option value="Yaba">Yaba</option>
-                            <option value="Surulere">Surulere</option>
-                            <option value="Ikeja">Ikeja</option>
-                          </select>
-                        </div>
+                  @if (selectedAddress(); as addr) {
+                    @if (!hasExactCoords(addr)) {
+                      <div class="p-3 rounded-[12px] bg-[#FFF5DF] border border-[#EED9A5] flex items-start justify-between gap-3">
+                        <p class="text-[12px] text-[#6E4900]">
+                          This address is missing exact GPS coordinates. Pin it on the map before finding providers.
+                        </p>
+                        <a
+                          routerLink="/profile/addresses"
+                          class="text-[12px] font-bold text-[#8A5E00] hover:underline shrink-0"
+                        >
+                          Pin now
+                        </a>
                       </div>
-                      <button
-                        type="submit"
-                        class="h-10 px-4 rounded-[11px] bg-[#F5B800] text-black text-[13px] font-semibold"
+                    }
+                  }
+
+                  @if (isPickupService() && pickupEnabled() && store.addresses().length > 0) {
+                    <div class="pt-3 border-t border-[#E6E6DF] space-y-1.5">
+                      <label for="booking-return-addr" class="block text-[12px] font-semibold text-[#5E5E64]">
+                        Return delivery address (kept separate from pickup)
+                      </label>
+                      <select
+                        id="booking-return-addr"
+                        [value]="draft().deliveryAddressId || draft().addressId"
+                        (change)="onReturnAddressChange($event)"
+                        class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
                       >
-                        Use this address
-                      </button>
-                    </form>
+                        <option [value]="draft().addressId">Same as pickup address</option>
+                        @for (addr of store.addresses(); track addr.id) {
+                          @if (addr.id !== draft().addressId) {
+                            <option [value]="addr.id">
+                              {{ addr.label }} · {{ addr.street }} ({{ hasExactCoords(addr) ? 'GPS verified' : 'Needs pin' }})
+                            </option>
+                          }
+                        }
+                      </select>
+                      <p class="text-[11px] text-[#5E5E64]">
+                        Exact coordinates are preserved separately for pickup and return delivery.
+                      </p>
+                    </div>
                   }
                 </div>
               </div>
@@ -706,6 +718,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                           <input
                             id="sched-date"
                             type="date"
+                            [min]="todayIso"
                             [value]="draft().scheduledDate"
                             (input)="onDateInput($event)"
                             class="w-full h-11 px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113] tabular-nums"
@@ -729,6 +742,12 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                           </select>
                         </div>
                       </div>
+                      <p class="text-[11px] text-[#5E5E64]">
+                        Preferred time windows are checked against provider availability during matching.
+                      </p>
+                      @if (scheduleError(); as err) {
+                        <p class="text-[12px] font-semibold text-[#D64545]">{{ err }}</p>
+                      }
                       <button
                         type="button"
                         (click)="confirmCustomSchedule()"
@@ -844,23 +863,19 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                                     )
                                   </span>
                                 }
+                                @if (line.item.notes?.trim()) {
+                                  <span class="block text-[11px] text-[#5E5E64] italic">
+                                    Note: {{ line.item.notes }}
+                                  </span>
+                                }
                               </div>
-                              @if (line.estimatedLineTotal !== null) {
-                                <span class="font-semibold text-[#111113] tabular-nums shrink-0">
-                                  ~{{ store.formatNgn(line.estimatedLineTotal) }}
-                                </span>
-                              }
                             </li>
                           }
                         </ul>
                       }
 
                       <p class="text-[12px] text-[#5E5E64] leading-relaxed">
-                        @if (selectionSummary().estimatedSubtotal !== null) {
-                          Estimated from lowest catalogue unit rates (from {{ store.formatNgn(selectionSummary().estimatedSubtotal!) }}). Final order totals are calculated on the server using each provider's predefined item prices.
-                        } @else {
-                          Final order totals are calculated on the server using each matched provider's predefined item prices.
-                        }
+                        Final order totals are calculated on the server using each matched provider's predefined item prices and applicable platform fees.
                       </p>
                     </div>
 
@@ -942,8 +957,18 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                   }
                 </h2>
                 <p class="text-[13px] text-white/85 mt-1 tabular-nums">
-                  {{ draft().scheduledDate }} · {{ draft().scheduledSlot }} · {{ collapsedStep5Summary() }}
+                  {{ draft().bookingMode === 'instant' ? 'Instant booking' : 'Scheduled booking' }} · {{ draft().scheduledDate }} · {{ draft().scheduledSlot }} · {{ collapsedStep5Summary() }}
                 </p>
+                @if (selectedAddress(); as addr) {
+                  <p class="text-[12px] text-white/75 mt-1 truncate">
+                    Pickup: {{ addr.formattedAddress || addr.street }} ({{ hasExactCoords(addr) ? 'GPS pinned' : 'Missing GPS pin' }})
+                  </p>
+                }
+                @if (isPickupService() && pickupEnabled() && returnAddress(); as retAddr) {
+                  <p class="text-[12px] text-white/75 truncate">
+                    Return: {{ retAddr.id === selectedAddress()?.id ? 'Same as pickup address' : (retAddr.formattedAddress || retAddr.street) }}
+                  </p>
+                }
                 @if (isItemizedCategory() && selectionSummary().lines.length > 0) {
                   <p class="text-[12px] text-white/75 mt-1.5 truncate">
                     {{ collapsedStep1Summary() }}
@@ -1115,10 +1140,16 @@ export class BookingFlowPage implements OnInit {
   readonly showOptionalDetails = signal(false);
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
+  readonly scheduleError = signal<string | null>(null);
   readonly timingPreset = signal<'now' | 'today' | 'custom'>('today');
+  readonly todayIso = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  })();
 
   readonly laundryMode = signal<'laundry' | 'dry_cleaning' | null>(null);
   readonly laundryServiceOption = signal<string | undefined>(undefined);
+  readonly initialSubcategoryId = signal<string | undefined>(undefined);
   readonly laundryServiceLabel = signal<string | undefined>(undefined);
   readonly genderChoice = signal<'women' | 'men' | 'both' | 'shared' | null>(null);
   readonly activeGenderTab = signal<'men' | 'women'>('men');
@@ -1147,6 +1178,12 @@ export class BookingFlowPage implements OnInit {
   readonly selectedAddress = computed(
     () => this.store.addresses().find((a) => a.id === this.draft().addressId) ?? this.store.activeAddress(),
   );
+
+  readonly returnAddress = computed(() => {
+    const returnId = this.draft().deliveryAddressId;
+    if (!returnId) return this.selectedAddress();
+    return this.store.addresses().find((a) => a.id === returnId) ?? this.selectedAddress();
+  });
 
   readonly isItemizedCategory = computed(() =>
     this.store.isCategoryItemized(this.draft().categoryId),
@@ -1225,10 +1262,10 @@ export class BookingFlowPage implements OnInit {
 
   readonly collapsedStep5Summary = computed(() => {
     if (this.isItemizedCategory()) {
-      const sub = this.selectionSummary().estimatedSubtotal;
-      return sub !== null ? `Est. from ${this.store.formatNgn(sub)}` : 'Provider item rates';
+      return 'Provider item rates';
     }
-    return this.store.formatNgn(this.draft().budgetAmount ?? 15000);
+    const amt = this.draft().budgetAmount ?? 0;
+    return amt > 0 ? this.store.formatNgn(amt) : 'Enter target budget';
   });
 
   readonly canSubmitRequest = computed(
@@ -1253,8 +1290,20 @@ export class BookingFlowPage implements OnInit {
       area,
       x: coords.x,
       y: coords.y,
+      latitude: addr?.latitude,
+      longitude: addr?.longitude,
     };
   });
+
+  hasExactCoords(addr: {latitude?: number; longitude?: number} | undefined): boolean {
+    return (
+      !!addr &&
+      typeof addr.latitude === 'number' &&
+      Number.isFinite(addr.latitude) &&
+      typeof addr.longitude === 'number' &&
+      Number.isFinite(addr.longitude)
+    );
+  }
 
   readonly quickPrompts = computed(() => {
     const cat = this.draft().categoryId;
@@ -1288,6 +1337,7 @@ export class BookingFlowPage implements OnInit {
     const mode = qp.get('mode');
     const serviceOption = qp.get('serviceOption') ?? undefined;
     const serviceLabel = qp.get('serviceLabel') ?? undefined;
+    const subcategoryId = qp.get('subcategoryId') ?? undefined;
     const gender = qp.get('gender');
 
     if (mode === 'laundry' || mode === 'dry_cleaning') {
@@ -1295,6 +1345,9 @@ export class BookingFlowPage implements OnInit {
     }
     if (serviceOption) {
       this.laundryServiceOption.set(serviceOption);
+    }
+    if (subcategoryId) {
+      this.initialSubcategoryId.set(subcategoryId);
     }
     if (serviceLabel) {
       this.laundryServiceLabel.set(serviceLabel);
@@ -1398,7 +1451,7 @@ export class BookingFlowPage implements OnInit {
     this.store.updateBookingDraft({
       categoryId,
       serviceId: firstSvc?.id ?? '',
-      budgetAmount: firstSvc?.budgetGuidance?.min ?? firstSvc?.startingPrice ?? 15000,
+      budgetAmount: 0,
       answers: {
         ...this.draft().answers,
         ...(isLaundry ? {pickupDelivery: true} : {}),
@@ -1441,6 +1494,10 @@ export class BookingFlowPage implements OnInit {
 
   onItemOperationChange(evt: {service: ServiceItem; operation: ServiceOperation}): void {
     this.store.setDraftItemOperation(evt.service, evt.operation, this.currentGenderMeta());
+  }
+
+  onItemNotesChange(evt: {service: ServiceItem; notes: string}): void {
+    this.store.setDraftItemNotes(evt.service, evt.notes, this.currentGenderMeta());
   }
 
   onRemoveDraftItem(serviceId: string): void {
@@ -1489,22 +1546,29 @@ export class BookingFlowPage implements OnInit {
   }
 
   selectServiceAndAdvance(serviceId: string): void {
-    const svc = this.store.getService(serviceId);
     this.store.updateBookingDraft({
       serviceId,
-      budgetAmount: svc?.budgetGuidance?.min ?? svc?.startingPrice ?? this.draft().budgetAmount,
     });
     this.advanceFrom(1);
   }
 
   selectAddressAndAdvance(addressId: string): void {
     this.store.setActiveAddress(addressId);
-    this.store.updateBookingDraft({addressId});
+    const currentReturn = this.draft().deliveryAddressId;
+    this.store.updateBookingDraft({
+      addressId,
+      deliveryAddressId: currentReturn || addressId,
+    });
     this.advanceFrom(2);
   }
 
+  onReturnAddressChange(event: Event): void {
+    const addressId = (event.target as HTMLSelectElement).value;
+    this.store.updateBookingDraft({deliveryAddressId: addressId});
+  }
+
   async onMapAreaSelected(area: string): Promise<void> {
-    const match = this.store.addresses().find((a) => a.area === area);
+    const match = this.store.addresses().find((a) => a.area === area && this.hasExactCoords(a));
     if (match) {
       this.store.setActiveAddress(match.id);
       this.store.updateBookingDraft({addressId: match.id});
@@ -1513,35 +1577,14 @@ export class BookingFlowPage implements OnInit {
       }
       return;
     }
-    const res = await this.store.addAddressWithCustomerApi({
-      label: 'Other',
-      street: `${area} central pickup point`,
-      area,
-      city: 'Lagos',
-      instructions: '',
-      isDefault: this.store.addresses().length === 0,
-    });
-    this.store.setActiveAddress(res.address.id);
-    this.store.updateBookingDraft({addressId: res.address.id});
-    if (this.activeStep() === 2) {
-      this.advanceFrom(2);
-    }
+    this.submitError.set(
+      `No pinned saved address found in ${area}. Open Manage addresses or Set location to pin an exact address.`,
+    );
   }
 
   async saveNewAddress(): Promise<void> {
     if (this.addressForm.invalid) return;
-    const raw = this.addressForm.getRawValue();
-    const res = await this.store.addAddressWithCustomerApi({
-      label: 'Other',
-      street: (raw.street ?? '').trim(),
-      area: raw.area ?? 'Victoria Island',
-      city: 'Lagos',
-      instructions: '',
-      isDefault: this.store.addresses().length === 0,
-    });
-    this.addressForm.reset({street: '', area: 'Victoria Island'});
-    this.showAddAddress.set(false);
-    this.selectAddressAndAdvance(res.address.id);
+    await this.router.navigateByUrl('/location-setup');
   }
 
   applyQuickPrompt(chip: string): void {
@@ -1573,34 +1616,45 @@ export class BookingFlowPage implements OnInit {
 
   chooseTimingPreset(preset: 'now' | 'today' | 'custom'): void {
     this.timingPreset.set(preset);
+    this.scheduleError.set(null);
     if (preset === 'now') {
       this.store.updateBookingDraft({
         bookingMode: 'instant',
-        scheduledDate: 'Today',
+        scheduledDate: this.todayIso,
         scheduledSlot: 'Immediate dispatch',
       });
       this.advanceFrom(4);
     } else if (preset === 'today') {
       this.store.updateBookingDraft({
         bookingMode: 'book',
-        scheduledDate: 'Today',
+        scheduledDate: this.todayIso,
         scheduledSlot: 'Next available slot',
       });
       this.advanceFrom(4);
     } else {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrowIso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
       this.store.updateBookingDraft({
         bookingMode: 'book',
-        scheduledDate: '2026-11-23',
+        scheduledDate: tomorrowIso,
         scheduledSlot: '10:00 AM',
       });
     }
   }
 
   confirmCustomSchedule(): void {
+    const selectedDate = this.draft().scheduledDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate) || selectedDate < this.todayIso) {
+      this.scheduleError.set('Please select today or a future date.');
+      return;
+    }
+    this.scheduleError.set(null);
     this.advanceFrom(4);
   }
 
   onDateInput(event: Event): void {
+    this.scheduleError.set(null);
     this.store.updateBookingDraft({
       scheduledDate: (event.target as HTMLInputElement).value,
     });

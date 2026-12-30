@@ -475,16 +475,7 @@ export class SavedAddressesPage {
     this.searchingLocations.set(true);
     this.searchError.set(null);
     try {
-      let list: GeocodedLocationResult[] = [];
-      if (this.store.customerApi.hasLiveSession()) {
-        try {
-          list = await this.store.customerApi.searchLocations({q, limit: 5, countryCodes: 'ng'});
-        } catch {
-          list = await this.nominatim.search(q, {limit: 5, countryCodes: 'ng'});
-        }
-      } else {
-        list = await this.nominatim.search(q, {limit: 5, countryCodes: 'ng'});
-      }
+      const list = await this.nominatim.search(q, {limit: 5, countryCodes: 'ng'});
       this.locationSuggestions.set(list);
       if (list.length === 0) {
         this.geoNotice.set('No matching results found. Try a broader query or move the map pin.');
@@ -530,16 +521,7 @@ export class SavedAddressesPage {
   private async reverseGeocodePin(lat: number, lng: number): Promise<void> {
     this.reverseGeocoding.set(true);
     try {
-      let rev: GeocodedLocationResult | null = null;
-      if (this.store.customerApi.hasLiveSession()) {
-        try {
-          rev = await this.store.customerApi.reverseGeocode(lat, lng);
-        } catch {
-          rev = await this.nominatim.reverseGeocode(lat, lng);
-        }
-      } else {
-        rev = await this.nominatim.reverseGeocode(lat, lng);
-      }
+      const rev = await this.nominatim.reverseGeocode(lat, lng);
       if (rev) {
         this.formattedAddressValue = rev.formattedAddress;
         const parts = rev.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);

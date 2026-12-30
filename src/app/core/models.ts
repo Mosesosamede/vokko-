@@ -106,10 +106,12 @@ export interface ServiceItem {
 
 export interface ProviderReview {
   id: string;
+  bookingId?: string;
   authorName: string;
   rating: number;
   comment: string;
   dateLabel: string;
+  createdAt?: string;
   serviceName: string;
   photoUrl?: string;
   backendReviewId?: string;
@@ -120,6 +122,8 @@ export interface ProviderFacilityAddress {
   area: string;
   city: string;
   instructions?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface ProviderBrand {
@@ -184,11 +188,12 @@ export interface ServiceOffer {
   availabilityLabel: string;
   message: string;
   createdAt: string;
-  status: 'pending' | 'countered' | 'accepted' | 'declined';
+  status: 'pending' | 'countered' | 'accepted' | 'declined' | 'expired';
   history: NegotiationMessage[];
   distanceKm?: number;
   subtotalKobo?: number;
   platformFeeKobo?: number;
+  deliveryFeeKobo?: number;
   estimatedTotalKobo?: number;
   lineItems?: OrderMatchLineItem[];
   verificationStatus?: string;
@@ -198,6 +203,12 @@ export interface ServiceOffer {
   reviewCount?: number;
   completedJobsCount?: number;
   providerType?: string;
+  branchId?: string;
+  branchName?: string;
+  branchAddress?: string;
+  branchLatitude?: number;
+  branchLongitude?: number;
+  expiresAt?: string;
 }
 
 export type BookingMode = 'book' | 'instant';
@@ -235,6 +246,8 @@ export interface ServiceRequest {
   status: 'open' | 'accepted' | 'cancelled';
   backendOrderId?: string;
   backendStatus?: string;
+  matchStatus?: 'ready' | 'empty' | 'error';
+  matchError?: string;
 }
 
 export type BookingStatus =
@@ -247,10 +260,15 @@ export type BookingStatus =
 export interface JobProgressStep {
   key:
     | 'confirmed'
+    | 'items_received'
     | 'preparing'
     | 'on_the_way'
     | 'arrived'
     | 'in_progress'
+    | 'service_completed'
+    | 'ready_for_return'
+    | 'return_in_progress'
+    | 'delivered'
     | 'completed';
   label: string;
   timestamp?: string;
@@ -292,7 +310,19 @@ export interface Booking {
   agreedPriceKobo?: number;
   platformFeeKobo?: number;
   deliveryFeeKobo?: number;
+  pickupFeeKobo?: number;
+  returnFeeKobo?: number;
   totalReservedKobo?: number;
+  branchName?: string;
+  branchAddress?: string;
+  branchLatitude?: number;
+  branchLongitude?: number;
+  pickupConfirmedAt?: string;
+  serviceCompletedAt?: string;
+  deliveryConfirmedAt?: string;
+  payoutHoldUntil?: string;
+  deliveryTransactionRef?: string;
+  allocationStatus?: string;
   paymentStatus: 'pending' | 'reserved' | 'paid' | 'failed' | 'refunded';
   backendPaymentStatus?: string;
   backendStatus?: string;
@@ -373,11 +403,18 @@ export interface TransactionRecord {
   bookingReference: string;
   description: string;
   amount: number;
+  currency?: string;
   dateLabel: string;
+  createdAt?: string;
   methodLabel: string;
+  channel?: string;
+  settlementState?: string;
+  rawStatus?: string;
+  failureReason?: string;
+  source?: 'payment' | 'wallet';
   type?: WalletTransactionType;
   walletEntryId?: string;
-  status: 'successful' | 'reserved' | 'captured' | 'released' | 'pending' | 'failed';
+  status: 'successful' | 'reserved' | 'captured' | 'released' | 'pending' | 'failed' | 'cancelled' | 'refunded';
 }
 
 export type ActivityCategory = 'bookings' | 'offers' | 'payments' | 'updates';
@@ -400,6 +437,16 @@ export interface SupportTicket {
   description: string;
   createdAt: string;
   status: 'open' | 'in_review' | 'resolved';
+}
+
+export interface CustomerDisputeRecord {
+  id: string;
+  bookingId: string;
+  bookingReference: string;
+  reason: string;
+  description: string;
+  submittedAt: string;
+  statusLabel: string;
 }
 
 export interface CustomerProfile {

@@ -280,7 +280,7 @@ export interface UpdateCustomerProfileDto {
   is_active?: boolean;
 }
 
-export type PATCHCustomerProfileResponse = AppwriteRow;
+export type PATCHCustomerProfileResponse = GETCustomerProfileResponse;
 export type GETCustomerAddressesResponse = CustomerAddressRow[];
 
 export interface CreateAddressDto {
@@ -659,6 +659,13 @@ export interface CustomerOrderMatch {
   lineItems: OrderMatchLineItem[];
   matchScore: number;
   scoreBreakdown: Record<string, number>;
+  branchId?: string;
+  branchName?: string;
+  branchAddress?: string;
+  branchLatitude?: number;
+  branchLongitude?: number;
+  deliveryFeeKobo?: number;
+  expiresAt?: string;
 }
 
 export type GETCustomerOrdersOrderIdMatchesResponse = CustomerOrderMatch[];
@@ -682,17 +689,28 @@ export interface CustomerBookingRow extends AppwriteRow {
   booking_reference?: string;
   order_id?: string;
   provider_id?: string;
+  branch_id?: string;
+  branch_name?: string;
+  branch_address?: string;
+  branch_latitude?: number | null;
+  branch_longitude?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
   status?: string;
   payment_status?: string;
   agreed_price_kobo?: number;
   platform_fee_kobo?: number;
   delivery_fee_kobo?: number;
+  pickup_fee_kobo?: number;
+  return_fee_kobo?: number;
   total_reserved_kobo?: number;
   scheduled_date?: string;
   scheduled_time?: string;
   formatted_address?: string;
   requires_pickup?: boolean;
   requires_return_delivery?: boolean;
+  pickup_confirmed_at?: string | null;
+  allocation_status?: string | null;
   items: AppwriteRow[];
   history: AppwriteRow[];
   dispatches?: AppwriteRow[];
@@ -823,6 +841,9 @@ export interface InitBookingPaymentDto {
 export interface CustomerPaymentRow extends AppwriteRow {
   reference?: string;
   payment_reference?: string;
+  booking_id?: string;
+  booking_reference?: string;
+  order_id?: string;
   authorization_url?: string;
   checkout_url?: string;
   payment_url?: string;
@@ -834,6 +855,12 @@ export interface CustomerPaymentRow extends AppwriteRow {
   settlement_state?: CustomerSettlementState;
   amount_kobo?: number;
   currency?: string;
+  payment_method?: string;
+  channel?: string;
+  gateway?: string;
+  description?: string;
+  paid_at?: string;
+  failure_reason?: string;
 }
 
 export type POSTCustomerPaymentsBookingsBookingIdInitializeResponse = CustomerPaymentRow;
@@ -994,5 +1021,11 @@ export interface GETCustomerTrackingBookingsBookingIdResponse {
   chatEnabled: boolean;
   chatChannelId: string | null;
   trackingUrl: string | null;
+  riderPhotoUrl?: string | null;
+  vehicleType?: string | null;
+  vehiclePlate?: string | null;
+  pickupConfirmedAt?: string | null;
+  allocationStatus?: string | null;
+  failureReason?: string | null;
 }
 

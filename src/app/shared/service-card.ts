@@ -45,16 +45,12 @@ import {ServiceItem} from '../core/models';
 
         <div class="pt-2.5 border-t border-[#E6E6DF] flex items-center justify-between gap-2">
           <div class="min-w-0">
-            @if (service().startingPrice) {
-              <p class="text-[11px] text-[#5E5E64]">From</p>
-              <p class="text-[15px] font-bold text-[#111113] tabular-nums">
-                ₦{{ service().startingPrice!.toLocaleString('en-NG') }}
-              </p>
-            } @else {
-              <p class="text-[12px] font-medium text-[#5E5E64]">
-                {{ service().durationEstimate }}
-              </p>
-            }
+            <p class="text-[11px] text-[#5E5E64]">
+              {{ service().unitLabel ? 'Per ' + service().unitLabel : 'Catalogue item' }}
+            </p>
+            <p class="text-[12px] font-semibold text-[#111113] truncate">
+              Priced on match
+            </p>
           </div>
 
           <button

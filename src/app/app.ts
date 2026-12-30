@@ -30,6 +30,7 @@ export class App {
   private readonly routeStage = viewChild<ElementRef<HTMLElement>>('routeStage');
 
   readonly showSplash = signal(true);
+  readonly sessionStatus = this.store.customerApi.sessionStatus;
 
   constructor() {
     afterNextRender(() => {

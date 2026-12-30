@@ -512,20 +512,7 @@ export class LocationSetupPage {
     this.searchError.set(null);
     this.searchAttempted.set(true);
     try {
-      let results: GeocodedLocationResult[] = [];
-      if (this.store.customerApi.hasLiveSession()) {
-        try {
-          results = await this.store.customerApi.searchLocations({
-            q,
-            limit: 6,
-            countryCodes: 'ng',
-          });
-        } catch {
-          results = await this.nominatim.search(q, {limit: 6, countryCodes: 'ng'});
-        }
-      } else {
-        results = await this.nominatim.search(q, {limit: 6, countryCodes: 'ng'});
-      }
+      const results = await this.nominatim.search(q, {limit: 6, countryCodes: 'ng'});
       this.liveLocations.set(results);
     } catch (err: unknown) {
       this.liveLocations.set([]);
@@ -613,16 +600,7 @@ export class LocationSetupPage {
     this.reverseGeocoding.set(true);
     this.lastFailedAction.set(null);
     try {
-      let rev: GeocodedLocationResult | null = null;
-      if (this.store.customerApi.hasLiveSession()) {
-        try {
-          rev = await this.store.customerApi.reverseGeocode(lat, lon);
-        } catch {
-          rev = await this.nominatim.reverseGeocode(lat, lon);
-        }
-      } else {
-        rev = await this.nominatim.reverseGeocode(lat, lon);
-      }
+      const rev = await this.nominatim.reverseGeocode(lat, lon);
       if (rev) {
         this.formattedAddressPreview.set(rev.formattedAddress);
         const parts = rev.formattedAddress.split(',').map((s) => s.trim()).filter(Boolean);

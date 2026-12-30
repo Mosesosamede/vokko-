@@ -1,10 +1,8 @@
-import {ChangeDetectionStrategy, Component, computed, input, output, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, input, output, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {
   CustomerLogisticsState,
-  LogisticsDispatchEventType,
   LogisticsDispatchLeg,
-  SupportOverrideRequest,
 } from '../core/logistics.models';
 
 @Component({
@@ -323,180 +321,10 @@ import {
           </div>
         }
 
-        <!-- Collapsed-by-default Backend & Simulation Controls for testing verification, timeouts, and overrides -->
         @if (currentLeg.dispatchId) {
-          <div class="pt-1">
-            <button
-              type="button"
-              (click)="showControls.set(!showControls())"
-              class="text-[12px] font-semibold text-[#5E5E64] hover:text-[#8A5E00] inline-flex items-center gap-1"
-            >
-              <mat-icon class="!text-[16px] !w-4 !h-4">
-                {{ showControls() ? 'expand_less' : 'tune' }}
-              </mat-icon>
-              <span>{{ showControls() ? 'Hide dispatch controls' : 'Dispatch & verification controls' }}</span>
-            </button>
-
-            @if (showControls()) {
-              <div class="mt-2.5 rounded-[14px] bg-[#FAFAF7] border border-[#E6E6DF] p-3.5 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[12px] font-semibold text-[#111113]">
-                    Logistics API & Payout Gate ({{ currentLeg.dispatchId }})
-                  </span>
-                  <button
-                    type="button"
-                    (click)="preferLiveDistance.set(!preferLiveDistance())"
-                    class="text-[11px] font-semibold px-2.5 py-1 rounded-[8px] border"
-                    [class]="
-                      preferLiveDistance()
-                        ? 'bg-[#FEF6D8] border-[#F5B800] text-[#8A5E00]'
-                        : 'bg-white border-[#E6E6DF] text-[#5E5E64]'
-                    "
-                  >
-                    Live distance: {{ preferLiveDistance() ? 'On' : 'Off' }}
-                  </button>
-                </div>
-
-                @if (isActiveDispatch()) {
-                  <div class="flex flex-wrap gap-2">
-                    @if (nextSuggestedEvent(); as nextEvt) {
-                      <button
-                        type="button"
-                        [disabled]="busy()"
-                        (click)="emitSimulated(nextEvt)"
-                        class="min-h-[38px] px-3 rounded-[10px] bg-[#F5B800] text-black text-[12px] font-semibold"
-                      >
-                        {{ nextEventLabel(nextEvt) }}
-                      </button>
-                    }
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('in_transit')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#111113] text-[12px] font-semibold"
-                    >
-                      Attempt departure
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="releasePayout.emit()"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#111113] text-[12px] font-semibold"
-                    >
-                      Attempt payout
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('customer_unavailable')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
-                    >
-                      Customer unavailable
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('pickup_timeout')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
-                    >
-                      Pickup timeout
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('recipient_refused')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
-                    >
-                      Recipient refused
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('recipient_unreachable')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
-                    >
-                      Recipient unreachable
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('delivery_timeout')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#E6E6DF] text-[#5E5E64] text-[12px] font-semibold"
-                    >
-                      Delivery timeout
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="emitSimulated('dispatch_failed')"
-                      class="min-h-[38px] px-3 rounded-[10px] bg-white border border-[#F5C2C2] text-[#D64545] text-[12px] font-semibold"
-                    >
-                      Fail dispatch
-                    </button>
-                  </div>
-                }
-
-                <!-- Authorized Support Override with mandatory audit record -->
-                @if (currentLeg.activeException || currentLeg.state === 'awaiting_pickup_confirmation' || currentLeg.state === 'awaiting_delivery_confirmation') {
-                  <div class="pt-2.5 border-t border-[#E6E6DF] space-y-2">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5E5E64]">
-                      Authorized support override (logged to audit record)
-                    </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        aria-label="Support agent name"
-                        [value]="overrideAgentName()"
-                        (input)="onAgentInput($event)"
-                        placeholder="Support agent name"
-                        class="h-[40px] px-3 rounded-[10px] bg-white border border-[#DDDCD4] text-[12px]"
-                      />
-                      <input
-                        type="text"
-                        aria-label="Support override audit reason"
-                        [value]="overrideReason()"
-                        (input)="onReasonInput($event)"
-                        placeholder="Audit reason (min 8 chars)"
-                        class="h-[40px] px-3 rounded-[10px] bg-white border border-[#DDDCD4] text-[12px]"
-                      />
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                      @if (currentLeg.pickupVerification.status !== 'verified' && currentLeg.pickupVerification.status !== 'support_override') {
-                        <button
-                          type="button"
-                          [disabled]="busy()"
-                          (click)="emitSupportOverride('pickup_override')"
-                          class="min-h-[38px] px-3 rounded-[10px] bg-[#111113] text-white text-[12px] font-semibold"
-                        >
-                          Record pickup override
-                        </button>
-                      }
-                      @if (currentLeg.deliveryVerification.status !== 'verified' && currentLeg.deliveryVerification.status !== 'support_override') {
-                        <button
-                          type="button"
-                          [disabled]="busy()"
-                          (click)="emitSupportOverride('delivery_override')"
-                          class="min-h-[38px] px-3 rounded-[10px] bg-[#111113] text-white text-[12px] font-semibold"
-                        >
-                          Record delivery override
-                        </button>
-                      }
-                    </div>
-                  </div>
-                }
-
-                @if (currentLeg.auditTrail.length > 0) {
-                  <div class="pt-2 border-t border-[#E6E6DF] space-y-1">
-                    <p class="text-[11px] font-semibold text-[#5E5E64]">Support audit records</p>
-                    @for (aud of currentLeg.auditTrail; track aud.id) {
-                      <p class="text-[11px] text-[#111113]">
-                        {{ aud.timestamp }} · {{ aud.supportTicketRef }} · {{ aud.actorName }}: {{ aud.reason }}
-                      </p>
-                    }
-                  </div>
-                }
-              </div>
-            }
+          <div class="rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px] text-[#5E5E64]">
+            <span>Dispatch reference</span>
+            <span class="font-bold text-[#111113] tabular-nums">{{ currentLeg.dispatchId }}</span>
           </div>
         }
       </div>
@@ -509,14 +337,8 @@ export class LogisticsLegCard {
   readonly canRequestDispatch = input<boolean>(true);
   readonly blockedReason = input<string | undefined>(undefined);
   readonly busy = input<boolean>(false);
-  readonly nextSuggestedEvent = input<LogisticsDispatchEventType | null>(null);
 
   readonly requestDispatch = output<void>();
-  readonly simulateEvent = output<{
-    event: LogisticsDispatchEventType;
-    liveLocationSupported: boolean;
-    distanceFromPickupKm?: number;
-  }>();
   readonly verifyPickup = output<{confirmed: boolean; disputeReason?: string}>();
   readonly verifyDelivery = output<{
     confirmed: boolean;
@@ -525,29 +347,8 @@ export class LogisticsLegCard {
     disputeReason?: string;
   }>();
   readonly releasePayout = output<void>();
-  readonly supportOverride = output<{
-    overrideType: SupportOverrideRequest['overrideType'];
-    agentName: string;
-    reason: string;
-  }>();
 
-  readonly showControls = signal(false);
-  readonly preferLiveDistance = signal(true);
   readonly confirmAsAlternate = signal(false);
-  readonly overrideAgentName = signal('Ada (Support Ops)');
-  readonly overrideReason = signal('Verified photo proof and customer call confirmation');
-
-  readonly isActiveDispatch = computed(() => {
-    const l = this.leg();
-    return (
-      Boolean(l.dispatchId) &&
-      l.state !== 'pickup_scheduled' &&
-      l.state !== 'items_delivered_to_provider' &&
-      l.state !== 'items_delivered_to_recipient' &&
-      l.state !== 'dispatch_failed' &&
-      l.state !== 'dispatch_cancelled'
-    );
-  });
 
   showPickupPrompt(leg: LogisticsDispatchLeg): boolean {
     return (
@@ -576,30 +377,6 @@ export class LogisticsLegCard {
       actorName,
       actorRole,
     });
-  }
-
-  emitSimulated(event: LogisticsDispatchEventType): void {
-    this.simulateEvent.emit({
-      event,
-      liveLocationSupported: this.preferLiveDistance(),
-      distanceFromPickupKm: this.preferLiveDistance() ? 2.4 : undefined,
-    });
-  }
-
-  emitSupportOverride(overrideType: SupportOverrideRequest['overrideType']): void {
-    this.supportOverride.emit({
-      overrideType,
-      agentName: this.overrideAgentName(),
-      reason: this.overrideReason(),
-    });
-  }
-
-  onAgentInput(event: Event): void {
-    this.overrideAgentName.set((event.target as HTMLInputElement).value);
-  }
-
-  onReasonInput(event: Event): void {
-    this.overrideReason.set((event.target as HTMLInputElement).value);
   }
 
   isPendingFinder(state: CustomerLogisticsState): boolean {
@@ -659,23 +436,6 @@ export class LogisticsLegCard {
         return 'Escalated to support (timeout)';
       case 'failed':
         return 'Payout failed';
-    }
-  }
-
-  nextEventLabel(event: LogisticsDispatchEventType): string {
-    switch (event) {
-      case 'rider_assigned':
-        return 'Confirm rider assigned';
-      case 'rider_heading_to_pickup':
-        return 'Rider on the way';
-      case 'rider_arrived':
-        return 'Rider arrived (Ask pickup)';
-      case 'in_transit':
-        return 'Start delivery';
-      case 'arrived_at_destination':
-        return 'Arrived at destination (Ask delivery)';
-      default:
-        return 'Next step';
     }
   }
 

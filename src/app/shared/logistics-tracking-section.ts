@@ -9,11 +9,7 @@ import {
 } from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
-import {
-  LogisticsDispatchEventType,
-  LogisticsLegType,
-  SupportOverrideRequest,
-} from '../core/logistics.models';
+import {LogisticsLegType} from '../core/logistics.models';
 import {LogisticsTrackingService} from '../core/logistics-tracking.service';
 import {Booking, ProviderBrand} from '../core/models';
 import {VokkoStore} from '../core/vokko-store';
@@ -116,13 +112,10 @@ import {LogisticsLegCard} from './logistics-leg-card';
                   [canRequestDispatch]="leg1Guard().allowed"
                   [blockedReason]="leg1Guard().reason"
                   [busy]="isLoading()"
-                  [nextSuggestedEvent]="logistics.getNextLogicalSimulatedEvent(leg1)"
                   (requestDispatch)="requestLegDispatch('customer_to_provider')"
-                  (simulateEvent)="onSimulateEvent('customer_to_provider', $event)"
                   (verifyPickup)="onVerifyPickup('customer_to_provider', $event)"
                   (verifyDelivery)="onVerifyDelivery('customer_to_provider', $event)"
                   (releasePayout)="onReleasePayout('customer_to_provider')"
-                  (supportOverride)="onSupportOverride('customer_to_provider', $event)"
                 />
               }
             }
@@ -208,13 +201,10 @@ import {LogisticsLegCard} from './logistics-leg-card';
                   [canRequestDispatch]="leg2Guard().allowed"
                   [blockedReason]="leg2Guard().reason"
                   [busy]="isLoading()"
-                  [nextSuggestedEvent]="logistics.getNextLogicalSimulatedEvent(leg2)"
                   (requestDispatch)="requestLegDispatch('provider_to_customer')"
-                  (simulateEvent)="onSimulateEvent('provider_to_customer', $event)"
                   (verifyPickup)="onVerifyPickup('provider_to_customer', $event)"
                   (verifyDelivery)="onVerifyDelivery('provider_to_customer', $event)"
                   (releasePayout)="onReleasePayout('provider_to_customer')"
-                  (supportOverride)="onSupportOverride('provider_to_customer', $event)"
                 />
               } @else {
                 <div class="rounded-[16px] bg-[#FAFAF7] border border-[#E6E6DF] p-4 space-y-3">
@@ -316,20 +306,6 @@ export class LogisticsTrackingSection {
     void this.logistics.requestDispatch(this.booking(), this.provider(), legType);
   }
 
-  onSimulateEvent(
-    legType: LogisticsLegType,
-    evt: {
-      event: LogisticsDispatchEventType;
-      liveLocationSupported: boolean;
-      distanceFromPickupKm?: number;
-    },
-  ): void {
-    void this.logistics.simulateDispatchEvent(this.booking(), legType, evt.event, {
-      liveLocationSupported: evt.liveLocationSupported,
-      distanceFromPickupKm: evt.distanceFromPickupKm,
-    });
-  }
-
   onVerifyPickup(
     legType: LogisticsLegType,
     evt: {confirmed: boolean; disputeReason?: string},
@@ -362,23 +338,6 @@ export class LogisticsTrackingSection {
 
   onReleasePayout(legType: LogisticsLegType): void {
     void this.logistics.releaseRiderPayout(this.booking(), legType);
-  }
-
-  onSupportOverride(
-    legType: LogisticsLegType,
-    evt: {
-      overrideType: SupportOverrideRequest['overrideType'];
-      agentName: string;
-      reason: string;
-    },
-  ): void {
-    void this.logistics.submitSupportOverride(
-      this.booking(),
-      legType,
-      evt.overrideType,
-      evt.agentName,
-      evt.reason,
-    );
   }
 
   clearError(): void {

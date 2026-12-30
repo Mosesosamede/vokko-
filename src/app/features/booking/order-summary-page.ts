@@ -47,6 +47,11 @@ import {VokkoHeader} from '../../shared/vokko-header';
                             <mat-icon class="!text-[16px] !w-4 !h-4 text-[#8A5E00] shrink-0">verified</mat-icon>
                           }
                         </div>
+                        @if (off.branchName || off.branchAddress) {
+                          <p class="text-[11px] text-[#5E5E64] truncate">
+                            {{ off.branchName || '' }}@if (off.branchName && off.branchAddress) { · }{{ off.branchAddress || '' }}
+                          </p>
+                        }
                       </div>
                     </div>
                     @if (prov.rating > 0) {
@@ -63,15 +68,20 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       <p class="text-[12px] font-semibold text-[#5E5E64]">Service</p>
                       <p class="font-semibold text-[#111113] mt-0.5">{{ req.serviceName }}</p>
                       <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums">
-                        {{ req.scheduledDate }} · {{ req.scheduledSlot }}
+                        {{ req.bookingMode === 'instant' ? 'Instant booking' : 'Scheduled' }} · {{ req.scheduledDate }} · {{ req.scheduledSlot }}
                       </p>
                     </div>
                     <div>
-                      <p class="text-[12px] font-semibold text-[#5E5E64]">Service address</p>
+                      <p class="text-[12px] font-semibold text-[#5E5E64]">Pickup address</p>
                       <p class="font-semibold text-[#111113] mt-0.5">{{ req.address.label }} · {{ req.address.area }}</p>
                       <p class="text-[12px] text-[#5E5E64] truncate mt-0.5">{{ req.address.formattedAddress || req.address.street }}</p>
                     </div>
                   </div>
+                  @if (off.expiresAt) {
+                    <p class="text-[11px] font-medium" [class]="store.isOfferExpired(off) ? 'text-[#D64545]' : 'text-[#5E5E64]'">
+                      {{ store.isOfferExpired(off) ? 'This offer has expired.' : 'Offer expires at ' + formatExpiry(off.expiresAt) }}
+                    </p>
+                  }
                 </section>
 
                 <!-- Grouped Order Items (Men / Women / Shared) -->
@@ -298,7 +308,13 @@ import {VokkoHeader} from '../../shared/vokko-header';
                     @if (fulfilmentMode() === 'pickup_delivery') {
                       <div class="flex justify-between">
                         <span class="text-[#5E5E64]">Logistics fee</span>
-                        <span class="text-[12px] font-medium text-[#5E5E64]">Quoted after booking</span>
+                        <span class="text-[12px] font-medium text-[#5E5E64] tabular-nums">
+                          @if (amt.logisticsQuoted) {
+                            {{ store.formatNgn(amt.deliveryFee) }}
+                          } @else {
+                            Quoted after booking
+                          }
+                        </span>
                       </div>
                     }
                     <div class="pt-3 border-t border-[#E6E6DF] flex justify-between text-[17px] font-extrabold">
@@ -317,7 +333,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <!-- Payment Method Selector: Kora Pay vs Wallet -->
                 <section class="bg-white border border-[#E6E6DF] rounded-[20px] p-5 space-y-3">
                   <h3 class="text-[16px] font-bold text-[#111113]">Payment method</h3>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div class="grid grid-cols-1 gap-2.5" [class.sm:grid-cols-2]="store.walletStatus() !== 'disabled'">
                     <button
                       type="button"
                       (click)="paymentMethod.set('kora')"
@@ -331,20 +347,28 @@ import {VokkoHeader} from '../../shared/vokko-header';
                       <p class="text-[11px] text-[#5E5E64]">Card, bank transfer, or USSD checkout.</p>
                     </button>
 
-                    <button
-                      type="button"
-                      (click)="paymentMethod.set('wallet')"
-                      class="p-3.5 rounded-[14px] border text-left space-y-1"
-                      [class]="paymentMethod() === 'wallet' ? 'bg-[#FEF6D8]/70 border-[#F5B800]' : 'bg-[#FAFAF7] border-[#E6E6DF]'"
-                    >
-                      <div class="flex items-center gap-2">
-                        <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">account_balance_wallet</mat-icon>
-                        <span class="text-[13px] font-bold text-[#111113]">blimi Wallet</span>
-                      </div>
-                      <p class="text-[11px] text-[#5E5E64] tabular-nums">
-                        Available: {{ store.formatNgn(store.walletAvailableBalance()) }}
-                      </p>
-                    </button>
+                    @if (store.walletStatus() !== 'disabled') {
+                      <button
+                        type="button"
+                        (click)="paymentMethod.set('wallet')"
+                        class="p-3.5 rounded-[14px] border text-left space-y-1"
+                        [class]="paymentMethod() === 'wallet' ? 'bg-[#FEF6D8]/70 border-[#F5B800]' : 'bg-[#FAFAF7] border-[#E6E6DF]'"
+                      >
+                        <div class="flex items-center gap-2">
+                          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">account_balance_wallet</mat-icon>
+                          <span class="text-[13px] font-bold text-[#111113]">blimi Wallet</span>
+                        </div>
+                        <p class="text-[11px] text-[#5E5E64] tabular-nums">
+                          @if (store.walletStatus() === 'loading') {
+                            Checking balance...
+                          } @else if (store.walletStatus() === 'error') {
+                            Balance unavailable right now
+                          } @else {
+                            Available: {{ store.formatNgn(store.walletAvailableBalance()) }}
+                          }
+                        </p>
+                      </button>
+                    }
                   </div>
                   @if (paymentMethod() === 'wallet' && !hasSufficientBalance()) {
                     <p class="text-[12px] font-semibold text-[#D64545]">
@@ -353,9 +377,31 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   }
                 </section>
 
+                @if (store.isOfferExpired(off)) {
+                  <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[13px] text-[#D64545] flex items-center justify-between gap-3">
+                    <span class="font-semibold">This offer has expired and can no longer be booked.</span>
+                    <a [routerLink]="['/requests', req.id, 'offers']" class="underline font-bold shrink-0">Refresh matches</a>
+                  </div>
+                } @else if (off.isAvailable === false) {
+                  <div class="p-3.5 rounded-[14px] bg-[#FFF5DF] border border-[#EED9A5] text-[13px] text-[#6E4900] flex items-center justify-between gap-3">
+                    <span class="font-semibold">This provider is no longer available.</span>
+                    <a [routerLink]="['/requests', req.id, 'offers']" class="underline font-bold shrink-0">Choose another</a>
+                  </div>
+                }
+
                 @if (orderError()) {
-                  <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[13px] font-semibold text-[#D64545]">
-                    {{ orderError() }}
+                  <div class="p-3.5 rounded-[14px] bg-[#FDECEC] border border-[#F5B7B7] text-[13px] text-[#D64545] space-y-2">
+                    <p class="font-semibold">{{ orderError() }}</p>
+                    <div class="flex items-center gap-3 flex-wrap text-[12px] font-bold">
+                      @if (orderErrorKind() === 'expired' || orderErrorKind() === 'unavailable') {
+                        <a [routerLink]="['/requests', req.id, 'offers']" class="underline">
+                          Refresh matches
+                        </a>
+                      }
+                      @if (orderErrorKind() === 'network') {
+                        <a routerLink="/bookings" class="underline">Check My Bookings</a>
+                      }
+                    </div>
                   </div>
                 }
               </main>
@@ -376,7 +422,7 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   </div>
                   <button
                     type="button"
-                    [disabled]="confirming() || (paymentMethod() === 'wallet' && !hasSufficientBalance())"
+                    [disabled]="confirming() || store.isOfferExpired(off) || off.isAvailable === false || (paymentMethod() === 'wallet' && !hasSufficientBalance())"
                     (click)="confirmOrder()"
                     class="flex-1 max-w-[260px] h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                   >
@@ -433,6 +479,7 @@ export class OrderSummaryPage {
   readonly activeRecipient = signal<DeliveryRecipient | undefined>(this.request()?.deliveryRecipient);
   readonly editingRecipient = signal(false);
   readonly orderError = signal<string | null>(null);
+  readonly orderErrorKind = signal<'expired' | 'unavailable' | 'rejected' | 'network' | 'validation' | null>(null);
   readonly confirming = signal(false);
 
   readonly recipientForm = new FormGroup({
@@ -503,6 +550,9 @@ export class OrderSummaryPage {
       this.activeRecipient.set(req?.deliveryRecipient);
       this.deliveryAddressId.set(req?.deliveryAddress?.id ?? req?.address.id ?? '');
     });
+    if (this.store.walletStatus() === 'idle' && this.store.customerApi.hasLiveSession()) {
+      void this.store.syncWalletFromBackend();
+    }
   }
 
   onDeliveryAddressChange(event: Event): void {
@@ -533,6 +583,12 @@ export class OrderSummaryPage {
     this.editingRecipient.set(false);
   }
 
+  formatExpiry(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  }
+
   async confirmOrder(): Promise<void> {
     const off = this.offer();
     const prov = this.provider();
@@ -540,15 +596,21 @@ export class OrderSummaryPage {
 
     this.confirming.set(true);
     this.orderError.set(null);
-    this.store.updateBookingDraft({fulfilmentMode: this.fulfilmentMode()});
+    this.orderErrorKind.set(null);
+    this.store.updateBookingDraft({
+      fulfilmentMode: this.fulfilmentMode(),
+      deliveryAddressId: this.deliveryAddressId(),
+    });
 
     try {
       const result = await this.store.confirmOrderFromOffer(
         off.id,
         this.activeRecipient(),
         this.paymentMethod(),
+        this.deliveryAddressId(),
       );
       if (!result.ok || !result.booking) {
+        this.orderErrorKind.set(result.errorKind ?? 'rejected');
         this.orderError.set(result.error ?? 'Could not confirm order.');
         return;
       }

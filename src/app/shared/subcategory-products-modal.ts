@@ -110,12 +110,8 @@ import {QuantityStepper} from './quantity-stepper';
                         </span>
                       }
                     </div>
-                    <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums truncate">
-                      @if (svc.startingPrice && svc.startingPrice > 0) {
-                        From {{ formatNgn(svc.startingPrice) }}{{ svc.unitLabel ? ' / ' + svc.unitLabel : '' }}
-                      } @else {
-                        {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Provider sets unit price
-                      }
+                    <p class="text-[12px] text-[#5E5E64] mt-0.5 truncate">
+                      {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Priced by matched provider
                     </p>
                     @if (svc.shortDescription && svc.shortDescription !== 'Verified blimi service') {
                       <p class="text-[11px] text-[#71717A] mt-0.5 line-clamp-1">
@@ -269,6 +265,24 @@ import {QuantityStepper} from './quantity-stepper';
                   }
                 </div>
               }
+
+              <!-- Customer notes for this selected item -->
+              @if (totalQty > 0) {
+                <div class="px-3.5 pb-3 pt-2 border-t border-[#E6E6DF]/70">
+                  <label [attr.for]="'modal-notes-' + svc.id" class="block text-[11px] font-semibold text-[#5E5E64] mb-1">
+                    Care instructions (optional)
+                  </label>
+                  <input
+                    [id]="'modal-notes-' + svc.id"
+                    type="text"
+                    maxlength="300"
+                    [value]="selected?.notes ?? ''"
+                    (input)="onNotesInput(svc, $event)"
+                    placeholder="e.g. Gentle wash, starch collar, stain on sleeve"
+                    class="w-full h-9 px-3 rounded-[9px] bg-[#FAFAF7] border border-[#E6E6DF] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[12px] text-[#111113]"
+                  />
+                </div>
+              }
             </article>
           } @empty {
             <div class="p-6 rounded-[16px] bg-white border border-[#E6E6DF] text-center space-y-1">
@@ -315,6 +329,7 @@ export class SubcategoryProductsModal {
     quantity: number;
   }>();
   readonly operationChange = output<{service: ServiceItem; operation: ServiceOperation}>();
+  readonly notesChange = output<{service: ServiceItem; notes: string}>();
   readonly removeItem = output<string>();
 
   private readonly expandedOverride = signal<Record<string, boolean>>({});
@@ -360,11 +375,12 @@ export class SubcategoryProductsModal {
     }));
   }
 
-  formatOperation(op: ServiceOperation): string {
-    return formatServiceOperationLabel(op);
+  onNotesInput(service: ServiceItem, event: Event): void {
+    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.notesChange.emit({service, notes: value});
   }
 
-  formatNgn(amount: number): string {
-    return `₦${Math.round(amount).toLocaleString('en-NG')}`;
+  formatOperation(op: ServiceOperation): string {
+    return formatServiceOperationLabel(op);
   }
 }

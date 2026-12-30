@@ -1,5 +1,10 @@
 @if (showSplash()) {
   <app-splash (completed)="onSplashCompleted()" />
+} @else if (sessionStatus() === 'restoring') {
+  <main class="min-h-screen bg-[#FAFAF7] flex flex-col items-center justify-center p-6 text-center gap-3">
+    <div class="w-10 h-10 rounded-full border-3 border-[#F5B800]/30 border-t-[#F5B800] animate-spin"></div>
+    <p class="text-[14px] font-medium text-[#5E5E64]">Restoring your session...</p>
+  </main>
 } @else {
   <div #routeStage class="min-h-screen">
     <router-outlet />

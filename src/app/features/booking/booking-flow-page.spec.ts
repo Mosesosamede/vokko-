@@ -194,6 +194,8 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
       area: 'Victoria Island',
       city: 'Lagos',
       instructions: '',
+      latitude: 6.4281734,
+      longitude: 3.4219582,
       isDefault: true,
       backendAddressId: 'addr-1',
     });
@@ -408,6 +410,8 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(orderPost.request.method).toBe('POST');
     expect(orderPost.request.body.categoryId).toBe('cat-laundry');
     expect(orderPost.request.body.subcategoryId).toBeUndefined();
+    expect(orderPost.request.body.latitude).toBe(6.4281734);
+    expect(orderPost.request.body.longitude).toBe(3.4219582);
     expect(orderPost.request.body.items).toEqual([
       {productId: 'prod-cap', quantity: 10},
       {

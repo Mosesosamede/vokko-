@@ -76,18 +76,24 @@ describe('Supabase customer authentication', () => {
     expect(customerApi.hasLiveSession()).toBe(true);
   });
 
-  it('registers with first/last name, display_name and optional phone in Supabase user metadata', async () => {
+  it('registers with first/last name, display_name and optional phone and inserts public.profiles without select when anon', async () => {
+    const supabase = (customerApi as unknown as {supabase: SupabaseClient}).supabase;
     const signUp = vi.spyOn(auth, 'signUp').mockResolvedValue({
       data: {user, session: null},
       error: null,
     } as never);
+    const insertMock = vi.fn().mockResolvedValue({data: null, error: null});
+    const fromSpy = vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
+      expect(table).toBe('profiles');
+      return {insert: insertMock} as never;
+    });
 
     const result = await customerApi.register({
       email: 'customer@example.com',
       password: 'StrongPassword123',
       first_name: 'Ada',
       last_name: 'Okafor',
-      display_name: 'adaobi',
+      display_name: '@adaobi',
       phone: '+2348012345678',
     });
 
@@ -103,6 +109,18 @@ describe('Supabase customer authentication', () => {
         },
       }),
     }));
+    expect(fromSpy).toHaveBeenCalledWith('profiles');
+    expect(insertMock).toHaveBeenCalledWith({
+      id: 'customer-123',
+      email: 'customer@example.com',
+      first_name: 'Ada',
+      last_name: 'Okafor',
+      display_name: 'adaobi',
+      phone: '+2348012345678',
+      profile_url: null,
+      role: 'customer',
+      is_active: true,
+    });
     expect(result.userId).toBe('customer-123');
     expect(result.emailVerificationRequired).toBe(true);
   });
@@ -305,8 +323,8 @@ describe('Supabase customer authentication', () => {
       city: 'Lagos',
       state: 'Lagos State',
       country: 'Nigeria',
-      latitude: 6.4281473,
-      longitude: 3.4219581,
+      latitude: 6.428147329,
+      longitude: 3.421958141,
       is_default: true,
       geocoding_status: 'verified',
     });
@@ -314,5 +332,146 @@ describe('Supabase customer authentication', () => {
     expect(created.id).toBe('addr-uuid-1');
     expect(created.recipient_name).toBe('Ada Okafor');
     expect(created.recipient_phone).toBe('+2348012345678');
+  });
+
+  it('transitions sessionStatus from restoring to authenticated/unauthenticated across initializeSession and logout', async () => {
+    await customerApi.initializeSession();
+    expect(customerApi.authInitialized()).toBe(true);
+    expect(customerApi.sessionStatus()).toBe('unauthenticated');
+
+    vi.spyOn(auth, 'signInWithPassword').mockResolvedValue({
+      data: {user, session},
+      error: null,
+    } as never);
+    await customerApi.login({
+      email: 'customer@example.com',
+      password: 'StrongPassword123',
+    });
+    expect(customerApi.sessionStatus()).toBe('authenticated');
+
+    vi.spyOn(auth, 'signOut').mockResolvedValue({error: null} as never);
+    await customerApi.logout();
+    expect(customerApi.sessionStatus()).toBe('unauthenticated');
+  });
+
+  it('ignores 23505 duplicate key on anon signup profile insert without calling select or update', async () => {
+    const supabase = (customerApi as unknown as {supabase: SupabaseClient}).supabase;
+    vi.spyOn(auth, 'signUp').mockResolvedValue({
+      data: {user, session: null},
+      error: null,
+    } as never);
+    const updateSpy = vi.fn();
+    const selectSpy = vi.fn();
+    vi.spyOn(supabase, 'from').mockReturnValue({
+      insert: vi.fn().mockResolvedValue({
+        data: null,
+        error: {code: '23505', message: 'duplicate key value violates unique constraint'},
+      }),
+      update: updateSpy,
+      select: selectSpy,
+    } as never);
+
+    const result = await customerApi.register({
+      email: 'customer@example.com',
+      password: 'StrongPassword123',
+      first_name: 'Ada',
+      last_name: 'Okafor',
+      display_name: 'adaobi',
+    });
+
+    expect(result.userId).toBe('customer-123');
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(selectSpy).not.toHaveBeenCalled();
+  });
+
+  it('reads and seeds public.profiles for authenticated users and updates without altering role', async () => {
+    const supabase = (customerApi as unknown as {supabase: SupabaseClient}).supabase;
+    vi.spyOn(auth, 'getSession').mockResolvedValue({
+      data: {session},
+      error: null,
+    } as never);
+
+    const insertedPayloads: Record<string, unknown>[] = [];
+    const updatedPayloads: Record<string, unknown>[] = [];
+
+    vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
+      expect(table).toBe('profiles');
+      return {
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({data: null, error: null}),
+          }),
+        }),
+        insert: (payload: Record<string, unknown>) => {
+          insertedPayloads.push(payload);
+          return {
+            select: () => ({
+              single: () => Promise.resolve({data: payload, error: null}),
+            }),
+          };
+        },
+        update: (patch: Record<string, unknown>) => {
+          updatedPayloads.push(patch);
+          return {
+            eq: (col: string, val: unknown) => {
+              expect(col).toBe('id');
+              expect(val).toBe('customer-123');
+              return {
+                select: () => ({
+                  maybeSingle: () =>
+                    Promise.resolve({
+                      data: {
+                        id: 'customer-123',
+                        email: 'customer@example.com',
+                        role: 'customer',
+                        is_active: true,
+                        ...patch,
+                      },
+                      error: null,
+                    }),
+                }),
+              };
+            },
+          };
+        },
+      } as never;
+    });
+
+    const seeded = await customerApi.getProfile();
+    expect(insertedPayloads).toHaveLength(1);
+    expect(insertedPayloads[0]).toMatchObject({
+      id: 'customer-123',
+      email: 'customer@example.com',
+      first_name: 'Ada',
+      last_name: 'Okafor',
+      display_name: 'adaobi',
+      phone: '+2348012345678',
+      role: 'customer',
+      is_active: true,
+    });
+    expect(seeded.display_name).toBe('adaobi');
+
+    const updated = await customerApi.updateProfile({
+      first_name: 'Adaeze',
+      display_name: '@adaeze',
+      profile_url: 'https://cdn.example.com/avatar.png',
+    });
+    expect(updatedPayloads).toHaveLength(1);
+    expect(updatedPayloads[0]).toEqual({
+      first_name: 'Adaeze',
+      display_name: 'adaeze',
+      profile_url: 'https://cdn.example.com/avatar.png',
+    });
+    expect(updatedPayloads[0]).not.toHaveProperty('role');
+    expect(updated.first_name).toBe('Adaeze');
+    expect(updated.profile_url).toBe('https://cdn.example.com/avatar.png');
+  });
+
+  it('removes redundant /location Edge Function methods in favor of Leaflet + Nominatim', () => {
+    const apiRecord = customerApi as unknown as Record<string, unknown>;
+    expect(apiRecord['searchLocations']).toBeUndefined();
+    expect(apiRecord['reverseGeocode']).toBeUndefined();
+    expect(apiRecord['getMapConfig']).toBeUndefined();
+    expect(apiRecord['callLocation']).toBeUndefined();
   });
 });

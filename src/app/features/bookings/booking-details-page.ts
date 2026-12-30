@@ -65,20 +65,47 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
                 >
                   <mat-icon class="!text-[20px] !w-5 !h-5">task_alt</mat-icon>
-                  <span>Confirm service completion</span>
+                  <span>Confirm delivery &amp; completion</span>
                 </a>
               }
 
-              @if (bk.status === 'completed' && !bk.reviewed) {
-                <a
-                  [routerLink]="['/bookings', bk.id, 'review']"
-                  class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center gap-2"
-                >
-                  <mat-icon class="!text-[20px] !w-5 !h-5">star</mat-icon>
-                  <span>Rate your experience</span>
-                </a>
+              @if (bk.status === 'completed') {
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                  <a
+                    [routerLink]="['/bookings', bk.id, 'complete']"
+                    class="flex-1 h-[48px] rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF] text-[#111113] text-[14px] font-semibold flex items-center justify-center gap-2"
+                  >
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">receipt_long</mat-icon>
+                    <span>Completed summary</span>
+                  </a>
+                  @if (!bk.reviewed && !existingReview()) {
+                    <a
+                      [routerLink]="['/bookings', bk.id, 'review']"
+                      class="flex-1 h-[48px] rounded-[12px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[14px] font-semibold flex items-center justify-center gap-2"
+                    >
+                      <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">star</mat-icon>
+                      <span>Rate your experience</span>
+                    </a>
+                  }
+                </div>
               }
             </section>
+
+            @if (existingReview(); as rev) {
+              <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[14px] font-bold text-[#111113]">Your review</p>
+                  <span class="inline-flex items-center gap-1 text-[13px] font-bold text-[#8A5E00] tabular-nums">
+                    <mat-icon class="!text-[16px] !w-4 !h-4 text-[#F5B800]">star</mat-icon>
+                    {{ rev.rating.toFixed(1) }}
+                  </span>
+                </div>
+                <p class="text-[13px] text-[#47474D] leading-relaxed">{{ rev.comment }}</p>
+                @if (rev.dateLabel) {
+                  <p class="text-[11px] text-[#5E5E64]">Submitted {{ rev.dateLabel }}</p>
+                }
+              </section>
+            }
 
             <!-- Provider Card + Call & In-App Chat -->
             <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-4 space-y-3">
@@ -110,22 +137,25 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 <mat-icon class="text-[#919198]">chevron_right</mat-icon>
               </a>
 
-              <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E6E6DF]">
+              <div class="grid gap-2.5 pt-2 border-t border-[#E6E6DF]" [class]="hasVerifiedPhone(prov.phone) ? 'grid-cols-2' : 'grid-cols-1'">
                 <a
-                  [routerLink]="['/bookings', bk.id, 'chat']"
+                  routerLink="/profile/support"
+                  [queryParams]="{bookingRef: bk.reference}"
                   class="h-[46px] rounded-[12px] bg-[#FEF6D8] hover:bg-[#FDE68A]/70 text-[#8A5E00] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">chat</mat-icon>
-                  <span>In-app chat</span>
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">support_agent</mat-icon>
+                  <span>Booking support</span>
                 </a>
-                <button
-                  type="button"
-                  (click)="showCallModal.set(true)"
-                  class="h-[46px] rounded-[12px] bg-white hover:bg-[#FAFAF7] border border-[#E4DFC8] text-[#111113] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
-                >
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">call</mat-icon>
-                  <span>Call provider</span>
-                </button>
+                @if (hasVerifiedPhone(prov.phone)) {
+                  <button
+                    type="button"
+                    (click)="showCallModal.set(true)"
+                    class="h-[46px] rounded-[12px] bg-white hover:bg-[#FAFAF7] border border-[#E4DFC8] text-[#111113] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#8A5E00]">call</mat-icon>
+                    <span>Call provider</span>
+                  </button>
+                }
               </div>
             </section>
 
@@ -151,12 +181,27 @@ import {VokkoHeader} from '../../shared/vokko-header';
                   <p class="text-[13px] text-[#5E5E64]">{{ bk.address.street }}, {{ bk.address.city }}</p>
                 </div>
               </div>
+              @if (bk.deliveryAddress; as retAddr) {
+                <div class="h-px bg-[#E6E6DF]"></div>
+                <div class="flex items-start gap-3">
+                  <mat-icon class="text-[#8A5E00] mt-0.5">home_pin</mat-icon>
+                  <div>
+                    <p class="text-[12px] font-semibold text-[#5E5E64]">Return delivery address</p>
+                    <p class="text-[15px] font-semibold text-[#111113]">
+                      {{ retAddr.label }} · {{ retAddr.area }}
+                    </p>
+                    <p class="text-[13px] text-[#5E5E64]">
+                      {{ retAddr.formattedAddress || (retAddr.street + ', ' + retAddr.city) }}
+                    </p>
+                  </div>
+                </div>
+              }
               @if (store.isLaundryCategory(bk.categoryId) || bk.pickupDeliveryIncluded) {
                 <div class="h-px bg-[#E6E6DF]"></div>
                 <div class="flex items-start gap-3">
                   <mat-icon class="text-[#8A5E00] mt-0.5">local_shipping</mat-icon>
                   <div class="flex-1">
-                    <p class="text-[12px] font-semibold text-[#5E5E64]">Pickup & delivery</p>
+                    <p class="text-[12px] font-semibold text-[#5E5E64]">Pickup &amp; return delivery</p>
                     <p class="text-[14px] font-semibold text-[#111113]">
                       {{
                         bk.pickupDeliveryIncluded
@@ -173,6 +218,32 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </div>
               }
             </section>
+
+            @if (itemRows().length > 0) {
+              <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
+                <h3 class="text-[16px] font-semibold text-[#111113]">Itemized services</h3>
+                <div class="space-y-2 text-[13px]">
+                  @for (item of itemRows(); track $index) {
+                    <div class="flex items-start justify-between gap-3 pt-2 first:pt-0 border-t first:border-t-0 border-[#E6E6DF]">
+                      <div>
+                        <p class="font-semibold text-[#111113]">
+                          {{ item.name }}
+                          <span class="text-[#5E5E64] font-normal">× {{ item.quantity }}</span>
+                        </p>
+                        @if (item.operation) {
+                          <p class="text-[12px] text-[#5E5E64] capitalize">{{ item.operation }}</p>
+                        }
+                      </div>
+                      @if (item.amountNgn !== null) {
+                        <span class="font-semibold text-[#111113] tabular-nums shrink-0">
+                          {{ store.formatNgn(item.amountNgn) }}
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+              </section>
+            }
 
             <!-- Separate Rider Tracking Entry -->
             @if (bk.pickupDeliveryIncluded && bk.status !== 'cancelled') {
@@ -219,18 +290,31 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </div>
 
                 @if (bk.pickupDeliveryIncluded || store.isLaundryCategory(bk.categoryId)) {
-                  <div class="flex justify-between">
-                    <span class="text-[#5E5E64]">Pickup fee</span>
-                    <span class="font-semibold text-[#111113] tabular-nums">
-                      {{ store.formatNgn(bk.pickupFee) }}
-                    </span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-[#5E5E64]">Delivery fee</span>
-                    <span class="font-semibold text-[#111113] tabular-nums">
-                      {{ store.formatNgn(bk.deliveryFee) }}
-                    </span>
-                  </div>
+                  @if (bk.pickupFeeKobo !== undefined || bk.returnFeeKobo !== undefined) {
+                    <div class="flex justify-between">
+                      <span class="text-[#5E5E64]">Pickup fee</span>
+                      <span class="font-semibold text-[#111113] tabular-nums">
+                        {{ store.formatNgn(bk.pickupFee) }}
+                      </span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-[#5E5E64]">Return delivery fee</span>
+                      <span class="font-semibold text-[#111113] tabular-nums">
+                        {{ store.formatNgn(bk.deliveryFee) }}
+                      </span>
+                    </div>
+                  } @else {
+                    <div class="flex justify-between">
+                      <span class="text-[#5E5E64]">Pickup &amp; delivery fee</span>
+                      <span class="font-semibold text-[#111113] tabular-nums">
+                        @if (bk.deliveryFeeKobo !== undefined && bk.deliveryFeeKobo > 0) {
+                          {{ store.formatNgn(Math.round(bk.deliveryFeeKobo / 100)) }}
+                        } @else {
+                          Pending quote
+                        }
+                      </span>
+                    </div>
+                  }
                 }
 
                 <div class="flex justify-between">
@@ -261,7 +345,15 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 </div>
               </div>
 
-              @if (bk.paymentStatus === 'pending' || bk.paymentStatus === 'failed') {
+              @if (unresolvedPaymentRef(); as pendingRef) {
+                <a
+                  [routerLink]="['/checkout', bk.id, 'result']"
+                  [queryParams]="{ref: pendingRef}"
+                  class="w-full h-[52px] rounded-[14px] bg-[#111113] hover:bg-black text-white text-[15px] font-semibold flex items-center justify-center mt-2"
+                >
+                  Verify pending payment status
+                </a>
+              } @else if (bk.paymentStatus === 'pending' || bk.paymentStatus === 'failed') {
                 <a
                   [routerLink]="['/checkout', bk.id]"
                   class="w-full h-[52px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center mt-2 tabular-nums"
@@ -305,10 +397,37 @@ import {VokkoHeader} from '../../shared/vokko-header';
             </section>
 
             @if (disputeSuccess()) {
-              <div class="p-3.5 rounded-[14px] bg-[#FEF9E2] text-[#16834A] text-[13px] flex items-center gap-2">
+              <div role="status" class="p-3.5 rounded-[14px] bg-[#FEF9E2] text-[#16834A] text-[13px] flex items-center gap-2">
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">check_circle</mat-icon>
                 <span>{{ disputeSuccess() }}</span>
               </div>
+            }
+
+            @if (bookingDisputes().length > 0) {
+              <section class="bg-white border border-[#E6E6DF] rounded-[16px] p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-[16px] font-semibold text-[#111113]">Submitted disputes</h3>
+                  <span class="text-[11px] font-semibold text-[#8A5E00]">Session history</span>
+                </div>
+                <div class="space-y-2.5">
+                  @for (disp of bookingDisputes(); track disp.id) {
+                    <div class="p-3 rounded-[12px] bg-[#FAFAF7] border border-[#E6E6DF] space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-bold text-[#111113] capitalize">
+                          {{ disp.reason.replaceAll('_', ' ') }}
+                        </span>
+                        <span class="text-[11px] font-semibold text-[#8A5E00]">
+                          {{ disp.statusLabel }}
+                        </span>
+                      </div>
+                      <p class="text-[13px] text-[#47474D]">{{ disp.description }}</p>
+                      <p class="text-[11px] text-[#5E5E64] tabular-nums">
+                        Dispute ID: {{ disp.id }} · {{ disp.submittedAt.slice(0, 10) }}
+                      </p>
+                    </div>
+                  }
+                </div>
+              </section>
             }
 
             <!-- Secondary actions -->
@@ -437,16 +556,32 @@ import {VokkoHeader} from '../../shared/vokko-header';
             </p>
             <div>
               <label for="dispute-reason" class="block text-[12px] font-semibold text-[#111113] mb-1">
-                Issue reason
+                Issue category
               </label>
-              <input
+              <select
                 id="dispute-reason"
-                type="text"
                 formControlName="reason"
-                placeholder="e.g. Service incomplete or damaged item"
                 class="w-full h-[46px] px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
-              />
+              >
+                @for (opt of disputeCategories; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
             </div>
+            @if (disputeForm.controls.reason.value === 'other') {
+              <div>
+                <label for="dispute-custom-reason" class="block text-[12px] font-semibold text-[#111113] mb-1">
+                  Specify reason
+                </label>
+                <input
+                  id="dispute-custom-reason"
+                  type="text"
+                  formControlName="customReason"
+                  placeholder="Briefly state the issue"
+                  class="w-full h-[46px] px-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
+                />
+              </div>
+            }
             <div>
               <label for="dispute-desc" class="block text-[12px] font-semibold text-[#111113] mb-1">
                 Description
@@ -455,12 +590,15 @@ import {VokkoHeader} from '../../shared/vokko-header';
                 id="dispute-desc"
                 rows="3"
                 formControlName="description"
-                placeholder="Describe what happened so support can help promptly."
+                placeholder="Describe what happened so support can review your booking."
                 class="w-full p-3 rounded-[12px] bg-[#FAFAF7] border border-[#DDDCD4] text-[13px] text-[#111113]"
               ></textarea>
+              <p class="text-[11px] text-[#5E5E64] mt-1">
+                File attachments are not supported on the dispute endpoint yet; include all relevant details above.
+              </p>
             </div>
             @if (disputeError()) {
-              <p class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-2.5">
+              <p role="alert" class="text-[12px] text-[#D64545] bg-[#FDECEC] rounded-[10px] p-2.5">
                 {{ disputeError() }}
               </p>
             }
@@ -504,15 +642,68 @@ export class BookingDetailsPage implements OnInit {
 
   readonly cancelReasonControl = new FormControl('Schedule changed', [Validators.required]);
 
+  readonly disputeCategories = [
+    {value: 'item_damaged', label: 'Damaged item'},
+    {value: 'missing_items', label: 'Missing items'},
+    {value: 'service_quality', label: 'Service quality issue'},
+    {value: 'late_delivery', label: 'Late or missed pickup / delivery'},
+    {value: 'billing_issue', label: 'Billing or charge discrepancy'},
+    {value: 'other', label: 'Other issue'},
+  ];
+
   readonly disputeForm = new FormGroup({
-    reason: new FormControl('', [Validators.required, Validators.minLength(3)]),
+    reason: new FormControl('item_damaged', [Validators.required]),
+    customReason: new FormControl(''),
     description: new FormControl('', [Validators.required, Validators.minLength(5)]),
   });
 
+  readonly Math = Math;
   readonly booking = computed(() => this.store.getBooking(this.bookingId()));
   readonly provider = computed(() => {
     const bk = this.booking();
     return bk ? this.store.getProvider(bk.providerId) : undefined;
+  });
+  readonly bookingDisputes = computed(() => {
+    const bk = this.booking();
+    const id = bk?.id ?? this.bookingId();
+    return this.store.disputes().filter((d) => d.bookingId === id);
+  });
+  readonly existingReview = computed(() => this.store.getReviewForBooking(this.booking()));
+  readonly itemRows = computed(() => {
+    const rows = this.booking()?.backendItems ?? [];
+    return rows.map((row) => {
+      const name = String(row['product_name'] ?? row['name'] ?? row['title'] ?? 'Service item');
+      const quantity = Number(row['quantity'] ?? 1) || 1;
+      const operation =
+        typeof row['service_operation'] === 'string'
+          ? row['service_operation'].replaceAll('_', ' ')
+          : typeof row['operation'] === 'string'
+            ? row['operation'].replaceAll('_', ' ')
+            : undefined;
+      const totalKobo =
+        typeof row['total_price_kobo'] === 'number'
+          ? row['total_price_kobo']
+          : typeof row['subtotal_kobo'] === 'number'
+            ? row['subtotal_kobo']
+            : typeof row['unit_price_kobo'] === 'number'
+              ? row['unit_price_kobo'] * quantity
+              : null;
+      return {
+        name,
+        quantity,
+        operation,
+        amountNgn: totalKobo !== null ? Math.round(totalKobo / 100) : null,
+      };
+    });
+  });
+  readonly unresolvedPaymentRef = computed(() => {
+    const bk = this.booking();
+    if (!bk || bk.paymentStatus === 'paid') return null;
+    const tracker = this.store.getPendingPaymentForBooking(bk.id);
+    if (tracker && (tracker.status === 'initiated' || tracker.status === 'pending')) {
+      return tracker.reference;
+    }
+    return null;
   });
 
   constructor() {
@@ -521,6 +712,7 @@ export class BookingDetailsPage implements OnInit {
       this.bookingId.set(id);
       if (id) {
         void this.store.refreshBookingFromBackend(id);
+        void this.store.refreshReviewsFromBackend();
       }
     });
   }
@@ -529,6 +721,7 @@ export class BookingDetailsPage implements OnInit {
     const id = this.bookingId();
     if (id) {
       void this.store.refreshBookingFromBackend(id);
+      void this.store.refreshReviewsFromBackend();
     }
   }
 
@@ -553,32 +746,52 @@ export class BookingDetailsPage implements OnInit {
     }
   }
 
+  hasVerifiedPhone(phone: string | undefined): boolean {
+    return Boolean(phone && phone.trim() && phone.trim() !== '+234 800 000 0000');
+  }
+
   openDisputeModal(): void {
     this.disputeError.set(null);
+    this.disputeForm.patchValue({reason: 'item_damaged', customReason: '', description: ''});
     this.showDisputeModal.set(true);
   }
 
   async submitDispute(): Promise<void> {
+    if (this.submittingDispute()) return;
     this.disputeError.set(null);
     if (this.disputeForm.invalid) {
       this.disputeForm.markAllAsTouched();
+      this.disputeError.set('Select a category and enter a clear description (min. 5 characters).');
       return;
     }
     const raw = this.disputeForm.getRawValue();
+    const resolvedReason =
+      raw.reason === 'other'
+        ? (raw.customReason ?? '').trim() || 'other'
+        : (raw.reason ?? 'item_damaged').trim();
+    if (raw.reason === 'other' && !(raw.customReason ?? '').trim()) {
+      this.disputeError.set('Please specify your reason when choosing Other.');
+      return;
+    }
+
     this.submittingDispute.set(true);
     try {
       const res = await this.store.openDisputeWithCustomerApi(
         this.bookingId(),
-        (raw.reason ?? '').trim(),
+        resolvedReason,
         (raw.description ?? '').trim(),
       );
       if (!res.ok) {
         this.disputeError.set(res.error ?? 'Unable to open dispute.');
         return;
       }
-      this.disputeForm.reset();
+      this.disputeForm.reset({reason: 'item_damaged', customReason: '', description: ''});
       this.showDisputeModal.set(false);
-      this.disputeSuccess.set('Dispute submitted to blimi support for review.');
+      this.disputeSuccess.set(
+        res.dispute
+          ? `Dispute ${res.dispute.id} submitted for review.`
+          : 'Dispute submitted for review.',
+      );
     } finally {
       this.submittingDispute.set(false);
     }

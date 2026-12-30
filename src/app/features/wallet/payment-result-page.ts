@@ -7,7 +7,14 @@ import {
 } from '../../core/customer-api.models';
 import {VokkoStore} from '../../core/vokko-store';
 
-type ResultStatus = 'verifying' | 'success' | 'pending' | 'failed' | 'refunded' | 'error';
+type ResultStatus =
+  | 'verifying'
+  | 'success'
+  | 'pending'
+  | 'failed'
+  | 'cancelled'
+  | 'refunded'
+  | 'error';
 
 @Component({
   selector: 'app-payment-result-page',
@@ -48,7 +55,19 @@ type ResultStatus = 'verifying' | 'success' | 'pending' | 'failed' | 'refunded' 
               </div>
               <h1 class="text-[24px] font-bold text-[#111113]">Payment pending</h1>
               <p class="text-[14px] text-[#5E5E64]">
-                Your payment has not been confirmed yet. Tap verify again in a moment.
+                Kora Pay settlement is still processing or awaiting webhook confirmation. Tap verify again in a moment instead of starting a new payment.
+              </p>
+            </div>
+          }
+
+          @case ('cancelled') {
+            <div class="flex flex-col items-center text-center space-y-3">
+              <div class="w-16 h-16 rounded-full bg-[#FFF5DF] text-[#8A5E00] flex items-center justify-center">
+                <mat-icon class="!text-[36px] !w-9 !h-9">cancel</mat-icon>
+              </div>
+              <h1 class="text-[24px] font-bold text-[#111113]">Checkout cancelled</h1>
+              <p class="text-[14px] text-[#5E5E64]">
+                The payment was cancelled before completion. No charge was confirmed by the server.
               </p>
             </div>
           }
@@ -72,7 +91,7 @@ type ResultStatus = 'verifying' | 'success' | 'pending' | 'failed' | 'refunded' 
               </div>
               <h1 class="text-[24px] font-bold text-[#111113]">Payment unsuccessful</h1>
               <p class="text-[14px] text-[#5E5E64]">
-                The server reported this payment as failed or cancelled. No funds were captured.
+                The server confirmed this payment did not succeed. No funds were captured.
               </p>
             </div>
           }
@@ -119,24 +138,25 @@ type ResultStatus = 'verifying' | 'success' | 'pending' | 'failed' | 'refunded' 
           @if (resultState() === 'pending' || resultState() === 'error') {
             <button
               type="button"
+              [disabled]="verifyingInFlight()"
               (click)="verify()"
-              class="w-full h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold"
+              class="w-full h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] disabled:opacity-60 text-black text-[15px] font-semibold"
             >
               Verify again
             </button>
           }
 
-          @if (resultState() === 'failed') {
+          @if (resultState() === 'failed' || resultState() === 'cancelled') {
             <a
               [routerLink]="['/checkout', bookingId()]"
               class="w-full h-[50px] rounded-[14px] bg-[#F5B800] hover:bg-[#E0A800] text-black text-[15px] font-semibold flex items-center justify-center"
             >
-              Retry payment
+              Try payment again
             </a>
           }
 
           <a
-            [routerLink]="['/bookings', bookingId()]"
+            [routerLink]="bookingId() ? ['/bookings', bookingId()] : ['/bookings']"
             class="w-full h-[48px] rounded-[14px] bg-[#111113] text-white text-[14px] font-semibold flex items-center justify-center"
           >
             View booking
@@ -151,11 +171,8 @@ export class PaymentResultPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly bookingId = signal(this.route.snapshot.paramMap.get('bookingId') ?? '');
-  readonly txnRef = signal(
-    this.route.snapshot.queryParamMap.get('reference') ??
-      this.route.snapshot.queryParamMap.get('ref') ??
-      '',
-  );
+  readonly txnRef = signal(this.resolveInitialRef());
+  readonly verifyingInFlight = signal(false);
 
   readonly resultState = signal<ResultStatus>('verifying');
   readonly paymentState = signal<CustomerPaymentState | null>(null);
@@ -171,50 +188,82 @@ export class PaymentResultPage implements OnInit {
     return 'Pending';
   });
 
+  private resolveInitialRef(): string {
+    const qp = this.route.snapshot.queryParamMap;
+    const fromUrl =
+      qp.get('reference') ??
+      qp.get('ref') ??
+      qp.get('trxref') ??
+      qp.get('payment_reference') ??
+      '';
+    if (fromUrl.trim()) return fromUrl.trim();
+    const bId = this.route.snapshot.paramMap.get('bookingId') ?? '';
+    return this.store.getPendingPaymentForBooking(bId)?.reference ?? '';
+  }
+
   ngOnInit(): void {
     void this.verify();
   }
 
   async verify(): Promise<void> {
+    if (this.verifyingInFlight()) return;
     const ref = this.txnRef().trim();
+    const cancelledParam = this.route.snapshot.queryParamMap.get('cancelled');
+
     if (!ref) {
+      if (cancelledParam === '1' || cancelledParam === 'true') {
+        this.resultState.set('cancelled');
+        return;
+      }
       this.resultState.set('error');
-      this.errorMessage.set('No payment reference was provided in the callback URL.');
+      this.errorMessage.set(
+        'No payment reference was found. Open your booking or transaction history to check payment status.',
+      );
       return;
     }
 
+    this.verifyingInFlight.set(true);
     this.resultState.set('verifying');
     this.errorMessage.set(null);
-    const res = await this.store.verifyPaymentReference(ref);
-    if (!res.ok || !res.data) {
-      this.resultState.set('error');
-      this.errorMessage.set(res.error ?? 'Verification failed.');
-      return;
-    }
-
-    const d = res.data;
-    const pState = (d.paymentState ?? d.payment?.payment_state ?? null) as CustomerPaymentState | null;
-    const sState = (d.settlementState ?? d.payment?.settlement_state ?? null) as CustomerSettlementState | null;
-    this.paymentState.set(pState);
-    this.settlementState.set(sState);
-
-    if (pState === 'payment_successful' || d.alreadyVerified === true || d.verified === true) {
-      this.resultState.set('success');
-      if (this.bookingId()) {
-        this.store.clearIdempotencyKey(`booking-pay-${this.bookingId()}`);
-        void this.store.refreshBookingFromBackend(this.bookingId());
+    try {
+      const res = await this.store.verifyPaymentReference(ref, this.bookingId());
+      if (!res.ok || !res.data) {
+        this.resultState.set('error');
+        this.errorMessage.set(res.error ?? 'Verification failed.');
+        return;
       }
-      void this.store.syncWalletFromBackend();
-      return;
+
+      const d = res.data;
+      const pState = (d.paymentState ?? d.payment?.payment_state ?? null) as CustomerPaymentState | null;
+      const sState = (d.settlementState ?? d.payment?.settlement_state ?? null) as CustomerSettlementState | null;
+      const rawStatus = String(d.status ?? d.payment?.status ?? '').toLowerCase();
+      this.paymentState.set(pState);
+      this.settlementState.set(sState);
+
+      if (pState === 'payment_successful' || d.alreadyVerified === true || d.verified === true) {
+        this.resultState.set('success');
+        void this.store.syncWalletFromBackend();
+        return;
+      }
+      if (pState === 'refunded' || pState === 'partially_refunded') {
+        this.resultState.set('refunded');
+        return;
+      }
+      if (rawStatus === 'cancelled' || rawStatus === 'canceled') {
+        this.resultState.set('cancelled');
+        return;
+      }
+      if (pState === 'payment_failed' || rawStatus === 'failed') {
+        this.resultState.set('failed');
+        return;
+      }
+      if (cancelledParam === '1' || cancelledParam === 'true') {
+        this.resultState.set('cancelled');
+        return;
+      }
+      this.resultState.set('pending');
+    } finally {
+      this.verifyingInFlight.set(false);
     }
-    if (pState === 'refunded' || pState === 'partially_refunded') {
-      this.resultState.set('refunded');
-      return;
-    }
-    if (pState === 'payment_failed' || d.status === 'failed') {
-      this.resultState.set('failed');
-      return;
-    }
-    this.resultState.set('pending');
   }
 }

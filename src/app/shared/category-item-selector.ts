@@ -241,12 +241,8 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                           </span>
                         }
                       </div>
-                      <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums truncate">
-                        @if (svc.startingPrice && svc.startingPrice > 0) {
-                          From {{ formatNgn(svc.startingPrice) }}{{ svc.unitLabel ? ' / ' + svc.unitLabel : '' }}
-                        } @else {
-                          {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Provider sets unit price
-                        }
+                      <p class="text-[12px] text-[#5E5E64] mt-0.5 truncate">
+                        {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Priced by matched provider
                       </p>
                     </div>
                   </div>
@@ -388,6 +384,23 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                         {{ formatOperation(op) }}
                       </button>
                     }
+                  </div>
+                }
+
+                @if (totalQty > 0) {
+                  <div class="px-3.5 pb-3 pt-2 border-t border-[#E6E6DF]/70">
+                    <label [attr.for]="'search-notes-' + svc.id" class="block text-[11px] font-semibold text-[#5E5E64] mb-1">
+                      Care instructions (optional)
+                    </label>
+                    <input
+                      [id]="'search-notes-' + svc.id"
+                      type="text"
+                      maxlength="300"
+                      [value]="selected?.notes ?? ''"
+                      (input)="onNotesInput(svc, $event)"
+                      placeholder="e.g. Gentle wash, starch collar"
+                      class="w-full h-9 px-3 rounded-[9px] bg-[#FAFAF7] border border-[#E6E6DF] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[12px] text-[#111113]"
+                    />
                   </div>
                 }
               </article>
@@ -513,12 +526,8 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                           </span>
                         }
                       </div>
-                      <p class="text-[12px] text-[#5E5E64] mt-0.5 tabular-nums truncate">
-                        @if (svc.startingPrice && svc.startingPrice > 0) {
-                          From {{ formatNgn(svc.startingPrice) }}{{ svc.unitLabel ? ' / ' + svc.unitLabel : '' }}
-                        } @else {
-                          {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Provider sets unit price
-                        }
+                      <p class="text-[12px] text-[#5E5E64] mt-0.5 truncate">
+                        {{ svc.unitLabel ? 'Per ' + svc.unitLabel + ' · ' : '' }}Priced by matched provider
                       </p>
                     </div>
                   </div>
@@ -662,6 +671,23 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                     }
                   </div>
                 }
+
+                @if (totalQty > 0) {
+                  <div class="px-3.5 pb-3 pt-2 border-t border-[#E6E6DF]/70">
+                    <label [attr.for]="'direct-notes-' + svc.id" class="block text-[11px] font-semibold text-[#5E5E64] mb-1">
+                      Care instructions (optional)
+                    </label>
+                    <input
+                      [id]="'direct-notes-' + svc.id"
+                      type="text"
+                      maxlength="300"
+                      [value]="selected?.notes ?? ''"
+                      (input)="onNotesInput(svc, $event)"
+                      placeholder="e.g. Gentle wash, starch collar"
+                      class="w-full h-9 px-3 rounded-[9px] bg-[#FAFAF7] border border-[#E6E6DF] focus:bg-white focus:border-[#F5B800] focus:outline-none text-[12px] text-[#111113]"
+                    />
+                  </div>
+                }
               </article>
             }
           </div>
@@ -743,13 +769,13 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                                 }
                               </p>
                             }
+                            @if (line.item.notes?.trim()) {
+                              <p class="text-[11px] text-[#5E5E64] mt-0.5 italic truncate">
+                                Note: {{ line.item.notes }}
+                              </p>
+                            }
                           </div>
                           <div class="flex items-center gap-2 shrink-0">
-                            @if (line.estimatedLineTotal !== null) {
-                              <span class="text-[12px] font-bold text-[#111113] tabular-nums">
-                                ~{{ formatNgn(line.estimatedLineTotal) }}
-                              </span>
-                            }
                             <button
                               type="button"
                               (click)="onRemoveSummaryLine(line)"
@@ -789,13 +815,13 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
                           }
                         </p>
                       }
+                      @if (line.item.notes?.trim()) {
+                        <p class="text-[11px] text-[#5E5E64] mt-0.5 italic truncate">
+                          Note: {{ line.item.notes }}
+                        </p>
+                      }
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                      @if (line.estimatedLineTotal !== null) {
-                        <span class="text-[12px] font-bold text-[#111113] tabular-nums">
-                          ~{{ formatNgn(line.estimatedLineTotal) }}
-                        </span>
-                      }
                       <button
                         type="button"
                         (click)="onRemoveSummaryLine(line)"
@@ -811,23 +837,11 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
             }
 
             <div class="pt-2.5 border-t border-[#E6E6DF] flex items-center justify-between gap-2 text-[13px]">
-              <span class="font-semibold text-[#5E5E64]">
-                @if (summary().estimatedSubtotal !== null) {
-                  Estimated subtotal
-                } @else {
-                  Final total
-                }
-              </span>
-              <span class="font-extrabold text-[#111113] tabular-nums">
-                @if (summary().estimatedSubtotal !== null) {
-                  From {{ formatNgn(summary().estimatedSubtotal!) }}
-                } @else {
-                  Calculated by provider
-                }
-              </span>
+              <span class="font-semibold text-[#5E5E64]">Pricing</span>
+              <span class="font-bold text-[#111113]">Calculated after matching</span>
             </div>
             <p class="text-[11px] text-[#5E5E64]">
-              Providers calculate exact order totals using their unit rates for your selected items.
+              Matched providers return verified item prices and platform fees before checkout. Your cart draft is saved on this device.
             </p>
           }
 
@@ -854,8 +868,13 @@ import {SubcategoryProductsModal} from './subcategory-products-modal';
           (itemQuantityChange)="onItemQtyChange($event.service, $event.quantity)"
           (variationQuantityChange)="onVariationQtyChange($event.service, $event.optionId, $event.quantity)"
           (operationChange)="operationChange.emit($event)"
+          (notesChange)="notesChange.emit($event)"
           (removeItem)="onRemoveService($event)"
         />
+      }
+
+      @if (cartFeedback()) {
+        <p role="status" aria-live="polite" class="sr-only">{{ cartFeedback() }}</p>
       }
     </div>
   `,
@@ -873,6 +892,7 @@ export class CategoryItemSelector implements OnInit {
   readonly usingCache = input<boolean>(false);
   readonly isOffline = input<boolean>(false);
   readonly preselectedServiceId = input<string | undefined>(undefined);
+  readonly initialSubcategoryId = input<string | undefined>(undefined);
   readonly searchProducts = input<((query: string) => Promise<ServiceItem[]>) | undefined>(
     undefined,
   );
@@ -889,6 +909,7 @@ export class CategoryItemSelector implements OnInit {
     quantity: number;
   }>();
   readonly operationChange = output<{service: ServiceItem; operation: ServiceOperation}>();
+  readonly notesChange = output<{service: ServiceItem; notes: string}>();
   readonly removeItem = output<string>();
   readonly removeEntry = output<{
     serviceId: string;
@@ -907,9 +928,11 @@ export class CategoryItemSelector implements OnInit {
   readonly activeSubcategoryId = signal<string | null>(null);
   readonly failedSubcategoryImages = signal<Record<string, boolean>>({});
   readonly failedProductImages = signal<Record<string, boolean>>({});
+  readonly cartFeedback = signal<string | null>(null);
 
   private readonly expandedOverride = signal<Record<string, boolean>>({});
   private remoteSearchSeq = 0;
+  private feedbackTimer?: ReturnType<typeof setTimeout>;
 
   readonly isSearching = computed(() => this.liveQuery().trim().length > 0);
 
@@ -1038,6 +1061,10 @@ export class CategoryItemSelector implements OnInit {
   });
 
   ngOnInit(): void {
+    const initialSub = this.initialSubcategoryId();
+    if (initialSub) {
+      this.activeSubcategoryId.set(initialSub);
+    }
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((val) => {
@@ -1125,10 +1152,23 @@ export class CategoryItemSelector implements OnInit {
 
   onItemQtyChange(service: ServiceItem, quantity: number): void {
     this.itemQuantityChange.emit({service, quantity});
+    this.announceFeedback(quantity > 0 ? `Updated ${service.name} to ${quantity}` : `Removed ${service.name}`);
   }
 
   onVariationQtyChange(service: ServiceItem, optionId: string, quantity: number): void {
     this.variationQuantityChange.emit({service, optionId, quantity});
+    this.announceFeedback(`Updated ${service.name} selection`);
+  }
+
+  onNotesInput(service: ServiceItem, event: Event): void {
+    const notes = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.notesChange.emit({service, notes});
+  }
+
+  private announceFeedback(message: string): void {
+    this.cartFeedback.set(message);
+    if (this.feedbackTimer) clearTimeout(this.feedbackTimer);
+    this.feedbackTimer = setTimeout(() => this.cartFeedback.set(null), 2000);
   }
 
   onRemoveService(serviceId: string): void {
@@ -1142,6 +1182,7 @@ export class CategoryItemSelector implements OnInit {
     } else {
       this.removeItem.emit(serviceId);
     }
+    this.announceFeedback('Item removed from selection');
   }
 
   onRemoveSummaryLine(line: OrderSummaryLineItem): void {
@@ -1154,6 +1195,7 @@ export class CategoryItemSelector implements OnInit {
     } else {
       this.removeItem.emit(line.item.serviceId);
     }
+    this.announceFeedback(`Removed ${line.item.productName}`);
   }
 
   lineKey(line: OrderSummaryLineItem): string {
@@ -1162,9 +1204,5 @@ export class CategoryItemSelector implements OnInit {
 
   formatOperation(op: ServiceOperation): string {
     return formatServiceOperationLabel(op);
-  }
-
-  formatNgn(amount: number): string {
-    return `₦${Math.round(amount).toLocaleString('en-NG')}`;
   }
 }
