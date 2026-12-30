@@ -4,7 +4,7 @@ export const environment: {
   readonly supabaseUrl: string;
   readonly supabasePublishableKey: string;
 } = {
-  vokkoApiBaseUrl: 'https://vokko-api-staging.onrender.com',
+  vokkoApiBaseUrl: 'https://fkgnsdevzelldfnphelr.supabase.co/functions/v1',
   supabaseUrl: 'https://fkgnsdevzelldfnphelr.supabase.co',
   supabasePublishableKey: 'sb_publishable_VpOAsqx9htFhWi1iC6k1pg_emfv5ioY',
 };

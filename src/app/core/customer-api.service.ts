@@ -479,15 +479,7 @@ export class CustomerApiService {
   }
 
   private effectiveApiBaseUrl(): string {
-    const rawApi = (this.env.vokkoApiBaseUrl ?? '').trim().replace(/\/+$/, '');
-    const rawSupabase = (this.env.supabaseUrl ?? '').trim().replace(/\/+$/, '');
-    // The client calls Supabase Edge Function action routes (/foundation, /marketplace, /orders, /payments).
-    // If the runtime environment still injects the legacy Render host while supabaseUrl is configured,
-    // route directly to Supabase Edge Functions instead of hitting the Render HTML page.
-    if (rawSupabase && (!rawApi || /vokko-api-staging\.onrender\.com/i.test(rawApi))) {
-      return `${rawSupabase}/functions/v1`;
-    }
-    return rawApi;
+    return (this.env.vokkoApiBaseUrl ?? '').trim().replace(/\/+$/, '');
   }
 
   private async request<T>(

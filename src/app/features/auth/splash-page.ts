@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import {Router} from '@angular/router';
-import {animate} from 'motion';
 import {VokkoStore} from '../../core/vokko-store';
 
 @Component({
@@ -116,33 +115,60 @@ export class SplashPage implements OnDestroy {
       const durationSec = Math.max(1.2, this.durationMs() / 1000);
 
       if (!reducedMotion) {
-        if (headerEl) {
-          animate(
-            headerEl,
-            {opacity: [0, 1], y: [12, 0], scale: [0.94, 1]},
-            {duration: 0.45, ease: [0.22, 1, 0.36, 1]},
+        const springEase = 'cubic-bezier(0.22, 1, 0.36, 1)';
+        if (headerEl && typeof headerEl.animate === 'function') {
+          headerEl.animate(
+            [
+              {opacity: 0, transform: 'translateY(12px) scale(0.94)'},
+              {opacity: 1, transform: 'translateY(0) scale(1)'},
+            ],
+            {duration: 450, easing: springEase, fill: 'both'},
           );
         }
         if (tagline) {
-          animate(
-            tagline,
-            {opacity: [0, 1], y: [16, -5, 0], scale: [0.76, 1.09, 1]},
-            {delay: 0.35, duration: 0.52, ease: [0.22, 1, 0.36, 1]},
-          );
+          if (typeof tagline.animate === 'function') {
+            tagline.animate(
+              [
+                {opacity: 0, transform: 'translateY(16px) scale(0.76)'},
+                {opacity: 1, transform: 'translateY(-5px) scale(1.09)'},
+                {opacity: 1, transform: 'translateY(0) scale(1)'},
+              ],
+              {delay: 350, duration: 520, easing: springEase, fill: 'both'},
+            );
+          } else {
+            tagline.style.opacity = '1';
+          }
         }
         if (loader) {
-          animate(
-            loader,
-            {opacity: [0, 1], y: [8, 0]},
-            {delay: 0.55, duration: 0.38, ease: 'easeOut'},
-          );
+          if (typeof loader.animate === 'function') {
+            loader.animate(
+              [
+                {opacity: 0, transform: 'translateY(8px)'},
+                {opacity: 1, transform: 'translateY(0)'},
+              ],
+              {delay: 550, duration: 380, easing: 'ease-out', fill: 'both'},
+            );
+          } else {
+            loader.style.opacity = '1';
+          }
         }
         if (fillEl) {
-          animate(
-            fillEl,
-            {scaleX: [0.06, 1]},
-            {delay: 0.25, duration: Math.max(0.8, durationSec - 0.35), ease: 'easeInOut'},
-          );
+          if (typeof fillEl.animate === 'function') {
+            fillEl.animate(
+              [
+                {transform: 'scaleX(0.06)'},
+                {transform: 'scaleX(1)'},
+              ],
+              {
+                delay: 250,
+                duration: Math.max(800, (durationSec - 0.35) * 1000),
+                easing: 'ease-in-out',
+                fill: 'both',
+              },
+            );
+          } else {
+            fillEl.style.transform = 'scaleX(1)';
+          }
         }
       } else if (fillEl) {
         fillEl.style.transform = 'scaleX(1)';

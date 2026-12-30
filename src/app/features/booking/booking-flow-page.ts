@@ -11,7 +11,6 @@ import {
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
-import {animate} from 'motion';
 import {computeSelectedItemQuantity, OrderSummaryLineItem} from '../../core/catalogue-variations';
 import {ServiceOperation} from '../../core/customer-api.models';
 import {BookingMode, LaundryGenderGroup, ServiceItem} from '../../core/models';
@@ -1426,11 +1425,15 @@ export class BookingFlowPage implements OnInit {
     if (!root) return;
     const card = root.querySelector<HTMLElement>(`[data-step-card="${step}"]`);
     if (!card) return;
-    animate(
-      card,
-      {opacity: [0.55, 1], y: [14, 0], scale: [0.985, 1]},
-      {duration: 0.34, ease: [0.22, 1, 0.36, 1]},
-    );
+    if (typeof card.animate === 'function') {
+      card.animate(
+        [
+          {opacity: 0.55, transform: 'translateY(14px) scale(0.985)'},
+          {opacity: 1, transform: 'translateY(0) scale(1)'},
+        ],
+        {duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'},
+      );
+    }
     card.scrollIntoView?.({behavior: 'smooth', block: 'nearest'});
   }
 

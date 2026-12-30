@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {NavigationEnd, Router, RouterOutlet} from '@angular/router';
-import {animate, stagger} from 'motion';
 import {filter} from 'rxjs';
 import {VokkoStore} from './core/vokko-store';
 import {SplashComponent} from './shared/splash';
@@ -69,26 +68,31 @@ export class App {
     const host = this.routeStage()?.nativeElement;
     if (!host) return;
 
+    const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
     const pageRoot = host.querySelector<HTMLElement>(':scope > *:not(router-outlet)');
-    if (pageRoot) {
-      animate(
-        pageRoot,
-        {opacity: [0, 1], y: [10, 0]},
-        {duration: 0.3, ease: [0.22, 1, 0.36, 1]},
+    if (pageRoot && typeof pageRoot.animate === 'function') {
+      pageRoot.animate(
+        [
+          {opacity: 0, transform: 'translateY(10px)'},
+          {opacity: 1, transform: 'translateY(0)'},
+        ],
+        {duration: 300, easing},
       );
     }
 
     const sections = host.querySelectorAll<HTMLElement>('main > section, main > article');
     if (sections.length > 0 && sections.length <= 12) {
-      animate(
-        sections,
-        {opacity: [0, 1], y: [12, 0]},
-        {
-          delay: stagger(0.032),
-          duration: 0.34,
-          ease: [0.22, 1, 0.36, 1],
-        },
-      );
+      sections.forEach((section, index) => {
+        if (typeof section.animate !== 'function') return;
+        section.animate(
+          [
+            {opacity: 0, transform: 'translateY(12px)'},
+            {opacity: 1, transform: 'translateY(0)'},
+          ],
+          {duration: 340, delay: index * 32, easing, fill: 'both'},
+        );
+      });
     }
   }
 }

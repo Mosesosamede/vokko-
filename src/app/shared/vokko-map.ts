@@ -334,9 +334,21 @@ export class VokkoMap implements OnDestroy {
     }
   }
 
+  private ensureLeafletStyles(): void {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('vokko-leaflet-css')) return;
+    const link = document.createElement('link');
+    link.id = 'vokko-leaflet-css';
+    link.rel = 'stylesheet';
+    link.href = '/leaflet.css';
+    document.head.appendChild(link);
+  }
+
   private initMap(): void {
     const el = this.mapHost().nativeElement;
     if (!el || this.map) return;
+
+    this.ensureLeafletStyles();
 
     const center = this.resolvedCenter();
     const map = L.map(el, {

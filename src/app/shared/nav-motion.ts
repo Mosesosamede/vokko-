@@ -1,5 +1,4 @@
 import {Injectable} from '@angular/core';
-import {animate} from 'motion';
 
 export type NavTabKey =
   | 'home'
@@ -37,74 +36,121 @@ export class NavMotion {
     const indicator = anchor.querySelector<HTMLElement>('.ig-indicator');
 
     if (ripple) {
-      animate(
+      this.runWebAnim(
         ripple,
-        {scale: [0.6, 1.55], opacity: [0.55, 0]},
-        {duration: 0.44, ease: 'easeOut'},
+        [
+          {transform: 'scale(0.6)', opacity: 0.55},
+          {transform: 'scale(1.55)', opacity: 0},
+        ],
+        440,
       );
     }
 
     if (indicator) {
-      animate(
+      this.runWebAnim(
         indicator,
-        {scaleX: [0.2, 1.18, 1], opacity: [0.4, 1]},
-        {duration: 0.36, ease: 'easeOut'},
+        [
+          {transform: 'scaleX(0.2)', opacity: 0.4},
+          {transform: 'scaleX(1.18)', opacity: 0.78},
+          {transform: 'scaleX(1)', opacity: 1},
+        ],
+        360,
       );
     }
 
     if (iconWrap) {
       switch (tab) {
         case 'home':
-          animate(
+          this.runWebAnim(
             iconWrap,
-            {scale: [0.78, 1.26, 0.93, 1], y: [2, -4, 1, 0]},
-            {duration: 0.46, ease: 'easeOut'},
+            [
+              {transform: 'translateY(2px) scale(0.78)'},
+              {transform: 'translateY(-4px) scale(1.26)'},
+              {transform: 'translateY(1px) scale(0.93)'},
+              {transform: 'translateY(0) scale(1)'},
+            ],
+            460,
           );
           break;
         case 'services':
-          animate(
+          this.runWebAnim(
             iconWrap,
-            {scale: [0.78, 1.22, 0.95, 1]},
-            {duration: 0.44, ease: 'easeOut'},
+            [
+              {transform: 'scale(0.78)'},
+              {transform: 'scale(1.22)'},
+              {transform: 'scale(0.95)'},
+              {transform: 'scale(1)'},
+            ],
+            440,
           );
           break;
         case 'bookings':
-          animate(
+          this.runWebAnim(
             iconWrap,
-            {scale: [0.78, 1.24, 0.94, 1], rotate: [0, -10, 5, 0]},
-            {duration: 0.46, ease: 'easeOut'},
+            [
+              {transform: 'scale(0.78) rotate(0deg)'},
+              {transform: 'scale(1.24) rotate(-10deg)'},
+              {transform: 'scale(0.94) rotate(5deg)'},
+              {transform: 'scale(1) rotate(0deg)'},
+            ],
+            460,
           );
           break;
         case 'notifications':
         case 'activity':
-          animate(
+          this.runWebAnim(
             iconWrap,
-            {scale: [0.8, 1.3, 0.94, 1.14, 1]},
-            {duration: 0.5, ease: 'easeOut'},
+            [
+              {transform: 'scale(0.8)'},
+              {transform: 'scale(1.3)'},
+              {transform: 'scale(0.94)'},
+              {transform: 'scale(1.14)'},
+              {transform: 'scale(1)'},
+            ],
+            500,
           );
           if (badge) {
-            animate(
+            this.runWebAnim(
               badge,
-              {scale: [0.8, 1.38, 1], y: [0, -3, 0]},
-              {duration: 0.44, ease: 'easeOut'},
+              [
+                {transform: 'translateY(0) scale(0.8)'},
+                {transform: 'translateY(-3px) scale(1.38)'},
+                {transform: 'translateY(0) scale(1)'},
+              ],
+              440,
             );
           }
           break;
         case 'wallet':
-          animate(
+          this.runWebAnim(
             iconWrap,
-            {scale: [0.78, 1.24, 0.94, 1], rotate: [0, 8, -4, 0]},
-            {duration: 0.46, ease: 'easeOut'},
+            [
+              {transform: 'scale(0.78) rotate(0deg)'},
+              {transform: 'scale(1.24) rotate(8deg)'},
+              {transform: 'scale(0.94) rotate(-4deg)'},
+              {transform: 'scale(1) rotate(0deg)'},
+            ],
+            460,
           );
           break;
         case 'profile':
-          animate(
+          this.runWebAnim(
             iconWrap,
-            {scale: [0.8, 1.26, 0.94, 1]},
-            {duration: 0.46, ease: 'easeOut'},
+            [
+              {transform: 'scale(0.8)'},
+              {transform: 'scale(1.26)'},
+              {transform: 'scale(0.94)'},
+              {transform: 'scale(1)'},
+            ],
+            460,
           );
           break;
       }
     }
+  }
+
+  private runWebAnim(el: HTMLElement, keyframes: Keyframe[], duration: number): void {
+    if (typeof el.animate !== 'function') return;
+    el.animate(keyframes, {duration, easing: 'ease-out'});
   }
 }

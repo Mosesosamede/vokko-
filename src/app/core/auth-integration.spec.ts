@@ -201,23 +201,23 @@ describe('Supabase customer authentication', () => {
     );
   });
 
-  it('routes Edge Function requests to supabaseUrl/functions/v1 when vokkoApiBaseUrl is the legacy Render host', () => {
-    const legacyApi = (customerApi as unknown as {
+  it('uses the configured vokkoApiBaseUrl directly without rewriting hosts', () => {
+    const apiInternal = customerApi as unknown as {
       env: {vokkoApiBaseUrl: string; supabaseUrl: string; supabasePublishableKey: string};
       effectiveApiBaseUrl: () => string;
       buildHeaders: (withAuth: boolean) => {get: (name: string) => string | null};
-    });
-    const orig = legacyApi.env.vokkoApiBaseUrl;
+    };
+    const orig = apiInternal.env.vokkoApiBaseUrl;
     try {
-      (legacyApi as unknown as {env: {vokkoApiBaseUrl: string}}).env = {
-        ...legacyApi.env,
-        vokkoApiBaseUrl: 'https://vokko-api-staging.onrender.com',
+      apiInternal.env = {
+        ...apiInternal.env,
+        vokkoApiBaseUrl: 'https://example.supabase.co/functions/v1/',
       };
-      expect(legacyApi.effectiveApiBaseUrl()).toBe('https://example.supabase.co/functions/v1');
-      expect(legacyApi.buildHeaders(false).get('apikey')).toBe('sb_publishable_test_key');
+      expect(apiInternal.effectiveApiBaseUrl()).toBe('https://example.supabase.co/functions/v1');
+      expect(apiInternal.buildHeaders(false).get('apikey')).toBe('sb_publishable_test_key');
     } finally {
-      (legacyApi as unknown as {env: {vokkoApiBaseUrl: string}}).env = {
-        ...legacyApi.env,
+      apiInternal.env = {
+        ...apiInternal.env,
         vokkoApiBaseUrl: orig,
       };
     }
