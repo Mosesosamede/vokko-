@@ -1,7 +1,15 @@
 import {HttpClient, HttpErrorResponse, HttpHeaders, HttpParams} from '@angular/common/http';
 import {computed, inject, Injectable, InjectionToken, signal} from '@angular/core';
 import {firstValueFrom, timeout, TimeoutError} from 'rxjs';
-import {createClient, type Session, type SupabaseClient, type User} from '@supabase/supabase-js';
+import {
+  createClient,
+  FunctionsFetchError,
+  FunctionsHttpError,
+  FunctionsRelayError,
+  type Session,
+  type SupabaseClient,
+  type User,
+} from '@supabase/supabase-js';
 import {environment} from '../../environments/environment';
 import {resolveVokkoApiUrl} from './api-config';
 import {
@@ -21,12 +29,21 @@ import {
   CreateSignedUploadDto,
   CustomerAddressRow,
   CustomerAuthSessionUser,
+  CustomerCatalogueAction,
+  CustomerCatalogueEnvelope,
+  CustomerCategoryRow,
+  CustomerProductRow,
+  CustomerProductVariationRow,
   CustomerRegisterDto,
+  CustomerServiceGroupRow,
+  CustomerServiceOperationRow,
+  CustomerSubcategoryRow,
   DELETECustomerAddressesAddressIdResponse,
   DELETECustomerNotificationsDevicesResponse,
   FlagReviewDto,
   ForgotPasswordDto,
   FundLogisticsAllocationDto,
+  GetCatalogueProductsQuery,
   GETCustomerAddressesResponse,
   GETCustomerAuthMeResponse,
   GETCustomerBookingsBookingIdResponse,
@@ -94,6 +111,7 @@ import {
   RemoveDeviceTokenDto,
   RequestLogisticsQuoteDto,
   ResetPasswordDto,
+  SearchCatalogueProductsQuery,
   SendTestPushDto,
   UpdateAddressDto,
   UpdateCustomerProfileDto,
@@ -655,8 +673,257 @@ export class CustomerApiService {
   private callMarketplace<T>(action: string, body?: unknown): Promise<T> {
     return this.request<T>('POST', '/marketplace', {
       body: {action, ...(body && typeof body === 'object' ? body : {payload: body})},
-      retrySafe: ['list_categories', 'list_products', 'get_product', 'discover_services', 'get_public_provider'].includes(action),
+      retrySafe: ['discover_services', 'get_public_provider'].includes(action),
     });
+  }
+
+  private cleanInvokePayload(payload?: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    if (!payload) return out;
+    for (const [key, val] of Object.entries(payload)) {
+      if (val !== undefined && val !== null && val !== '') {
+        out[key] = val;
+      }
+    }
+    return out;
+  }
+
+  private async extractFunctionsInvokeError(
+    err: unknown,
+    path: string,
+    timedOut: boolean,
+  ): Promise<ApiErrorResponse> {
+    if (err instanceof CustomerApiError) return err.apiError;
+    if (timedOut) {
+      return {
+        success: false,
+        statusCode: 408,
+        errorCode: 'RequestTimeout',
+        message: 'Connection timed out while loading the service catalogue. Please try again.',
+        path,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    const errName =
+      err && typeof err === 'object' && 'name' in err ? String((err as {name: unknown}).name) : '';
+
+    if (err instanceof FunctionsHttpError || errName === 'FunctionsHttpError') {
+      const ctx = (err as {context?: unknown}).context as
+        | {
+            status?: number;
+            statusText?: string;
+            clone?: () => {json?: () => Promise<unknown>; text?: () => Promise<string>};
+            json?: () => Promise<unknown>;
+            text?: () => Promise<string>;
+          }
+        | undefined;
+      let statusCode = typeof ctx?.status === 'number' && ctx.status > 0 ? ctx.status : 400;
+      let payload: unknown = null;
+      if (ctx) {
+        try {
+          const reader = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
+          if (typeof reader.json === 'function') {
+            payload = await reader.json();
+          } else if (typeof reader.text === 'function') {
+            const txt = await reader.text();
+            payload = txt && txt.trim().startsWith('{') ? JSON.parse(txt) : txt;
+          }
+        } catch {
+          // Ignore body parse errors and fall back to error message
+        }
+      }
+
+      if (payload && typeof payload === 'object') {
+        const obj = payload as Record<string, unknown>;
+        if (typeof obj['statusCode'] === 'number') statusCode = obj['statusCode'];
+        const rawMsg =
+          typeof obj['message'] === 'string'
+            ? obj['message']
+            : Array.isArray(obj['message'])
+              ? obj['message'].map(String).join(' · ')
+              : typeof obj['error'] === 'string'
+                ? obj['error']
+                : obj['error'] &&
+                    typeof obj['error'] === 'object' &&
+                    'message' in (obj['error'] as object)
+                  ? String((obj['error'] as {message: unknown}).message)
+                  : (err as Error).message || 'Catalogue request failed';
+        return {
+          success: false,
+          statusCode,
+          errorCode: String(obj['errorCode'] ?? obj['code'] ?? 'FunctionsHttpError'),
+          message: cleanSupabaseErrorMessage(rawMsg, statusCode),
+          path,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      if (typeof payload === 'string' && payload.trim()) {
+        return {
+          success: false,
+          statusCode,
+          errorCode: 'FunctionsHttpError',
+          message: cleanSupabaseErrorMessage(payload.trim(), statusCode),
+          path,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      return {
+        success: false,
+        statusCode,
+        errorCode: 'FunctionsHttpError',
+        message: cleanSupabaseErrorMessage((err as Error)?.message || 'Catalogue request failed', statusCode),
+        path,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    if (err instanceof FunctionsRelayError || errName === 'FunctionsRelayError') {
+      return {
+        success: false,
+        statusCode: 502,
+        errorCode: 'FunctionsRelayError',
+        message: 'Service catalogue relay is temporarily unavailable. Please try again.',
+        path,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    if (
+      err instanceof FunctionsFetchError ||
+      errName === 'FunctionsFetchError' ||
+      errName === 'AbortError'
+    ) {
+      return {
+        success: false,
+        statusCode: 0,
+        errorCode: 'FunctionsFetchError',
+        message: 'Unable to reach the service catalogue. Check your internet connection and try again.',
+        path,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    return extractApiError(err, path);
+  }
+
+  private async invokeCustomerCatalogue<T = CustomerCatalogueEnvelope>(
+    action: CustomerCatalogueAction,
+    payload?: Record<string, unknown>,
+    options?: {
+      retryOn401?: boolean;
+      retriesLeft?: number;
+      timeoutMs?: number;
+    },
+  ): Promise<T> {
+    this.assertSupabaseConfigured();
+    const retryOn401 = options?.retryOn401 ?? true;
+    const retriesLeft = options?.retriesLeft ?? 2;
+    const timeoutMs = options?.timeoutMs ?? 15000;
+    const path = `/customer-catalogue/${action}`;
+
+    try {
+      await this.initializeSession();
+      const {data: sessionData} = await this.supabase.auth
+        .getSession()
+        .catch(() => ({data: {session: null}}));
+      if (sessionData.session?.access_token) {
+        this.applySupabaseSession(sessionData.session);
+      }
+      if (!this._accessToken()) {
+        throw new CustomerApiError({
+          success: false,
+          statusCode: 401,
+          errorCode: 'Unauthorized',
+          message: 'Please sign in to access the service catalogue.',
+          path,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      this.lastError.set(null);
+      const body = {action, ...this.cleanInvokePayload(payload)};
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      let timedOut = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          controller?.abort();
+          reject(new TimeoutError());
+        }, timeoutMs);
+      });
+
+      let invokeResult: {data: T | null; error: unknown};
+      try {
+        invokeResult = await Promise.race([
+          this.supabase.functions.invoke<T>('customer-catalogue', {
+            body,
+            ...(controller ? {signal: controller.signal} : {}),
+          }),
+          timeoutPromise,
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+
+      if (invokeResult.error) {
+        const apiErr = await this.extractFunctionsInvokeError(invokeResult.error, path, timedOut);
+        throw new CustomerApiError(apiErr);
+      }
+
+      const data = invokeResult.data;
+      if (data && typeof data === 'object' && 'success' in data && (data as {success: unknown}).success === false) {
+        const resObj = data as Record<string, unknown>;
+        const rawErrMsg =
+          resObj['error'] && typeof resObj['error'] === 'object' && 'message' in (resObj['error'] as object)
+            ? String((resObj['error'] as {message: unknown}).message)
+            : String(resObj['error'] ?? resObj['message'] ?? 'Request failed');
+        const statusCode = typeof resObj['statusCode'] === 'number' ? resObj['statusCode'] : 400;
+        const apiErr: ApiErrorResponse = {
+          success: false,
+          statusCode,
+          errorCode: String(resObj['errorCode'] ?? resObj['code'] ?? 'CatalogueError'),
+          message: cleanSupabaseErrorMessage(rawErrMsg, statusCode),
+          path,
+          timestamp: new Date().toISOString(),
+        };
+        this.lastError.set(apiErr);
+        throw new CustomerApiError(apiErr);
+      }
+
+      return (data ?? ({} as T)) as T;
+    } catch (err: unknown) {
+      const apiErr = extractApiError(err, path);
+      if (retryOn401 && apiErr.statusCode === 401 && this._refreshToken()) {
+        const refreshed = await this.tryRefreshSession();
+        if (refreshed) {
+          return this.invokeCustomerCatalogue<T>(action, payload, {
+            ...options,
+            retryOn401: false,
+          });
+        }
+      }
+      const isTransient =
+        apiErr.statusCode === 0 ||
+        apiErr.statusCode === 408 ||
+        apiErr.statusCode === 502 ||
+        apiErr.statusCode === 503 ||
+        apiErr.statusCode === 504;
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+      if (isOnline && retriesLeft > 0 && isTransient) {
+        const attemptIndex = 2 - retriesLeft;
+        const backoffMs = Math.min(2500, 600 * Math.pow(2, attemptIndex));
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+        return this.invokeCustomerCatalogue<T>(action, payload, {
+          ...options,
+          retriesLeft: retriesLeft - 1,
+        });
+      }
+      this.lastError.set(apiErr);
+      throw new CustomerApiError(apiErr);
+    }
   }
 
   private callOrders<T>(action: string, body?: unknown): Promise<T> {
@@ -1392,10 +1659,206 @@ export class CustomerApiService {
   }
 
   // ==========================================================================
-  // Customer Categories, Products & Services (/marketplace)
+  // Customer Catalogue ('customer-catalogue' Supabase Edge Function)
   // ==========================================================================
+  private unwrapArray<T>(raw: unknown, keys: string[]): T[] {
+    if (Array.isArray(raw)) return raw as T[];
+    if (raw && typeof raw === 'object') {
+      const obj = raw as Record<string, unknown>;
+      for (const k of keys) {
+        if (Array.isArray(obj[k])) return obj[k] as T[];
+      }
+      if (obj['data']) {
+        if (Array.isArray(obj['data'])) return obj['data'] as T[];
+        if (typeof obj['data'] === 'object') {
+          const inner = obj['data'] as Record<string, unknown>;
+          for (const k of keys) {
+            if (Array.isArray(inner[k])) return inner[k] as T[];
+          }
+        }
+      }
+    }
+    return [];
+  }
+
+  private normalizeProductsResponse(
+    raw: CustomerCatalogueEnvelope | CustomerProductRow[] | null | undefined,
+    fallbackPage = 1,
+    fallbackLimit = 50,
+  ): GETCustomerProductsResponse {
+    const items = this.unwrapArray<CustomerProductRow>(raw, [
+      'products',
+      'catalogue_products',
+      'items',
+    ]);
+    const obj = raw && !Array.isArray(raw) && typeof raw === 'object' ? raw : {};
+    const inner =
+      obj['data'] && !Array.isArray(obj['data']) && typeof obj['data'] === 'object'
+        ? (obj['data'] as Record<string, unknown>)
+        : {};
+    const pag =
+      (obj.pagination && typeof obj.pagination === 'object'
+        ? obj.pagination
+        : inner['pagination'] && typeof inner['pagination'] === 'object'
+          ? (inner['pagination'] as Record<string, unknown>)
+          : undefined) ?? {};
+    const page = Number(pag['page'] ?? obj.page ?? inner['page'] ?? fallbackPage) || fallbackPage;
+    const limit =
+      Number(pag['limit'] ?? obj.limit ?? inner['limit'] ?? fallbackLimit) || fallbackLimit;
+    const total =
+      Number(pag['total'] ?? obj.total ?? inner['total'] ?? items.length) || items.length;
+    const rawTotalPages = Number(
+      pag['totalPages'] ??
+        pag['total_pages'] ??
+        obj.totalPages ??
+        obj.total_pages ??
+        inner['totalPages'] ??
+        inner['total_pages'] ??
+        0,
+    );
+    const totalPages =
+      rawTotalPages > 0 ? rawTotalPages : Math.max(1, Math.ceil(total / Math.max(1, limit)));
+
+    return {
+      items,
+      pagination: {page, limit, total, totalPages},
+    };
+  }
+
+  async getServiceGroups(): Promise<CustomerServiceGroupRow[]> {
+    const data = await this.invokeCustomerCatalogue<CustomerCatalogueEnvelope | CustomerServiceGroupRow[]>(
+      'get_service_groups',
+    );
+    return this.unwrapArray<CustomerServiceGroupRow>(data, ['service_groups', 'groups', 'items']);
+  }
+
+  async getServiceCategories(query?: {
+    service_group_id?: string;
+  }): Promise<CustomerCategoryRow[]> {
+    const data = await this.invokeCustomerCatalogue<CustomerCatalogueEnvelope | CustomerCategoryRow[]>(
+      'get_service_categories',
+      query ? {service_group_id: query.service_group_id} : undefined,
+    );
+    return this.unwrapArray<CustomerCategoryRow>(data, [
+      'service_categories',
+      'categories',
+      'items',
+    ]);
+  }
+
+  async getSubcategories(query?: {
+    category_id?: string;
+    service_group_id?: string;
+  }): Promise<CustomerSubcategoryRow[]> {
+    const data = await this.invokeCustomerCatalogue<CustomerCatalogueEnvelope | CustomerSubcategoryRow[]>(
+      'get_subcategories',
+      query
+        ? {
+            category_id: query.category_id,
+            service_group_id: query.service_group_id,
+          }
+        : undefined,
+    );
+    return this.unwrapArray<CustomerSubcategoryRow>(data, [
+      'subcategories',
+      'service_subcategories',
+      'items',
+    ]);
+  }
+
+  async getCatalogueProducts(
+    query?: GetCatalogueProductsQuery,
+  ): Promise<GETCustomerProductsResponse> {
+    const page = query?.page ?? 1;
+    const limit = query?.limit ?? 50;
+    const data = await this.invokeCustomerCatalogue<CustomerCatalogueEnvelope | CustomerProductRow[]>(
+      'get_catalogue_products',
+      {
+        category_id: query?.category_id,
+        subcategory_id: query?.subcategory_id,
+        service_group_id: query?.service_group_id,
+        page,
+        limit,
+      },
+    );
+    return this.normalizeProductsResponse(data, page, limit);
+  }
+
+  async getProductDetails(productId: string): Promise<CustomerProductRow> {
+    const data = await this.invokeCustomerCatalogue<CustomerCatalogueEnvelope | CustomerProductRow>(
+      'get_product_details',
+      {product_id: productId},
+    );
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const rec = data as CustomerCatalogueEnvelope;
+      if (rec.product && typeof rec.product === 'object') return rec.product;
+      if (rec.product_details && typeof rec.product_details === 'object') return rec.product_details;
+      if (rec.data && typeof rec.data === 'object' && !Array.isArray(rec.data)) {
+        const inner = rec.data as Record<string, unknown>;
+        if (inner['product'] && typeof inner['product'] === 'object') {
+          return inner['product'] as CustomerProductRow;
+        }
+        return inner as unknown as CustomerProductRow;
+      }
+    }
+    return data as CustomerProductRow;
+  }
+
+  async getProductVariations(productId: string): Promise<CustomerProductVariationRow[]> {
+    const data = await this.invokeCustomerCatalogue<
+      CustomerCatalogueEnvelope | CustomerProductVariationRow[]
+    >('get_product_variations', {product_id: productId});
+    return this.unwrapArray<CustomerProductVariationRow>(data, [
+      'variations',
+      'product_variations',
+      'items',
+    ]);
+  }
+
+  async getServiceOperations(query?: {
+    service_group_id?: string;
+    category_id?: string;
+  }): Promise<CustomerServiceOperationRow[]> {
+    const data = await this.invokeCustomerCatalogue<
+      CustomerCatalogueEnvelope | CustomerServiceOperationRow[]
+    >(
+      'get_service_operations',
+      query
+        ? {
+            service_group_id: query.service_group_id,
+            category_id: query.category_id,
+          }
+        : undefined,
+    );
+    return this.unwrapArray<CustomerServiceOperationRow>(data, [
+      'service_operations',
+      'operations',
+      'items',
+    ]);
+  }
+
+  async searchCatalogueProducts(
+    query: SearchCatalogueProductsQuery,
+  ): Promise<GETCustomerProductsResponse> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const data = await this.invokeCustomerCatalogue<CustomerCatalogueEnvelope | CustomerProductRow[]>(
+      'search_catalogue_products',
+      {
+        search: query.search,
+        category_id: query.category_id,
+        subcategory_id: query.subcategory_id,
+        service_group_id: query.service_group_id,
+        page,
+        limit,
+      },
+    );
+    return this.normalizeProductsResponse(data, page, limit);
+  }
+
+  // Compatibility helpers delegating to 'customer-catalogue'
   listCategories(): Promise<GETCustomerCategoriesResponse> {
-    return this.callMarketplace<GETCustomerCategoriesResponse>('list_categories', {});
+    return this.getServiceCategories();
   }
 
   listProducts(query?: {
@@ -1405,13 +1868,25 @@ export class CustomerApiService {
     page?: number;
     limit?: number;
   }): Promise<GETCustomerProductsResponse> {
-    return this.callMarketplace<GETCustomerProductsResponse>('list_products', query);
+    if (query?.search?.trim()) {
+      return this.searchCatalogueProducts({
+        search: query.search.trim(),
+        category_id: query.categoryId,
+        subcategory_id: query.subcategoryId,
+        page: query.page,
+        limit: query.limit,
+      });
+    }
+    return this.getCatalogueProducts({
+      category_id: query?.categoryId,
+      subcategory_id: query?.subcategoryId,
+      page: query?.page,
+      limit: query?.limit,
+    });
   }
 
   getProduct(productId: string): Promise<GETCustomerProductsProductIdResponse> {
-    return this.callMarketplace<GETCustomerProductsProductIdResponse>('get_product', {
-      id: productId,
-    });
+    return this.getProductDetails(productId);
   }
 
   discoverServices(query?: {

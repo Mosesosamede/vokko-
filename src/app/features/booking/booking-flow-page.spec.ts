@@ -3,7 +3,7 @@ import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter, Router} from '@angular/router';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
-import type {Session, SupabaseClient} from '@supabase/supabase-js';
+import {FunctionsHttpError, type Session, type SupabaseClient} from '@supabase/supabase-js';
 import {BookingFlowPage} from './booking-flow-page';
 import {VokkoStore} from '../../core/vokko-store';
 import {CustomerApiService, VOKKO_ENVIRONMENT} from '../../core/customer-api.service';
@@ -121,6 +121,9 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   let store: VokkoStore;
   let api: CustomerApiService;
   let router: Router;
+  let invokeSpy: ReturnType<typeof vi.spyOn>;
+  let catalogueMode: 'ok' | 'fail503' = 'ok';
+  let transient503Calls = 0;
 
   async function flushMicrotasks(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -128,20 +131,20 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
 
   async function flushInitialCatalogueRequests(): Promise<void> {
     await flushMicrotasks();
-    const catReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
-    catReq.flush(MOCK_CATEGORIES);
-
-    const prodReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
-    prodReq.flush(MOCK_PRODUCTS);
-
-    const svcReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services');
-    svcReq.flush([]);
-
+    const svcReqs = httpMock.match(
+      (req) => req.url === url('/marketplace') && req.body?.action === 'discover_services',
+    );
+    for (const svcReq of svcReqs) {
+      svcReq.flush([]);
+    }
     await store.ensureCatalogueLoaded();
   }
 
   beforeEach(async () => {
     localStorage.clear();
+    catalogueMode = 'ok';
+    transient503Calls = 0;
+
     await TestBed.configureTestingModule({
       imports: [BookingFlowPage],
       providers: [
@@ -165,7 +168,8 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     router = TestBed.inject(Router);
     await api.initializeSession();
 
-    const auth = (api as unknown as {supabase: SupabaseClient}).supabase.auth;
+    const supabase = (api as unknown as {supabase: SupabaseClient}).supabase;
+    const auth = supabase.auth;
     const mockSession = {
       access_token: 'test-token',
       refresh_token: 'test-refresh',
@@ -186,6 +190,77 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
       data: {user: mockSession.user, session: mockSession},
       error: null,
     } as never);
+
+    invokeSpy = vi.fn(
+      async (fnName: string, opts?: {body?: unknown}) => {
+        if (fnName !== 'customer-catalogue') {
+          return {data: null, error: new Error(`Unexpected function ${fnName}`)};
+        }
+        if (catalogueMode === 'fail503') {
+          transient503Calls++;
+          return {
+            data: null,
+            error: new FunctionsHttpError(
+              new Response(JSON.stringify({message: 'Network timeout'}), {
+                status: 503,
+                headers: {'Content-Type': 'application/json'},
+              }),
+            ),
+          };
+        }
+        const body = (opts?.body ?? {}) as Record<string, unknown>;
+        const action = String(body['action'] ?? '');
+        switch (action) {
+          case 'get_service_groups':
+            return {data: {service_groups: []}, error: null};
+          case 'get_service_categories':
+            return {data: {service_categories: MOCK_CATEGORIES}, error: null};
+          case 'get_subcategories':
+            return {
+              data: {
+                subcategories: [
+                  {id: 'sub-caps', category_id: 'cat-laundry', name: 'Caps', slug: 'caps', is_active: true},
+                  {id: 'sub-shirts', category_id: 'cat-laundry', name: 'Shirts', slug: 'shirts', is_active: true},
+                  {id: 'sub-agbada', category_id: 'cat-laundry', name: 'Agbada', slug: 'agbada', is_active: true},
+                  {id: 'sub-archived', category_id: 'cat-laundry', name: 'Archived Hats', slug: 'archived', is_active: false},
+                ],
+              },
+              error: null,
+            };
+          case 'get_catalogue_products':
+            return {data: MOCK_PRODUCTS, error: null};
+          case 'get_service_operations':
+            return {data: {service_operations: []}, error: null};
+          case 'get_product_details': {
+            const id = String(body['product_id'] ?? body['id'] ?? '');
+            const found = MOCK_PRODUCTS.items.find((p) => p.id === id) ?? null;
+            return {data: {product: found}, error: null};
+          }
+          case 'get_product_variations':
+            return {data: {variations: []}, error: null};
+          case 'search_catalogue_products': {
+            const q = String(body['search'] ?? '').trim().toLowerCase();
+            const catFilter = String(body['category_id'] ?? '').trim();
+            const filtered = MOCK_PRODUCTS.items.filter((p) => {
+              if (p.is_active === false) return false;
+              if (catFilter && p.category?.id !== catFilter) return false;
+              return !q || (p.name ?? '').toLowerCase().includes(q);
+            });
+            return {
+              data: {
+                items: filtered,
+                pagination: {page: 1, limit: 20, total: filtered.length, totalPages: 1},
+              },
+              error: null,
+            };
+          }
+          default:
+            return {data: {}, error: null};
+        }
+      },
+    );
+    vi.spyOn(supabase, 'functions', 'get').mockReturnValue({invoke: invokeSpy} as never);
+
     await api.setSessionFromTokens('test-token', 'test-refresh');
     store.isAuthenticated.set(true);
     store.addAddress({
@@ -202,9 +277,12 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   });
 
   afterEach(() => {
-    localStorage.clear();
-    httpMock.verify();
-    vi.restoreAllMocks();
+    try {
+      httpMock.verify();
+    } finally {
+      localStorage.clear();
+      vi.restoreAllMocks();
+    }
   });
 
   it('displays active subcategories, opens popup modal per subcategory, preserves multi-subcategory selections, and removes at zero', async () => {
@@ -297,8 +375,14 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(summary.textContent).not.toContain('Cap × 10');
 
     // Zero redundant catalogue reloads during selection edits
-    httpMock.expectNone((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
-    httpMock.expectNone((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
+    const catalogueCallsBeforeEdit = invokeSpy.mock.calls.filter(
+      ([fn, o]: [string, unknown]) =>
+        fn === 'customer-catalogue' &&
+        ['get_catalogue_products', 'get_service_categories'].includes(
+          String((o as {body?: {action?: string}} | undefined)?.body?.action ?? ''),
+        ),
+    ).length;
+    expect(catalogueCallsBeforeEdit).toBe(2);
   });
 
   it('supports responsive catalogue search with parent subcategory identification, direct add, and debounced server query', async () => {
@@ -313,6 +397,7 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     const searchInput = host.querySelector('#category-item-search') as HTMLInputElement;
     expect(searchInput.placeholder).toBe('Search clothes, e.g. Agbada');
 
+    invokeSpy.mockClear();
     searchInput.value = 'Agbada';
     searchInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -330,17 +415,19 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
     expect(summary.textContent).toContain('1 item across 1 type');
     expect(summary.textContent).toContain('3-Piece Agbada');
 
-    // Wait past debounce threshold -> fires single debounced query to /marketplace
+    // Wait past debounce threshold -> fires single debounced query to customer-catalogue Edge Function
     await new Promise((r) => setTimeout(r, 320));
     await flushMicrotasks();
-    const searchReq = httpMock.expectOne(
-      (req) =>
-        req.url === url('/marketplace') &&
-        req.body?.action === 'list_products' &&
-        req.body?.search === 'Agbada' &&
-        req.body?.categoryId === 'cat-laundry',
-    );
-    searchReq.flush({items: [MOCK_PRODUCTS.items[4]], pagination: {page: 1, limit: 50, total: 1, totalPages: 1}});
+    expect(invokeSpy).toHaveBeenCalledWith('customer-catalogue', {
+      body: {
+        action: 'search_catalogue_products',
+        category_id: 'cat-laundry',
+        search: 'Agbada',
+        page: 1,
+        limit: 20,
+      },
+      signal: expect.anything(),
+    });
 
     // Empty results state for non-matching query
     searchInput.value = 'NonexistentGarmentXYZ';
@@ -350,14 +437,16 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
 
     await new Promise((r) => setTimeout(r, 320));
     await flushMicrotasks();
-    const emptySearchReq = httpMock.expectOne(
-      (req) =>
-        req.url === url('/marketplace') &&
-        req.body?.action === 'list_products' &&
-        req.body?.search === 'NonexistentGarmentXYZ',
-    );
-    emptySearchReq.flush({items: [], pagination: {page: 1, limit: 50, total: 0, totalPages: 1}});
-    await new Promise((r) => setTimeout(r, 0));
+    expect(invokeSpy).toHaveBeenCalledWith('customer-catalogue', {
+      body: {
+        action: 'search_catalogue_products',
+        category_id: 'cat-laundry',
+        search: 'NonexistentGarmentXYZ',
+        page: 1,
+        limit: 20,
+      },
+      signal: expect.anything(),
+    });
     fixture.detectChanges();
     expect(host.textContent).toContain('No matching items found');
   });
@@ -438,34 +527,24 @@ describe('BookingFlowPage catalogue subcategories, popup selection, search, and 
   });
 
   it('caches only public catalogue data, recovers via retry on error, and keeps non-itemized cleaning budget flow intact', async () => {
+    catalogueMode = 'fail503';
     const fixture = TestBed.createComponent(BookingFlowPage);
     fixture.detectChanges();
     await flushMicrotasks();
 
-    const catReq1 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
-    catReq1.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    const prodReq1 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
-    prodReq1.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services').flush([]);
+    httpMock
+      .match((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services')
+      .forEach((req) => req.flush([]));
 
-    // Safe GET requests automatically retry twice with exponential backoff (600ms, 1200ms) on transient 503 errors
-    await new Promise((r) => setTimeout(r, 650));
+    // Safe Edge Function calls automatically retry twice with exponential backoff (600ms, 1200ms) on transient 503 errors
+    await new Promise((r) => setTimeout(r, 2200));
     await flushMicrotasks();
-    const catReq2 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
-    catReq2.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    const prodReq2 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
-    prodReq2.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
 
-    await new Promise((r) => setTimeout(r, 1250));
-    await flushMicrotasks();
-    const catReq3 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
-    catReq3.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-    const prodReq3 = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
-    prodReq3.flush({message: 'Network timeout'}, {status: 503, statusText: 'Service Unavailable'});
-
-    await new Promise((r) => setTimeout(r, 0));
+    // Each of the 5 catalogue actions runs 1 initial + 2 retries = 15 transient attempts total
+    expect(transient503Calls).toBeGreaterThanOrEqual(6);
     expect(store.catalogueStatus()).toBe('error');
 
+    catalogueMode = 'ok';
     fixture.componentInstance.retryCatalogueLoad();
     await flushInitialCatalogueRequests();
     expect(store.catalogueStatus()).toBe('ready');

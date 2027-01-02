@@ -241,6 +241,7 @@ type RequestStep = 1 | 2 | 3 | 4 | 5 | 6;
                     (removeEntry)="onRemoveDraftEntry($event)"
                     (clearCategory)="onClearCategoryItems()"
                     (retryLoad)="retryCatalogueLoad()"
+                    (productInspect)="store.loadProductDetails($event)"
                     (continueRequested)="completeItemizedStep1()"
                   />
                 } @else {

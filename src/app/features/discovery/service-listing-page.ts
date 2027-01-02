@@ -1,7 +1,10 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, ReactiveFormsModule} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {ActivatedRoute, Router} from '@angular/router';
+import {debounceTime, distinctUntilChanged} from 'rxjs';
+import {matchesCatalogueSearchQuery} from '../../core/catalogue-variations';
 import {ServiceItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {DesktopTopbar} from '../../shared/desktop-topbar';
@@ -154,6 +157,7 @@ export class ServiceListingPage {
   readonly store = inject(VokkoStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly categoryId = signal(this.route.snapshot.paramMap.get('categoryId') ?? '');
   readonly searchControl = new FormControl('');
@@ -161,6 +165,8 @@ export class ServiceListingPage {
   readonly verifiedOnly = signal(false);
   readonly highRatingOnly = signal(false);
   readonly localAreaOnly = signal(false);
+  readonly remoteServices = signal<ServiceItem[] | null>(null);
+  private remoteSearchSeq = 0;
 
   readonly category = computed(() => this.store.getCategory(this.categoryId()));
 
@@ -169,13 +175,23 @@ export class ServiceListingPage {
   );
 
   readonly filteredServices = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    return this.categoryServices().filter(
-      (s) =>
-        !q ||
-        s.name.toLowerCase().includes(q) ||
-        s.shortDescription.toLowerCase().includes(q),
+    const q = this.query().trim();
+    const localMatches = this.categoryServices().filter(
+      (s) => !q || matchesCatalogueSearchQuery(s, q),
     );
+    if (!q) return localMatches;
+    const remote = this.remoteServices();
+    if (!remote || remote.length === 0) return localMatches;
+    const merged = new Map<string, ServiceItem>();
+    for (const svc of remote) {
+      if (!this.categoryId() || svc.categoryId === this.categoryId()) {
+        merged.set(svc.id, svc);
+      }
+    }
+    for (const svc of localMatches) {
+      if (!merged.has(svc.id)) merged.set(svc.id, svc);
+    }
+    return Array.from(merged.values());
   });
 
   readonly matchingProviders = computed(() => {
@@ -194,10 +210,37 @@ export class ServiceListingPage {
 
   constructor() {
     void this.store.ensureCatalogueLoaded();
-    this.route.paramMap.subscribe((params) => {
-      this.categoryId.set(params.get('categoryId') ?? '');
-    });
-    this.searchControl.valueChanges.subscribe((v) => this.query.set(v ?? ''));
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        this.categoryId.set(params.get('categoryId') ?? '');
+        this.remoteSearchSeq++;
+        this.remoteServices.set(null);
+      });
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((v) => {
+        this.query.set(v ?? '');
+        this.remoteSearchSeq++;
+        this.remoteServices.set(null);
+      });
+    this.searchControl.valueChanges
+      .pipe(debounceTime(280), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((v) => {
+        const clean = (v ?? '').trim();
+        if (!clean) return;
+        const seq = ++this.remoteSearchSeq;
+        void this.store
+          .searchCatalogueProducts(this.categoryId(), clean)
+          .then((results) => {
+            if (seq !== this.remoteSearchSeq) return;
+            this.remoteServices.set(results);
+          })
+          .catch(() => {
+            if (seq !== this.remoteSearchSeq) return;
+            this.remoteServices.set(null);
+          });
+      });
   }
 
   retryLoad(): void {

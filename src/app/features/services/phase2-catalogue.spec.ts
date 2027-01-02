@@ -3,7 +3,7 @@ import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter, Router} from '@angular/router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import type {Session, SupabaseClient} from '@supabase/supabase-js';
+import {FunctionsHttpError, type Session, type SupabaseClient} from '@supabase/supabase-js';
 import {CustomerApiService, VOKKO_ENVIRONMENT} from '../../core/customer-api.service';
 import {GETCustomerCategoriesResponse, GETCustomerProductsResponse} from '../../core/customer-api.models';
 import {VokkoStore} from '../../core/vokko-store';
@@ -15,9 +15,19 @@ const BASE_URL = 'https://fkgnsdevzelldfnphelr.supabase.co';
 const API_BASE = `${BASE_URL}/functions/v1`;
 const url = (path: string) => `${API_BASE}${path}`;
 
+const SERVICE_GROUPS = [
+  {
+    id: 'grp-laundry',
+    name: 'Laundry & Dry Cleaning',
+    slug: 'laundry-dry-cleaning',
+    is_active: true,
+  },
+];
+
 const CATEGORIES: GETCustomerCategoriesResponse = [
   {
     id: 'cat-laundry',
+    service_group_id: 'grp-laundry',
     name: 'Laundry & Dry Cleaning',
     slug: 'laundry-dry-cleaning',
     subcategories: [
@@ -83,9 +93,12 @@ describe('Phase 2 catalogue pages', () => {
   let api: CustomerApiService;
   let store: VokkoStore;
   let router: Router;
+  let invokeSpy: ReturnType<typeof vi.spyOn>;
+  let catalogueMode: 'ok' | 'error';
 
   beforeEach(async () => {
     localStorage.clear();
+    catalogueMode = 'ok';
 
     await TestBed.configureTestingModule({
       providers: [
@@ -111,7 +124,8 @@ describe('Phase 2 catalogue pages', () => {
     router = TestBed.inject(Router);
     await api.initializeSession();
 
-    const auth = (api as unknown as {supabase: SupabaseClient}).supabase.auth;
+    const supabase = (api as unknown as {supabase: SupabaseClient}).supabase;
+    const auth = supabase.auth;
     const mockSession = {
       access_token: 'test-token',
       refresh_token: 'test-refresh',
@@ -132,33 +146,101 @@ describe('Phase 2 catalogue pages', () => {
       data: {user: mockSession.user, session: mockSession},
       error: null,
     } as never);
+
+    invokeSpy = vi.fn(
+      async (fnName: string, opts?: {body?: unknown}) => {
+        if (fnName !== 'customer-catalogue') {
+          return {data: null, error: new Error(`Unexpected function ${fnName}`)};
+        }
+        if (catalogueMode === 'error') {
+          return {
+            data: null,
+            error: new FunctionsHttpError(
+              new Response(JSON.stringify({message: 'Catalogue unavailable'}), {
+                status: 400,
+                headers: {'Content-Type': 'application/json'},
+              }),
+            ),
+          };
+        }
+        const action = (opts?.body as {action?: string} | undefined)?.action;
+        switch (action) {
+          case 'get_service_groups':
+            return {data: {service_groups: SERVICE_GROUPS}, error: null};
+          case 'get_service_categories':
+            return {data: {service_categories: CATEGORIES}, error: null};
+          case 'get_subcategories':
+            return {
+              data: {
+                subcategories: [
+                  {
+                    id: 'sub-suits',
+                    category_id: 'cat-laundry',
+                    name: 'Suits & Formal Wear',
+                    slug: 'suits-formal',
+                    is_active: true,
+                  },
+                  {
+                    id: 'sub-native',
+                    category_id: 'cat-laundry',
+                    name: 'Native & Traditional Wear',
+                    slug: 'native-wear',
+                    is_active: true,
+                  },
+                ],
+              },
+              error: null,
+            };
+          case 'get_catalogue_products':
+            return {data: PRODUCTS, error: null};
+          case 'get_service_operations':
+            return {
+              data: {
+                service_operations: [
+                  {
+                    id: 'op-wash-fold',
+                    service_group_id: 'grp-laundry',
+                    name: 'Wash & Fold',
+                    slug: 'wash-and-fold',
+                    is_active: true,
+                  },
+                ],
+              },
+              error: null,
+            };
+          default:
+            return {data: {}, error: null};
+        }
+      },
+    );
+    vi.spyOn(supabase, 'functions', 'get').mockReturnValue({invoke: invokeSpy} as never);
+
     await api.setSessionFromTokens('test-token', 'test-refresh');
     store.isAuthenticated.set(true);
   });
 
   afterEach(() => {
-    httpMock.verify();
-    localStorage.clear();
-    vi.restoreAllMocks();
+    try {
+      httpMock.verify();
+    } finally {
+      localStorage.clear();
+      vi.restoreAllMocks();
+    }
   });
 
   async function flushCatalogue(status: 'ok' | 'error' = 'ok'): Promise<void> {
+    catalogueMode = status;
     await new Promise((r) => setTimeout(r, 0));
-    const catReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_categories');
-    const prodReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'list_products');
-    const svcReq = httpMock.expectOne((req) => req.url === url('/marketplace') && req.body?.action === 'discover_services');
-
-    if (status === 'error') {
-      catReq.flush({message: 'Catalogue unavailable'}, {status: 400, statusText: 'Bad Request'});
-      prodReq.flush({message: 'Catalogue unavailable'}, {status: 400, statusText: 'Bad Request'});
-      svcReq.flush({message: 'Catalogue unavailable'}, {status: 400, statusText: 'Bad Request'});
-      await store.ensureCatalogueLoaded();
-      return;
+    const svcReqs = httpMock.match(
+      (req) => req.url === url('/marketplace') && req.body?.action === 'discover_services',
+    );
+    for (const svcReq of svcReqs) {
+      if (status === 'error') {
+        svcReq.flush({message: 'Catalogue unavailable'}, {status: 400, statusText: 'Bad Request'});
+      } else {
+        svcReq.flush([]);
+      }
     }
-
-    catReq.flush(CATEGORIES);
-    prodReq.flush(PRODUCTS);
-    svcReq.flush([]);
     await store.ensureCatalogueLoaded();
   }
 
@@ -167,6 +249,19 @@ describe('Phase 2 catalogue pages', () => {
     fixture.detectChanges();
     await flushCatalogue();
     fixture.detectChanges();
+
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'customer-catalogue',
+      expect.objectContaining({body: expect.objectContaining({action: 'get_service_groups'})}),
+    );
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'customer-catalogue',
+      expect.objectContaining({body: expect.objectContaining({action: 'get_service_categories'})}),
+    );
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'customer-catalogue',
+      expect.objectContaining({body: expect.objectContaining({action: 'get_catalogue_products'})}),
+    );
 
     const comp = fixture.componentInstance;
     comp.selectTopMode('dry_cleaning');
@@ -269,6 +364,7 @@ describe('Phase 2 catalogue pages', () => {
   });
 
   it('shows catalogue error and retry button when loading fails on LaundryPage', async () => {
+    catalogueMode = 'error';
     const fixture = TestBed.createComponent(LaundryPage);
     fixture.detectChanges();
     await flushCatalogue('error');

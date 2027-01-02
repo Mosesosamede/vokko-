@@ -1,5 +1,6 @@
 import {
   CustomerProductRow,
+  CustomerProductVariationRow,
   OrderItemInputDto,
   ServiceOperation,
 } from './customer-api.models';
@@ -56,6 +57,7 @@ function normalizeOptionList(raw: unknown): ItemVariationOption[] {
       });
     } else if (entry && typeof entry === 'object') {
       const rec = entry as Record<string, unknown>;
+      if (rec['is_active'] === false || rec['isActive'] === false) continue;
       const rawLabel = rec['label'] ?? rec['name'] ?? rec['value'] ?? rec['id'];
       if (typeof rawLabel !== 'string' || !rawLabel.trim()) continue;
       const label = rawLabel.trim();
@@ -68,16 +70,49 @@ function normalizeOptionList(raw: unknown): ItemVariationOption[] {
       const swatch =
         typeof rec['swatchHex'] === 'string'
           ? rec['swatchHex']
-          : typeof rec['color'] === 'string'
-            ? rec['color']
-            : typeof rec['hex'] === 'string'
-              ? rec['hex']
-              : COLOUR_SWATCHES[label.toLowerCase()];
+          : typeof rec['swatch_hex'] === 'string'
+            ? rec['swatch_hex']
+            : typeof rec['color'] === 'string'
+              ? rec['color']
+              : typeof rec['hex'] === 'string'
+                ? rec['hex']
+                : COLOUR_SWATCHES[label.toLowerCase()];
       out.push({id, label, swatchHex: swatch});
     }
   }
 
   return out;
+}
+
+export function buildVariationGroupFromRows(
+  rows: CustomerProductVariationRow[],
+): ItemVariationGroup | undefined {
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+  const activeRows = rows.filter((r) => r && r.is_active !== false && r.isActive !== false);
+  const options = normalizeOptionList(activeRows);
+  if (options.length === 0) return undefined;
+
+  const first = activeRows[0];
+  const rawLabel =
+    first.group_label ?? first.groupLabel ?? first.group ?? first.variation_type ?? first.type;
+  const prettyLabel =
+    typeof rawLabel === 'string' && rawLabel.trim()
+      ? rawLabel
+          .trim()
+          .replace(/[_-]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase())
+      : 'Variation';
+  const groupId =
+    typeof first.group_id === 'string' && first.group_id.trim()
+      ? first.group_id.trim()
+      : slugifyOptionId(prettyLabel);
+
+  return {
+    id: groupId,
+    label: prettyLabel,
+    options,
+    source: 'catalogue',
+  };
 }
 
 export function extractVariationGroupFromProduct(

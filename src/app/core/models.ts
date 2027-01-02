@@ -57,6 +57,16 @@ export interface SelectedOrderItem {
   serviceGroupLabel?: string;
 }
 
+export interface ServiceGroup {
+  id: string;
+  slug?: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  image?: string;
+  sortOrder?: number;
+}
+
 export interface ServiceSubcategory {
   id: string;
   categoryId: string;
@@ -70,6 +80,7 @@ export interface ServiceSubcategory {
 
 export interface ServiceCategory {
   id: string;
+  serviceGroupId?: string;
   slug?: string;
   name: string;
   shortDescription: string;
@@ -82,6 +93,7 @@ export interface ServiceItem {
   id: string;
   slug?: string;
   categoryId: string;
+  serviceGroupId?: string;
   subcategoryId?: string;
   subcategoryName?: string;
   name: string;

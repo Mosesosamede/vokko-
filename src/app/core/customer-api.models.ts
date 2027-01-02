@@ -443,11 +443,84 @@ export interface POSTCustomerStorageSignedDownloadResponse {
 }
 
 // ============================================================================
-// Customer Categories, Products & Services
+// Customer Categories, Products & Services ('customer-catalogue')
 // ============================================================================
+export type CustomerCatalogueAction =
+  | 'get_service_groups'
+  | 'get_service_categories'
+  | 'get_subcategories'
+  | 'get_catalogue_products'
+  | 'get_product_details'
+  | 'get_product_variations'
+  | 'get_service_operations'
+  | 'search_catalogue_products';
+
+export interface CustomerServiceGroupRow {
+  id: string;
+  $id?: string;
+  name?: string;
+  slug?: string;
+  description?: string;
+  icon?: string | null;
+  image_url?: string | null;
+  imageUrl?: string | null;
+  is_active?: boolean;
+  isActive?: boolean;
+  sort_order?: number;
+  sortOrder?: number;
+  [key: string]: unknown;
+}
+
+export interface CustomerServiceOperationRow {
+  id: string;
+  $id?: string;
+  service_group_id?: string;
+  serviceGroupId?: string;
+  category_id?: string;
+  categoryId?: string;
+  code?: ServiceOperation | string;
+  slug?: string;
+  name?: string;
+  label?: string;
+  description?: string;
+  icon?: string | null;
+  is_active?: boolean;
+  isActive?: boolean;
+  sort_order?: number;
+  sortOrder?: number;
+  [key: string]: unknown;
+}
+
+export interface CustomerProductVariationRow {
+  id?: string;
+  $id?: string;
+  product_id?: string;
+  productId?: string;
+  group?: string;
+  group_id?: string;
+  group_label?: string;
+  groupLabel?: string;
+  variation_type?: string;
+  type?: string;
+  name?: string;
+  label?: string;
+  value?: string;
+  swatch_hex?: string;
+  swatchHex?: string;
+  color?: string;
+  hex?: string;
+  is_active?: boolean;
+  isActive?: boolean;
+  sort_order?: number;
+  sortOrder?: number;
+  [key: string]: unknown;
+}
+
 export interface CustomerSubcategoryRow {
   id?: string;
   $id?: string;
+  category_id?: string;
+  categoryId?: string;
   name?: string;
   slug?: string;
   description?: string;
@@ -464,6 +537,9 @@ export interface CustomerSubcategoryRow {
 
 export interface CustomerCategoryRow {
   id: string;
+  $id?: string;
+  service_group_id?: string;
+  serviceGroupId?: string;
   name?: string;
   slug?: string;
   description?: string;
@@ -473,7 +549,7 @@ export interface CustomerCategoryRow {
   isActive?: boolean;
   sort_order?: number;
   sortOrder?: number;
-  subcategories: CustomerSubcategoryRow[];
+  subcategories?: CustomerSubcategoryRow[];
   [key: string]: unknown;
 }
 
@@ -496,6 +572,7 @@ export interface CustomerProductRow extends AppwriteRow {
   imageUrls?: string[] | string;
   category_id?: string;
   subcategory_id?: string;
+  service_group_id?: string;
   base_price_kobo?: number;
   is_active?: boolean;
   isActive?: boolean;
@@ -517,17 +594,67 @@ export interface CustomerProductRow extends AppwriteRow {
   subcategory: CustomerProductSummaryRef | null;
 }
 
+export interface CataloguePaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface GETCustomerProductsResponse {
   items: CustomerProductRow[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
+  pagination: CataloguePaginationMeta;
 }
 
 export type GETCustomerProductsProductIdResponse = CustomerProductRow;
+
+export interface GetCatalogueProductsQuery {
+  category_id?: string;
+  subcategory_id?: string;
+  service_group_id?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface SearchCatalogueProductsQuery {
+  search: string;
+  category_id?: string;
+  subcategory_id?: string;
+  service_group_id?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface CustomerCatalogueEnvelope {
+  service_groups?: CustomerServiceGroupRow[];
+  service_categories?: CustomerCategoryRow[];
+  categories?: CustomerCategoryRow[];
+  subcategories?: CustomerSubcategoryRow[];
+  service_subcategories?: CustomerSubcategoryRow[];
+  products?: CustomerProductRow[];
+  catalogue_products?: CustomerProductRow[];
+  items?: CustomerProductRow[];
+  product?: CustomerProductRow;
+  product_details?: CustomerProductRow;
+  variations?: CustomerProductVariationRow[];
+  product_variations?: CustomerProductVariationRow[];
+  service_operations?: CustomerServiceOperationRow[];
+  operations?: CustomerServiceOperationRow[];
+  pagination?: {
+    page?: number;
+    limit?: number;
+    total?: number;
+    totalPages?: number;
+    total_pages?: number;
+  };
+  page?: number;
+  limit?: number;
+  total?: number;
+  totalPages?: number;
+  total_pages?: number;
+  data?: unknown;
+  [key: string]: unknown;
+}
 
 export interface CustomerServiceOfferingRow extends AppwriteRow {
   unit_price_kobo?: number;

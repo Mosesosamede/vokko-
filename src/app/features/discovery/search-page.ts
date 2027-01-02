@@ -1,7 +1,10 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, ReactiveFormsModule} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {Router, RouterLink} from '@angular/router';
+import {debounceTime, distinctUntilChanged} from 'rxjs';
+import {matchesCatalogueSearchQuery} from '../../core/catalogue-variations';
 import {ServiceItem} from '../../core/models';
 import {VokkoStore} from '../../core/vokko-store';
 import {ProviderCard} from '../../shared/provider-card';
@@ -177,7 +180,9 @@ import {ServiceCard} from '../../shared/service-card';
             <h2 class="text-[16px] font-semibold text-[#111113]">
               Services ({{ matchingServices().length }})
             </h2>
-            @if (matchingServices().length > 0) {
+            @if (searchingRemote() && matchingServices().length === 0) {
+              <p class="text-[14px] text-[#5E5E64]">Searching catalogue for "{{ query() }}"...</p>
+            } @else if (matchingServices().length > 0) {
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 @for (service of matchingServices(); track service.id) {
                   <app-service-card [service]="service" (book)="bookService($event)" />
@@ -215,12 +220,16 @@ import {ServiceCard} from '../../shared/service-card';
 export class SearchPage {
   readonly store = inject(VokkoStore);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly searchControl = new FormControl('');
   readonly query = signal('');
   readonly showFilters = signal(false);
   readonly verifiedOnly = signal(false);
   readonly highRatedOnly = signal(false);
+  readonly remoteServices = signal<ServiceItem[] | null>(null);
+  readonly searchingRemote = signal(false);
+  private remoteSearchSeq = 0;
 
   readonly matchingCategories = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -229,14 +238,17 @@ export class SearchPage {
   });
 
   readonly matchingServices = computed(() => {
-    const q = this.query().trim().toLowerCase();
+    const q = this.query().trim();
     if (!q) return [];
-    return this.store
-      .services()
-      .filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) || s.shortDescription.toLowerCase().includes(q),
-      );
+    const localMatches = this.store.services().filter((s) => matchesCatalogueSearchQuery(s, q));
+    const remote = this.remoteServices();
+    if (!remote || remote.length === 0) return localMatches;
+    const merged = new Map<string, ServiceItem>();
+    for (const svc of remote) merged.set(svc.id, svc);
+    for (const svc of localMatches) {
+      if (!merged.has(svc.id)) merged.set(svc.id, svc);
+    }
+    return Array.from(merged.values());
   });
 
   readonly matchingProviders = computed(() => {
@@ -255,9 +267,38 @@ export class SearchPage {
 
   constructor() {
     void this.store.ensureCatalogueLoaded();
-    this.searchControl.valueChanges.subscribe((val) => {
-      this.query.set(val ?? '');
-    });
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((val) => {
+        this.query.set(val ?? '');
+        this.remoteSearchSeq++;
+        this.remoteServices.set(null);
+        this.searchingRemote.set(false);
+      });
+
+    this.searchControl.valueChanges
+      .pipe(debounceTime(280), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((val) => {
+        const clean = (val ?? '').trim();
+        if (!clean) return;
+        const seq = ++this.remoteSearchSeq;
+        this.searchingRemote.set(true);
+        void this.store
+          .searchCatalogueProducts('', clean)
+          .then((results) => {
+            if (seq !== this.remoteSearchSeq) return;
+            this.remoteServices.set(results);
+          })
+          .catch(() => {
+            if (seq !== this.remoteSearchSeq) return;
+            this.remoteServices.set(null);
+          })
+          .finally(() => {
+            if (seq === this.remoteSearchSeq) {
+              this.searchingRemote.set(false);
+            }
+          });
+      });
   }
 
   retryLoad(): void {

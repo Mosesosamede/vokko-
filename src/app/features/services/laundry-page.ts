@@ -185,7 +185,7 @@ const LAUNDRY_SERVICES: LaundryServiceOption[] = [
           <section class="space-y-2.5">
             <h2 class="text-[16px] font-bold text-[#111113]">Select laundry service</h2>
             <div class="grid grid-cols-2 gap-3">
-              @for (svc of laundryServices; track svc.slug) {
+              @for (svc of displayedLaundryServices(); track svc.slug) {
                 <button
                   type="button"
                   (click)="chooseLaundryService(svc)"
@@ -401,20 +401,65 @@ export class LaundryPage implements OnInit {
   readonly selectedDryCleaningSubcategoryId = signal<string | null>(null);
   readonly genderModalOpen = signal(false);
 
-  readonly targetCategoryId = computed(() => {
+  readonly targetCategory = computed(() => {
     const cats = this.store.categories();
     if (this.topMode() === 'dry_cleaning') {
       const dryCat = cats.find((c) => {
         const txt = `${c.id} ${c.slug ?? ''} ${c.name}`.toLowerCase();
         return txt.includes('dry') && txt.includes('clean');
       });
-      if (dryCat) return dryCat.id;
+      if (dryCat) return dryCat;
     }
-    const laundryCat = cats.find((c) => {
+    return cats.find((c) => {
       const txt = `${c.id} ${c.slug ?? ''} ${c.name}`.toLowerCase();
       return txt.includes('laundry') || txt.includes('dry');
     });
-    return laundryCat?.id ?? '';
+  });
+
+  readonly targetCategoryId = computed(() => this.targetCategory()?.id ?? '');
+
+  readonly displayedLaundryServices = computed<LaundryServiceOption[]>(() => {
+    const groupId = this.targetCategory()?.serviceGroupId;
+    const ops = this.store.getServiceOperationsForGroup(groupId);
+    if (ops.length === 0) return LAUNDRY_SERVICES;
+
+    const byNormSlug = new Map(
+      ops.map((op) => [(op.slug ?? op.code ?? op.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), op]),
+    );
+
+    const mappedDefaults = LAUNDRY_SERVICES.map((base) => {
+      const matched =
+        byNormSlug.get(base.slug) ??
+        ops.find((op) => {
+          const hay = `${op.slug ?? ''} ${op.code ?? ''} ${op.name ?? ''}`.toLowerCase();
+          return base.keywords.some((kw) => hay.includes(kw));
+        });
+      if (!matched) return base;
+      return {
+        ...base,
+        label: matched.name?.trim() || base.label,
+        description: matched.description?.trim() || base.description,
+      };
+    });
+
+    const knownSlugs = new Set(mappedDefaults.map((item) => item.slug));
+    const extras: LaundryServiceOption[] = ops
+      .filter((op) => {
+        const norm = (op.slug ?? op.code ?? op.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        if (!norm || knownSlugs.has(norm)) return false;
+        const hay = `${op.slug ?? ''} ${op.code ?? ''} ${op.name ?? ''}`.toLowerCase();
+        return !LAUNDRY_SERVICES.some((b) => b.keywords.some((kw) => hay.includes(kw))) && !hay.includes('dry');
+      })
+      .map((op) => ({
+        slug: (op.slug ?? op.code ?? op.id).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        label: op.name?.trim() || 'Laundry Service',
+        description: op.description?.trim() || 'Database-configured laundry operation.',
+        icon: 'local_laundry_service',
+        keywords: [op.name?.toLowerCase() ?? 'laundry'],
+        skipGender: false,
+      }));
+
+    return [...mappedDefaults, ...extras];
   });
 
   readonly dryCleaningSubcategories = computed(() => {

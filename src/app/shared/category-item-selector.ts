@@ -920,6 +920,7 @@ export class CategoryItemSelector implements OnInit {
   readonly clearCategory = output<void>();
   readonly retryLoad = output<void>();
   readonly continueRequested = output<void>();
+  readonly productInspect = output<string>();
 
   readonly searchControl = new FormControl('', {nonNullable: true});
   readonly liveQuery = signal('');
@@ -1144,6 +1145,9 @@ export class CategoryItemSelector implements OnInit {
   toggleVariationDrawer(serviceId: string): void {
     const selectedQty = this.selectedByServiceId().get(serviceId)?.quantity ?? 0;
     const current = this.isVariationExpanded(serviceId, selectedQty);
+    if (!current) {
+      this.productInspect.emit(serviceId);
+    }
     this.expandedOverride.update((map) => ({
       ...map,
       [serviceId]: !current,

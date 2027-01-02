@@ -3,6 +3,7 @@ import {AuthStore} from './auth-store';
 import {BookingsStore} from './bookings-store';
 import {
   buildOrderPayloadItems,
+  buildVariationGroupFromRows,
   CategorySelectionSummary,
   computeCategorySelectionSummary,
   computeSelectedItemQuantity,
@@ -15,13 +16,18 @@ import {
 } from './catalogue-variations';
 import {ChatStore} from './chat-store';
 import {
+  CataloguePaginationMeta,
   CreateOrderDto,
   CustomerBookingRow,
   CustomerCategoryRow,
   CustomerOrderMatch,
   CustomerProductRow,
+  CustomerProductVariationRow,
   CustomerRegisterDto,
+  CustomerServiceGroupRow,
   CustomerServiceOfferingRow,
+  CustomerServiceOperationRow,
+  CustomerSubcategoryRow,
   GETCustomerPaymentsVerifyReferenceResponse,
   LoginDto,
   ServiceOperation,
@@ -54,6 +60,7 @@ import {
   SavedAddress,
   SelectedOrderItem,
   ServiceCategory,
+  ServiceGroup,
   ServiceItem,
   ServiceOffer,
   ServiceRequest,
@@ -75,9 +82,11 @@ const CATALOGUE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface PublicCatalogueCacheSnapshot {
   savedAt: number;
+  serviceGroups?: ServiceGroup[];
   categories: ServiceCategory[];
   subcategories: ServiceSubcategory[];
   services: ServiceItem[];
+  serviceOperations?: CustomerServiceOperationRow[];
 }
 
 // Never invent hardcoded platform, pickup, delivery, or no-show fees; authoritative values come from backend APIs.
@@ -94,9 +103,11 @@ export class VokkoStore {
   readonly chatStore = inject(ChatStore);
 
   // Catalogue & provider state
+  readonly serviceGroups = signal<ServiceGroup[]>([]);
   readonly categories = signal<ServiceCategory[]>([]);
   readonly subcategories = signal<ServiceSubcategory[]>([]);
   readonly services = signal<ServiceItem[]>([]);
+  readonly serviceOperations = signal<CustomerServiceOperationRow[]>([]);
   readonly providers = signal<ProviderBrand[]>([]);
   readonly recentSearches = signal<string[]>([]);
   readonly popularSearches = signal<string[]>([]);
@@ -166,6 +177,8 @@ export class VokkoStore {
   private sessionSyncPromise: Promise<void> | null = null;
   private orderSubmitPromise: Promise<ServiceRequest> | null = null;
   private minPriceByProductCache = new Map<string, number>();
+  private hydratedProductDetails = new Set<string>();
+  private productDetailsInFlight = new Map<string, Promise<ServiceItem | undefined>>();
 
   readonly servicesById = computed<Map<string, ServiceItem>>(() => {
     const map = new Map<string, ServiceItem>();
@@ -498,12 +511,16 @@ export class VokkoStore {
     this.bookingsStore.reset();
     this.walletStore.reset();
     this.chatStore.reset();
+    this.serviceGroups.set([]);
     this.categories.set([]);
     this.subcategories.set([]);
     this.services.set([]);
+    this.serviceOperations.set([]);
     this.providers.set([]);
     this.popularSearches.set([]);
     this.minPriceByProductCache.clear();
+    this.hydratedProductDetails.clear();
+    this.productDetailsInFlight.clear();
     this.catalogueStatus.set('idle');
     this.catalogueError.set(null);
     this.catalogueUsingCache.set(false);
@@ -845,11 +862,44 @@ export class VokkoStore {
     return clean.length > 0 ? clean : undefined;
   }
 
+  private mapBackendServiceGroups(rows: CustomerServiceGroupRow[]): ServiceGroup[] {
+    return rows
+      .filter((grp) => grp && this.isRecordActive(grp.is_active, grp.isActive))
+      .map((grp) => {
+        const id = String(grp.id ?? grp.$id ?? '').trim();
+        const slugOrName = String(grp.slug ?? grp.name ?? id);
+        const vis = this.categoryVisuals(slugOrName);
+        const imgUrl =
+          typeof grp.image_url === 'string' && grp.image_url.trim()
+            ? grp.image_url.trim()
+            : typeof grp.imageUrl === 'string' && grp.imageUrl.trim()
+              ? grp.imageUrl.trim()
+              : undefined;
+        return {
+          id,
+          slug: typeof grp.slug === 'string' ? grp.slug : undefined,
+          name: String(grp.name ?? 'Service'),
+          description: typeof grp.description === 'string' ? grp.description : undefined,
+          icon: typeof grp.icon === 'string' && grp.icon.trim() ? grp.icon.trim() : vis.icon,
+          image: imgUrl,
+          sortOrder:
+            typeof grp.sort_order === 'number'
+              ? grp.sort_order
+              : typeof grp.sortOrder === 'number'
+                ? grp.sortOrder
+                : undefined,
+        };
+      })
+      .filter((grp) => Boolean(grp.id))
+      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+  }
+
   private mapBackendCategories(rows: CustomerCategoryRow[]): ServiceCategory[] {
     return rows
-      .filter((cat) => this.isRecordActive(cat.is_active, cat.isActive))
+      .filter((cat) => cat && this.isRecordActive(cat.is_active, cat.isActive))
       .map((cat) => {
-        const slugOrName = String(cat.slug ?? cat.name ?? cat.id);
+        const catId = String(cat.id ?? cat.$id ?? '').trim();
+        const slugOrName = String(cat.slug ?? cat.name ?? catId);
         const vis = this.categoryVisuals(slugOrName);
         const imgUrl =
           typeof cat.image_url === 'string' && cat.image_url.trim()
@@ -857,8 +907,15 @@ export class VokkoStore {
             : typeof cat.imageUrl === 'string' && cat.imageUrl.trim()
               ? cat.imageUrl.trim()
               : vis.image;
+        const serviceGroupId =
+          typeof cat.service_group_id === 'string' && cat.service_group_id.trim()
+            ? cat.service_group_id.trim()
+            : typeof cat.serviceGroupId === 'string' && cat.serviceGroupId.trim()
+              ? cat.serviceGroupId.trim()
+              : undefined;
         return {
-          id: cat.id,
+          id: catId,
+          serviceGroupId,
           slug: typeof cat.slug === 'string' ? cat.slug : undefined,
           name: String(cat.name ?? 'Service'),
           shortDescription: String(cat.description ?? 'Verified professional service'),
@@ -872,51 +929,65 @@ export class VokkoStore {
                 : undefined,
         };
       })
+      .filter((cat) => Boolean(cat.id))
       .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
   }
 
   private buildSubcategoriesFromBackend(
     categoryRows: CustomerCategoryRow[],
     mappedProducts: ServiceItem[],
+    standaloneSubcategories: CustomerSubcategoryRow[] = [],
   ): ServiceSubcategory[] {
     const byKey = new Map<string, ServiceSubcategory>();
 
+    const upsertSub = (catId: string, sub: CustomerSubcategoryRow) => {
+      if (!sub || typeof sub !== 'object') return;
+      if (!this.isRecordActive(sub.is_active, sub.isActive)) return;
+      const subId = String(sub.id ?? sub.$id ?? '').trim();
+      const subName = String(sub.name ?? '').trim();
+      if (!subId && !subName) return;
+      const resolvedId = subId || subName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const key = `${catId}::${resolvedId}`;
+      const rawImage =
+        typeof sub.image_url === 'string' && sub.image_url.trim()
+          ? sub.image_url.trim()
+          : typeof sub.imageUrl === 'string' && sub.imageUrl.trim()
+            ? sub.imageUrl.trim()
+            : undefined;
+      const rawKeywords = [...(sub.keywords ?? []), ...(sub.tags ?? [])].filter(
+        (k): k is string => typeof k === 'string' && k.trim().length > 0,
+      );
+      byKey.set(key, {
+        id: resolvedId,
+        categoryId: catId,
+        slug: typeof sub.slug === 'string' ? sub.slug : undefined,
+        name: subName || 'Category',
+        shortDescription: typeof sub.description === 'string' ? sub.description : undefined,
+        image: rawImage,
+        keywords: rawKeywords.length > 0 ? rawKeywords : undefined,
+        sortOrder:
+          typeof sub.sort_order === 'number'
+            ? sub.sort_order
+            : typeof sub.sortOrder === 'number'
+              ? sub.sortOrder
+              : undefined,
+      });
+    };
+
     for (const cat of categoryRows) {
-      if (!this.isRecordActive(cat.is_active, cat.isActive)) continue;
+      if (!cat || !this.isRecordActive(cat.is_active, cat.isActive)) continue;
+      const catId = String(cat.id ?? cat.$id ?? '').trim();
+      if (!catId) continue;
       const rawSubs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
       for (const sub of rawSubs) {
-        if (!sub || typeof sub !== 'object') continue;
-        if (!this.isRecordActive(sub.is_active, sub.isActive)) continue;
-        const subId = String(sub.id ?? sub.$id ?? '').trim();
-        const subName = String(sub.name ?? '').trim();
-        if (!subId && !subName) continue;
-        const resolvedId = subId || subName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        const key = `${cat.id}::${resolvedId}`;
-        const rawImage =
-          typeof sub.image_url === 'string' && sub.image_url.trim()
-            ? sub.image_url.trim()
-            : typeof sub.imageUrl === 'string' && sub.imageUrl.trim()
-              ? sub.imageUrl.trim()
-              : undefined;
-        const rawKeywords = [...(sub.keywords ?? []), ...(sub.tags ?? [])].filter(
-          (k): k is string => typeof k === 'string' && k.trim().length > 0,
-        );
-        byKey.set(key, {
-          id: resolvedId,
-          categoryId: cat.id,
-          slug: typeof sub.slug === 'string' ? sub.slug : undefined,
-          name: subName || 'Category',
-          shortDescription: typeof sub.description === 'string' ? sub.description : undefined,
-          image: rawImage,
-          keywords: rawKeywords.length > 0 ? rawKeywords : undefined,
-          sortOrder:
-            typeof sub.sort_order === 'number'
-              ? sub.sort_order
-              : typeof sub.sortOrder === 'number'
-                ? sub.sortOrder
-                : undefined,
-        });
+        upsertSub(catId, sub);
       }
+    }
+
+    for (const sub of standaloneSubcategories) {
+      const catId = String(sub.category_id ?? sub.categoryId ?? '').trim();
+      if (!catId) continue;
+      upsertSub(catId, sub);
     }
 
     for (const item of mappedProducts) {
@@ -965,9 +1036,10 @@ export class VokkoStore {
 
     for (let idx = 0; idx < products.length; idx++) {
       const prod = products[idx];
-      if (!prod?.id || seen.has(prod.id)) continue;
+      const prodId = String(prod?.id ?? prod?.$id ?? '').trim();
+      if (!prodId || seen.has(prodId)) continue;
       if (!this.isRecordActive(prod.is_active, prod.isActive)) continue;
-      seen.add(prod.id);
+      seen.add(prodId);
 
       const catKey = String(prod.category?.slug ?? prod.category?.name ?? prod.name ?? '');
       const vis = this.categoryVisuals(catKey);
@@ -975,16 +1047,22 @@ export class VokkoStore {
       const supportedOperations = Array.isArray(rawOps) && rawOps.length > 0 ? rawOps : undefined;
       const imageUrls = this.normalizeImageUrls(prod.image_urls, prod.imageUrls);
       const explicitImg = imageUrls[0];
+      const catId = String(prod.category?.id ?? prod.category_id ?? '');
       const subId = prod.subcategory?.id ?? prod.subcategory_id;
       const subName =
         typeof prod.subcategory?.name === 'string' && prod.subcategory.name.trim()
           ? prod.subcategory.name.trim()
           : undefined;
+      const serviceGroupId =
+        typeof prod.service_group_id === 'string' && prod.service_group_id.trim()
+          ? prod.service_group_id.trim()
+          : undefined;
 
       mapped.push({
-        id: prod.id,
+        id: prodId,
         slug: typeof prod.slug === 'string' ? prod.slug : undefined,
-        categoryId: prod.category?.id ?? prod.category_id ?? '',
+        categoryId: catId,
+        serviceGroupId,
         subcategoryId: subId,
         subcategoryName: subName,
         name: String(prod.name ?? 'blimi Service'),
@@ -1005,8 +1083,8 @@ export class VokkoStore {
         questions: [],
         supportedOperations,
         variationGroup: resolveProductVariationGroup(prod),
-        backendProductId: prod.id,
-        backendCategoryId: prod.category?.id ?? prod.category_id,
+        backendProductId: prodId,
+        backendCategoryId: catId || undefined,
         backendSubcategoryId: subId,
       });
     }
@@ -1018,6 +1096,8 @@ export class VokkoStore {
     categories: ServiceCategory[],
     subcategories: ServiceSubcategory[],
     services: ServiceItem[],
+    serviceGroups: ServiceGroup[] = this.serviceGroups(),
+    serviceOperations: CustomerServiceOperationRow[] = this.serviceOperations(),
   ): void {
     if (typeof localStorage === 'undefined' || (categories.length === 0 && services.length === 0)) {
       return;
@@ -1025,9 +1105,11 @@ export class VokkoStore {
     try {
       const snapshot: PublicCatalogueCacheSnapshot = {
         savedAt: Date.now(),
+        serviceGroups,
         categories,
         subcategories,
         services,
+        serviceOperations,
       };
       localStorage.setItem(PUBLIC_CATALOGUE_CACHE_KEY, JSON.stringify(snapshot));
     } catch {
@@ -1054,9 +1136,13 @@ export class VokkoStore {
       }
       return {
         savedAt: parsed.savedAt,
+        serviceGroups: Array.isArray(parsed.serviceGroups) ? parsed.serviceGroups : [],
         categories: parsed.categories,
         subcategories: Array.isArray(parsed.subcategories) ? parsed.subcategories : [],
         services: parsed.services,
+        serviceOperations: Array.isArray(parsed.serviceOperations)
+          ? parsed.serviceOperations
+          : [],
       };
     } catch {
       return null;
@@ -1114,15 +1200,16 @@ export class VokkoStore {
 
   private async fetchAllProductPages(initialPage1?: {
     items: CustomerProductRow[];
-    pagination: {page: number; limit: number; total: number; totalPages: number};
+    pagination: CataloguePaginationMeta;
   }): Promise<CustomerProductRow[]> {
-    const first = initialPage1 ?? (await this.customerApi.listProducts({page: 1, limit: 100}));
+    const first =
+      initialPage1 ?? (await this.customerApi.getCatalogueProducts({page: 1, limit: 100}));
     const allItems = [...(first.items ?? [])];
     const totalPages = first.pagination?.totalPages ?? 1;
     if (totalPages > 1) {
       const pagePromises = [];
       for (let page = 2; page <= Math.min(totalPages, 10); page++) {
-        pagePromises.push(this.customerApi.listProducts({page, limit: 100}));
+        pagePromises.push(this.customerApi.getCatalogueProducts({page, limit: 100}));
       }
       const extraPages = await Promise.allSettled(pagePromises);
       for (const res of extraPages) {
@@ -1144,9 +1231,13 @@ export class VokkoStore {
     if (!force) {
       const freshCache = this.loadPublicCatalogueCache(false);
       if (freshCache && freshCache.categories.length > 0 && freshCache.services.length > 0) {
+        if (freshCache.serviceGroups?.length) this.serviceGroups.set(freshCache.serviceGroups);
         this.categories.set(freshCache.categories);
         this.subcategories.set(freshCache.subcategories);
         this.services.set(freshCache.services);
+        if (freshCache.serviceOperations?.length) {
+          this.serviceOperations.set(freshCache.serviceOperations);
+        }
         this.catalogueStatus.set('ready');
         this.catalogueError.set(null);
         this.catalogueUsingCache.set(false);
@@ -1162,17 +1253,29 @@ export class VokkoStore {
 
     this.catalogueLoadPromise = (async () => {
       try {
-        const [categoriesRes, productsRes, servicesRes] = await Promise.allSettled([
-          this.customerApi.listCategories(),
-          this.fetchAllProductPages(),
-          this.customerApi.discoverServices(),
-        ]);
+        const [groupsRes, categoriesRes, subcategoriesRes, productsRes, opsRes, servicesRes] =
+          await Promise.allSettled([
+            this.customerApi.getServiceGroups(),
+            this.customerApi.getServiceCategories(),
+            this.customerApi.getSubcategories(),
+            this.fetchAllProductPages(),
+            this.customerApi.getServiceOperations(),
+            this.customerApi.discoverServices(),
+          ]);
 
         const minPrices =
           servicesRes.status === 'fulfilled'
             ? this.computeOfferingMinPrices(servicesRes.value)
             : new Map<string, number>();
         this.minPriceByProductCache = minPrices;
+
+        if (groupsRes.status === 'fulfilled') {
+          this.serviceGroups.set(this.mapBackendServiceGroups(groupsRes.value));
+        }
+
+        if (opsRes.status === 'fulfilled') {
+          this.serviceOperations.set(opsRes.value);
+        }
 
         const mappedCategories =
           categoriesRes.status === 'fulfilled'
@@ -1190,16 +1293,27 @@ export class VokkoStore {
           this.services.set(mappedProducts);
         }
 
-        if (categoriesRes.status === 'fulfilled' || productsRes.status === 'fulfilled') {
+        if (
+          categoriesRes.status === 'fulfilled' ||
+          subcategoriesRes.status === 'fulfilled' ||
+          productsRes.status === 'fulfilled'
+        ) {
           const catRows = categoriesRes.status === 'fulfilled' ? categoriesRes.value : [];
+          const subRows = subcategoriesRes.status === 'fulfilled' ? subcategoriesRes.value : [];
           const builtSubs =
-            catRows.length > 0
-              ? this.buildSubcategoriesFromBackend(catRows, mappedProducts)
+            catRows.length > 0 || subRows.length > 0
+              ? this.buildSubcategoriesFromBackend(catRows, mappedProducts, subRows)
               : this.subcategories();
-          if (catRows.length > 0 || builtSubs.length > 0) {
+          if (catRows.length > 0 || subRows.length > 0 || builtSubs.length > 0) {
             this.subcategories.set(builtSubs);
           }
-          this.savePublicCatalogueCache(mappedCategories, this.subcategories(), mappedProducts);
+          this.savePublicCatalogueCache(
+            mappedCategories,
+            this.subcategories(),
+            mappedProducts,
+            this.serviceGroups(),
+            this.serviceOperations(),
+          );
           this.catalogueUsingCache.set(false);
         }
 
@@ -1210,9 +1324,13 @@ export class VokkoStore {
         if (categoriesRes.status === 'rejected' && productsRes.status === 'rejected') {
           const fallbackCache = this.loadPublicCatalogueCache(true);
           if (fallbackCache && fallbackCache.services.length > 0) {
+            if (fallbackCache.serviceGroups?.length) this.serviceGroups.set(fallbackCache.serviceGroups);
             this.categories.set(fallbackCache.categories);
             this.subcategories.set(fallbackCache.subcategories);
             this.services.set(fallbackCache.services);
+            if (fallbackCache.serviceOperations?.length) {
+              this.serviceOperations.set(fallbackCache.serviceOperations);
+            }
             this.catalogueUsingCache.set(true);
             this.catalogueStatus.set('ready');
             this.catalogueError.set('Showing saved catalogue while offline.');
@@ -1232,9 +1350,13 @@ export class VokkoStore {
       } catch (err: unknown) {
         const fallbackCache = this.loadPublicCatalogueCache(true);
         if (fallbackCache && fallbackCache.services.length > 0) {
+          if (fallbackCache.serviceGroups?.length) this.serviceGroups.set(fallbackCache.serviceGroups);
           this.categories.set(fallbackCache.categories);
           this.subcategories.set(fallbackCache.subcategories);
           this.services.set(fallbackCache.services);
+          if (fallbackCache.serviceOperations?.length) {
+            this.serviceOperations.set(fallbackCache.serviceOperations);
+          }
           this.catalogueUsingCache.set(true);
           this.catalogueStatus.set('ready');
           this.catalogueError.set('Showing saved catalogue while offline.');
@@ -1250,7 +1372,129 @@ export class VokkoStore {
     return this.catalogueLoadPromise;
   }
 
-  async searchCatalogueProducts(categoryId: string, rawQuery: string): Promise<ServiceItem[]> {
+  async loadCatalogueProductsPage(options: {
+    categoryId?: string;
+    subcategoryId?: string;
+    serviceGroupId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{items: ServiceItem[]; pagination: CataloguePaginationMeta}> {
+    const page = options.page ?? 1;
+    const limit = options.limit ?? 30;
+    const res = await this.customerApi.getCatalogueProducts({
+      category_id: options.categoryId || undefined,
+      subcategory_id: options.subcategoryId || undefined,
+      service_group_id: options.serviceGroupId || undefined,
+      page,
+      limit,
+    });
+    const mapped = this.mapBackendProducts(res.items ?? [], this.minPriceByProductCache);
+    if (mapped.length > 0) {
+      this.services.update((curr) => {
+        const byId = new Map(curr.map((item) => [item.id, item]));
+        for (const item of mapped) byId.set(item.id, item);
+        return Array.from(byId.values());
+      });
+    }
+    return {items: mapped, pagination: res.pagination};
+  }
+
+  async loadProductDetails(productId: string): Promise<ServiceItem | undefined> {
+    const cleanId = productId.trim();
+    if (!cleanId) return undefined;
+    if (this.hydratedProductDetails.has(cleanId) || !this.customerApi.hasLiveSession()) {
+      return this.getService(cleanId);
+    }
+    const existingInFlight = this.productDetailsInFlight.get(cleanId);
+    if (existingInFlight) return existingInFlight;
+
+    const promise = (async () => {
+      try {
+        const [detailsRes, variationsRes] = await Promise.allSettled([
+          this.customerApi.getProductDetails(cleanId),
+          this.customerApi.getProductVariations(cleanId),
+        ]);
+        const existing = this.getService(cleanId);
+        let mappedProduct =
+          detailsRes.status === 'fulfilled'
+            ? this.mapBackendProducts([detailsRes.value], this.minPriceByProductCache)[0]
+            : undefined;
+        const variationsRows: CustomerProductVariationRow[] =
+          variationsRes.status === 'fulfilled' ? variationsRes.value : [];
+        const variationGroupFromEndpoint = buildVariationGroupFromRows(variationsRows);
+
+        if (mappedProduct) {
+          if (variationGroupFromEndpoint && !mappedProduct.variationGroup) {
+            mappedProduct = {...mappedProduct, variationGroup: variationGroupFromEndpoint};
+          }
+          this.services.update((curr) => {
+            const idx = curr.findIndex((item) => item.id === mappedProduct!.id);
+            if (idx >= 0) {
+              return curr.map((item, i) => (i === idx ? {...item, ...mappedProduct} : item));
+            }
+            return [...curr, mappedProduct!];
+          });
+          this.hydratedProductDetails.add(cleanId);
+          return mappedProduct;
+        }
+
+        if (existing && variationGroupFromEndpoint && !existing.variationGroup) {
+          const updated = {...existing, variationGroup: variationGroupFromEndpoint};
+          this.services.update((curr) =>
+            curr.map((item) => (item.id === existing.id ? updated : item)),
+          );
+          this.hydratedProductDetails.add(cleanId);
+          return updated;
+        }
+        return existing;
+      } catch {
+        return this.getService(cleanId);
+      } finally {
+        this.productDetailsInFlight.delete(cleanId);
+      }
+    })();
+
+    this.productDetailsInFlight.set(cleanId, promise);
+    return promise;
+  }
+
+  async loadServiceOperationsForGroup(
+    serviceGroupId: string,
+  ): Promise<CustomerServiceOperationRow[]> {
+    const cleanId = serviceGroupId.trim();
+    if (!cleanId || !this.customerApi.hasLiveSession()) {
+      return this.getServiceOperationsForGroup(cleanId);
+    }
+    const rows = await this.customerApi.getServiceOperations({service_group_id: cleanId});
+    if (rows.length > 0) {
+      this.serviceOperations.update((curr) => {
+        const byId = new Map(curr.map((op) => [op.id, op]));
+        for (const row of rows) {
+          if (row?.id) byId.set(row.id, row);
+        }
+        return Array.from(byId.values());
+      });
+    }
+    return rows;
+  }
+
+  getServiceOperationsForGroup(serviceGroupId?: string): CustomerServiceOperationRow[] {
+    const ops = this.serviceOperations().filter((op) =>
+      this.isRecordActive(op.is_active, op.isActive),
+    );
+    if (!serviceGroupId) return ops;
+    return ops.filter(
+      (op) =>
+        op.service_group_id === serviceGroupId ||
+        op.serviceGroupId === serviceGroupId,
+    );
+  }
+
+  async searchCatalogueProducts(
+    categoryId: string,
+    rawQuery: string,
+    options?: {page?: number; limit?: number},
+  ): Promise<ServiceItem[]> {
     const clean = rawQuery.trim();
     const localMatches = this.services().filter(
       (s) => (!categoryId || s.categoryId === categoryId) && matchesCatalogueSearchQuery(s, clean),
@@ -1260,11 +1504,11 @@ export class VokkoStore {
     }
 
     try {
-      const res = await this.customerApi.listProducts({
-        categoryId: categoryId || undefined,
+      const res = await this.customerApi.searchCatalogueProducts({
+        category_id: categoryId || undefined,
         search: clean,
-        page: 1,
-        limit: 50,
+        page: options?.page ?? 1,
+        limit: options?.limit ?? 20,
       });
       const remoteMapped = this.mapBackendProducts(res.items ?? [], this.minPriceByProductCache);
       if (remoteMapped.length > 0) {
@@ -1323,8 +1567,11 @@ export class VokkoStore {
       meRes,
       profileRes,
       addressesRes,
+      groupsRes,
       categoriesRes,
+      subcategoriesRes,
       productsRes,
+      opsRes,
       servicesRes,
       ordersRes,
       bookingsRes,
@@ -1334,8 +1581,11 @@ export class VokkoStore {
       this.customerApi.me(),
       this.customerApi.getProfile(),
       this.customerApi.listAddresses(),
-      this.customerApi.listCategories(),
-      this.customerApi.listProducts({page: 1, limit: 100}),
+      this.customerApi.getServiceGroups(),
+      this.customerApi.getServiceCategories(),
+      this.customerApi.getSubcategories(),
+      this.customerApi.getCatalogueProducts({page: 1, limit: 100}),
+      this.customerApi.getServiceOperations(),
       this.customerApi.discoverServices(),
       this.customerApi.listOrders(),
       this.customerApi.listBookings(),
@@ -1387,6 +1637,14 @@ export class VokkoStore {
       );
     }
 
+    if (groupsRes.status === 'fulfilled') {
+      this.serviceGroups.set(this.mapBackendServiceGroups(groupsRes.value));
+    }
+
+    if (opsRes.status === 'fulfilled') {
+      this.serviceOperations.set(opsRes.value);
+    }
+
     const mappedCategories =
       categoriesRes.status === 'fulfilled'
         ? this.mapBackendCategories(categoriesRes.value)
@@ -1417,25 +1675,40 @@ export class VokkoStore {
       );
     }
 
-    if (categoriesRes.status === 'fulfilled' || productsRes.status === 'fulfilled') {
+    if (
+      categoriesRes.status === 'fulfilled' ||
+      subcategoriesRes.status === 'fulfilled' ||
+      productsRes.status === 'fulfilled'
+    ) {
       const catRows = categoriesRes.status === 'fulfilled' ? categoriesRes.value : [];
+      const subRows = subcategoriesRes.status === 'fulfilled' ? subcategoriesRes.value : [];
       const builtSubs =
-        catRows.length > 0
-          ? this.buildSubcategoriesFromBackend(catRows, mappedServices)
+        catRows.length > 0 || subRows.length > 0
+          ? this.buildSubcategoriesFromBackend(catRows, mappedServices, subRows)
           : this.subcategories();
-      if (catRows.length > 0 || builtSubs.length > 0) {
+      if (catRows.length > 0 || subRows.length > 0 || builtSubs.length > 0) {
         this.subcategories.set(builtSubs);
       }
-      this.savePublicCatalogueCache(mappedCategories, this.subcategories(), mappedServices);
+      this.savePublicCatalogueCache(
+        mappedCategories,
+        this.subcategories(),
+        mappedServices,
+        this.serviceGroups(),
+        this.serviceOperations(),
+      );
       this.catalogueUsingCache.set(false);
     }
 
     if (categoriesRes.status === 'rejected' && productsRes.status === 'rejected') {
       const fallbackCache = this.loadPublicCatalogueCache(true);
       if (fallbackCache && fallbackCache.services.length > 0) {
+        if (fallbackCache.serviceGroups?.length) this.serviceGroups.set(fallbackCache.serviceGroups);
         this.categories.set(fallbackCache.categories);
         this.subcategories.set(fallbackCache.subcategories);
         this.services.set(fallbackCache.services);
+        if (fallbackCache.serviceOperations?.length) {
+          this.serviceOperations.set(fallbackCache.serviceOperations);
+        }
         this.catalogueUsingCache.set(true);
         this.catalogueStatus.set('ready');
         this.catalogueError.set('Showing saved catalogue while offline.');
